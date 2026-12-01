@@ -8,7 +8,7 @@
     function icon(player) { return PLAYER_CONTENTS[Number(player.characterId)]?.icon || ''; }
     const guidebookGiftLine = '今回特別に、ボスを討伐した冒険者にはアイテムの贈呈があります！';
     const blizzardGiftLine = '今回特別に、ボスを討伐した冒険者には、魔法『ブリザド』を贈呈します！';
-    function guidebookReceipt(main, player, canClaim, claim, measuring = false, rewardName = '攻略本') {
+    function guidebookReceipt(main, player, canClaim, claim, measuring = false, rewardName = '攻略本', receiveSound = 'itemObtain') {
         main.classList.add('bf-stage-receipt', 'bf-guidebook-receipt');
         const card = document.createElement('article');
         card.className = 'bf-receipt-card';
@@ -18,7 +18,7 @@
         button.onclick = () => {
             if (button.disabled) return;
             button.disabled = true;
-            window.GameSE?.play('itemObtain', { shared: true })?.catch(() => {});
+            window.GameSE?.play(receiveSound, { shared: true })?.catch(() => {});
             card.classList.add('is-claimed');
             window.setTimeout(() => {
                 if (claim() === false) {
@@ -128,7 +128,7 @@
                         if (stage !== 'blizzard' || !options.onBlizzardClaim()) return false;
                         showPenalty();
                         return true;
-                    }, false, 'ブリザド');
+                    }, false, 'ブリザド', 'magicPowerUp');
                     return;
                 }
                 if (!options.onGuidebookClaim) { showPenalty(); return; }
