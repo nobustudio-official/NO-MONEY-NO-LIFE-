@@ -7,11 +7,12 @@
     const surchargeVoice = '討伐アナウンス3';
     function icon(player) { return PLAYER_CONTENTS[Number(player.characterId)]?.icon || ''; }
     const guidebookGiftLine = '今回特別に、ボスを討伐した冒険者にはアイテムの贈呈があります！';
-    function guidebookReceipt(main, player, canClaim, claim, measuring = false) {
+    const blizzardGiftLine = '今回特別に、ボスを討伐した冒険者には、魔法『ブリザド』を贈呈します！';
+    function guidebookReceipt(main, player, canClaim, claim, measuring = false, rewardName = '攻略本') {
         main.classList.add('bf-stage-receipt', 'bf-guidebook-receipt');
         const card = document.createElement('article');
         card.className = 'bf-receipt-card';
-        card.innerHTML = '<img' + (measuring ? '' : ' src="' + esc(icon(player)) + '"') + ' alt=""><strong class="bf-receipt-name">' + esc(player.name) + '</strong><strong class="bf-total">攻略本</strong><button type="button" class="bf-action bf-receive">受け取る</button>';
+        card.innerHTML = '<img' + (measuring ? '' : ' src="' + esc(icon(player)) + '"') + ' alt=""><strong class="bf-receipt-name">' + esc(player.name) + '</strong><strong class="bf-total">' + esc(rewardName) + '</strong><button type="button" class="bf-action bf-receive">受け取る</button>';
         const button = card.querySelector('button');
         button.disabled = !canClaim;
         button.onclick = () => {
@@ -117,6 +118,19 @@
                 requestAnimationFrame(() => main.querySelectorAll('.bf-total').forEach(el => { const available = el.parentElement.clientWidth - 12; if (el.scrollWidth > available) el.style.fontSize = Math.max(10, parseFloat(getComputedStyle(el).fontSize) * available / el.scrollWidth) + 'px'; }));
             }
             function afterGoldReceipt() {
+                if (options.onBlizzardClaim) {
+                    stage = 'blizzard';
+                    header('ドロップ魔法受取');
+                    next.hidden = true;
+                    message(blizzardGiftLine);
+                    window.PlayerCardSize?.refresh();
+                    guidebookReceipt(main, players[killerIndex], true, () => {
+                        if (stage !== 'blizzard' || !options.onBlizzardClaim()) return false;
+                        showPenalty();
+                        return true;
+                    }, false, 'ブリザド');
+                    return;
+                }
                 if (!options.onGuidebookClaim) { showPenalty(); return; }
                 stage = 'guidebook';
                 header('ドロップアイテム受取');

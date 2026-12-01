@@ -3272,6 +3272,8 @@ async function showOfflineBossAftermath(player, boss) {
         setupBGM(bossVictoryBGM, bossVictoryBGMGain, setBossVictoryBGMGain);
         await BossAftermath.show({ players, awards, killerIndex, target, boss, background, battleScreen:scene, bossDefeatedCount,
             onClaim: p => { window.updatePlayerStatusUI(p); window.renderPlayers(); },
+            onBlizzardClaim: BossCeremonyRules.canReceiveBlizzard(player, currentBossId, bossDefeatedCount)
+                ? () => BossCeremonyRules.claimBlizzard(player, currentBossId, bossDefeatedCount) : null,
             onGuidebookClaim: window.canReceiveGuidebook?.() ? () => window.claimOfflineGuidebook(killerIndex) : null,
             onPenalty: p => { window.updatePlayerStatusUI(p); window.renderPlayers(); }
         });

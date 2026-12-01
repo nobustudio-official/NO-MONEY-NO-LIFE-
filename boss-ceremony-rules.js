@@ -83,6 +83,17 @@
         return penaltyBreakdown(distance, multiplier, die, bossDefeatedCount).amount;
     }
 
+    function canReceiveBlizzard(player, bossId, bossDefeatedCount) {
+        return Boolean(player && Number(bossId) === 1 && Number(bossDefeatedCount) === 0
+            && !(player.magic || []).some(id => Number(id) === 2));
+    }
+
+    function claimBlizzard(player, bossId, bossDefeatedCount) {
+        if (!canReceiveBlizzard(player, bossId, bossDefeatedCount)) return false;
+        (player.magic ||= []).push(2);
+        return true;
+    }
+
     // The server must check the caller's identity before passing its player index.
     // A claim is stored with the ceremony so retries cannot pay twice.
     function claimReward(players, claims, playerIndex) {
@@ -102,5 +113,5 @@
         return true;
     }
 
-    return Object.freeze({ aggregateRewards, farthestPlayer, minimumPenaltyAmount, penaltyBreakdown, penaltyAmount, claimReward });
+    return Object.freeze({ aggregateRewards, farthestPlayer, minimumPenaltyAmount, penaltyBreakdown, penaltyAmount, claimReward, canReceiveBlizzard, claimBlizzard });
 });

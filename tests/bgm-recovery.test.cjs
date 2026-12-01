@@ -284,7 +284,7 @@ test('the actual offline boss aftermath returns straight to grassland before han
         bossDefeatedCount: 1, currentBossId: 1, bossFirstPlayer: null, bossRewardGiven: false,
         activeBattle: {}, previousBossSquareId: null,
         BOSS_CONTENTS: { 1: { hp: 100 }, 2: { hp: 200 } },
-        getCurrentBossRewards: () => [], BossCeremonyRules: { farthestPlayer: () => null },
+        getCurrentBossRewards: () => [], BossCeremonyRules: { ...require('../boss-ceremony-rules'), farthestPlayer: () => null },
         BossAftermath: { show: () => Promise.resolve() }, BossOpening: { show: () => Promise.resolve() },
         selectBossSquare: () => Promise.resolve({ id: 8 }), renderMap() {}, hideLayer() {},
         finishTurn() { f.context.turnFinished = true; }
