@@ -369,7 +369,7 @@
             undergroundMusic(underground, stage);
         } else lastMusic = null;
         const stageKey = [state.matchPhase, flow?.turnKey, flow?.step, stage, underground].join(':');
-        const key = playingImmunitySound || immunityNotice || stage === 'offer' ? `${stageKey}:${owner}` : stageKey;
+        const key = playingImmunitySound || immunityNotice || stage === 'offer' || stage === 'diceResult' ? `${stageKey}:${owner}` : stageKey;
         if (key === viewKey) return;
         const priorViewKey = viewKey;
         viewKey = key;
@@ -491,7 +491,7 @@
             (caption ? '<div class="ug-caption"' + (immunityNotice ? ' style="visibility:hidden"' : '') + '>' +
                 (guard || foreman ? '<span class="ug-speaker">' + (guard ? '黒服' : '班長') + '</span>' :
                     '<img alt="" src="' + escape(portrait(player)) + '">') + '<p>' + caption + '</p>' +
-                (!['offer','duel'].includes(stage) && (!immunityNotice || owner) ? button('次へ▶','next','ug-next') : '') + '</div>' :
+                (!['offer','duel','diceResult'].includes(stage) && (!immunityNotice || owner) ? button('次へ▶','next','ug-next') : '') + '</div>' :
                 (['playerRolling','playerResult','duelResult'].includes(stage) ? button('次へ▶','next','ug-next') : '')) +
             '<div class="ug-error" role="status"></div>';
         const telop = root.querySelector('.ug-caption');
@@ -574,7 +574,16 @@
             else { cue('サイコロ停止.mp3'); busy = true; }
             const draw = time => {
                 if (current !== generation) return;
-                if (renderer.draw(diceState,time)) { busy = false; return; }
+                if (renderer.draw(diceState,time)) {
+                    if (stage === 'diceResult' && owner) {
+                        timer = setTimeout(() => {
+                            if (current !== generation || root.hidden || !owner || latest?.undergroundFlow?.stage !== 'diceResult') return;
+                            busy = false;
+                            click();
+                        }, 1000);
+                    } else busy = false;
+                    return;
+                }
                 frame = requestAnimationFrame(draw);
             };
             frame = requestAnimationFrame(draw);

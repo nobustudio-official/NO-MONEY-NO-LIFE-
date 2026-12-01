@@ -2,6 +2,7 @@
 (function(){
  'use strict';
  const active=new Set(),remoteItems=new Map(),remoteTreasureBonuses=new Map();
+ const movementResultHold=1000;
  let treasureBonusPreview;
  function sound(audio,options){audio.pause();audio.currentTime=0;(window.GameSE ? window.GameSE.playLocal(audio,Infinity,options) : audio.play()).catch(()=>{});}
  function open(container,count,options={}){
@@ -23,8 +24,9 @@
   const canvas=container.querySelector('canvas'),button=container.querySelector('button'),output=container.querySelector('.dice-visual-result');
   const landingTarget=options.alignWithSlot?document.getElementById('itemRouletteName'):null;
   const preview=options.preview===true;
+  const autoAdvance=options.autoAdvance===true;
   const renderer=DiceAnimation.createRenderer(canvas,{stopMotion:window.DiceStopMotion.sample});
-  let state={phase:preview?'idle':'rolling',results:[],began:performance.now(),stopped:0,count,showIndividualResults:false,centerLanding:true,cornerLaunch:true,launchHeight:.22,diceScale:DiceAnimation.gameplayScale,landingOffsetY:80},raf=0,paint=0,closed=false,stopping=false,resolveStop=null,readOnly=options.readOnly===true,confirmed=false,resultNotified=false;
+  let state={phase:preview?'idle':'rolling',results:[],began:performance.now(),stopped:0,count,showIndividualResults:false,centerLanding:true,cornerLaunch:true,launchHeight:.22,diceScale:DiceAnimation.gameplayScale,landingOffsetY:80},raf=0,paint=0,advanceTimer=0,closed=false,stopping=false,resolveStop=null,readOnly=options.readOnly===true,confirmed=false,resultNotified=false;
   const loop=()=>{if(diceSound.currentTime>=.83)diceSound.currentTime=0;};
   let stopCuePlayed=false;
   function startLoop(){diceSound.loop=false;sound(diceSound,{loopEnd:.83});diceSound.addEventListener('timeupdate',loop);}
@@ -34,6 +36,7 @@
    if(closed)return;
    closed=true;
    cancelAnimationFrame(raf);
+   clearTimeout(advanceTimer);advanceTimer=0;
    if(!preview)stopLoop();
    hudObserver?.disconnect();
    if (hud) window.removeEventListener('resize', fitHud);
@@ -48,7 +51,7 @@
   function confirm(){
    if(closed)return;
    confirmed=true;
-   if(state.phase!=='result')return;
+   if(state.phase!=='result'||(autoAdvance&&advanceTimer))return;
    options.onConfirm?.(state.results.slice());
    const done=resolveStop;resolveStop=null;cancel();if(done)done(true);
   }
@@ -59,13 +62,21 @@
     const finished=draw(t);
     if(finished){
      state.phase='result';
-     button.disabled=readOnly;button.textContent='';button.setAttribute('aria-label',readOnly?'他のプレイヤーの操作を待っています':'移動へ進む');
+     button.disabled=readOnly||autoAdvance;button.hidden=autoAdvance;button.textContent='';button.setAttribute('aria-label',autoAdvance?'出目を表示しています':readOnly?'他のプレイヤーの操作を待っています':'移動へ進む');
      const sum=state.results.reduce((a,b)=>a+b,0);
      output.querySelector('.dice-movement-counter-value').textContent=String(sum);
      canvas.setAttribute('aria-label',`出目 ${state.results.join('、')}。合計${sum}マス`);
      document.getElementById(single?'diceRouletteNumber':'multiDiceTotal').textContent=String(sum);
-     container.onclick=request;
-     if(!resultNotified){resultNotified=true;options.onResult?.(state.results.slice());}
+     container.onclick=autoAdvance?null:request;
+     if(!resultNotified){
+      resultNotified=true;
+      if(autoAdvance)advanceTimer=setTimeout(()=>{
+       advanceTimer=0;
+       if(!container.isConnected||container.style.display==='none'){cancel();return;}
+       confirm();
+      },movementResultHold);
+      options.onResult?.(state.results.slice());
+     }
      if(confirmed)confirm();
     }
    }
@@ -112,7 +123,7 @@
  function single(result,callback,options={}){
   const container=document.getElementById('diceRoulette');let stopped=false;
   const finish=value=>{if(stopped)return;stopped=true;options.onStop?.(value);view.stop([value]).then(ok=>{if(ok)callback?.(value);});};
-  const view=open(container,1,{readOnly:options.remote,remote:options.remote,onRequestStop:()=>finish(Number(result))});
+  const view=open(container,1,{readOnly:options.remote,remote:options.remote,autoAdvance:true,onRequestStop:()=>finish(Number(result))});
   if(!options.remote)return null;
   const stop=value=>{value=Number(value);if(Number.isInteger(value)&&value>=1&&value<=6)finish(value);};stop.cancel=view.cancel;return stop;
  }
@@ -127,7 +138,7 @@
   };
   const eventId=createOnlineSyncEventId('multi-dice-roulette');
   let requesting=false;
-  const view=open(document.getElementById('multiDiceRoulette'),count,{readOnly:Boolean(sync),onRequestStop:request});
+  const view=open(document.getElementById('multiDiceRoulette'),count,{readOnly:Boolean(sync),autoAdvance:true,onRequestStop:request});
   async function request(){
    if(requesting||view.closed)return;requesting=true;
    try{
@@ -137,7 +148,7 @@
     if(sync&&response.state)applyOnlineCanonicalState(response.state,'multi-dice-stop',true);
     const values=response.value?.map(Number);
     const complete=await view.stop(values);
-    if(complete)callback?.(values.reduce((a,b)=>a+b,0));
+    if(complete&&(!action||action.isCurrent()))callback?.(values.reduce((a,b)=>a+b,0));
    }catch(error){
     if(view.closed)return;
     view.enable(true);
@@ -190,12 +201,12 @@
  function remoteMulti(data){
   if(data.action==='start'){
    if(remoteItems.has(data.eventId))return;
-   remoteItems.clear();remoteItems.set(data.eventId,open(document.getElementById('multiDiceRoulette'),Number(data.diceCount),{readOnly:true,remote:true,instant:data.recovery}));
+   remoteItems.clear();remoteItems.set(data.eventId,open(document.getElementById('multiDiceRoulette'),Number(data.diceCount),{readOnly:true,remote:true,autoAdvance:true,instant:data.recovery}));
   }else if(data.action==='stop'){
    let view=remoteItems.get(data.eventId);
    if(!view){
     if(!Array.isArray(data.value))return;
-    view=open(document.getElementById('multiDiceRoulette'),data.value.length,{readOnly:true,remote:true,instant:data.recovery});remoteItems.set(data.eventId,view);
+    view=open(document.getElementById('multiDiceRoulette'),data.value.length,{readOnly:true,remote:true,autoAdvance:true,instant:data.recovery});remoteItems.set(data.eventId,view);
    }
    view.stop(data.value.map(Number));
   }
