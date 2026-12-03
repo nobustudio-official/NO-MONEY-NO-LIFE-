@@ -31,14 +31,17 @@
         entry.id = 'missionMapButton'; entry.type = 'button'; entry.textContent = 'ミッション'; entry.hidden = true;
         screen.append(entry);
         let root = null, action = null, owner = null, selected = null, busy = false, pendingGrant = null;
+        let ownsAction = false;
+        const movementWaiters = [];
         let raf = 0, disposed = false, priorInert = false, priorFocus = null, fade = 0;
         const active = () => context.players()[context.activeIndex()];
         const visible = element => element && !element.hidden && getComputedStyle(element).display !== 'none' && element.getClientRects().length > 0;
         const popupIds = ['eventPopup','jobPopup','battlePopup','battleMainPopup','monsterChoicePopup','diceRoulette','goldRoulette','itemRoulette','multiDiceRoulette','shopPopup','magicShopPopup','powerShopPopup','assetPurchasePopup','salePopup','inventoryPopup','magicPopup','otherMenuPopup','soundSettingsPopup','assetPopup'];
         function ready() {
+            const movement = context.movement?.();
             return !disposed && offline() && screen.isConnected && visible(screen) && !screen.closest('[inert]') && !screen.inert
-                && window.gameOpeningComplete !== false && !active()?.underground && rules.state(active()) && context.isReady()
-                && !dice.disabled && dice.getAttribute('aria-disabled') !== 'true'
+                && window.gameOpeningComplete !== false && !active()?.underground && rules.state(active())
+                && (movement?.isCurrent() || context.isReady() && !dice.disabled && dice.getAttribute('aria-disabled') !== 'true')
                 && !popupIds.some(id => visible(document.getElementById(id)))
                 && !document.querySelector('#boss-aftermath, .boss-opening, .guidebook-layer, .fukubukuro-layer, #dividendPresentationOverlay, #endingPresentationOverlay');
         }
@@ -57,7 +60,10 @@
             if (!root || busy && !force) return;
             clearTimeout(fade); releaseFrame(); root.remove(); root = null;
             screen.inert = priorInert; owner = null; busy = false; pendingGrant = null;
-            action?.finish(); action = null; refresh();
+            if (ownsAction) action?.finish();
+            action = null; ownsAction = false;
+            movementWaiters.splice(0).forEach(resolve => resolve());
+            refresh();
             if (priorFocus?.isConnected) priorFocus.focus({preventScroll:true});
         }
         function paint(html) {
@@ -110,8 +116,10 @@
         }
         function open() {
             if (!ready()) return;
-            action = window.GameActionInput?.beginMenuAction('missions', `${context.turn()}:${context.activeIndex()}`);
+            const movement = context.movement?.();
+            action = movement || window.GameActionInput?.beginMenuAction('missions', `${context.turn()}:${context.activeIndex()}`);
             if (!action) return;
+            ownsAction = !movement;
             owner = active(); priorInert = screen.inert; priorFocus = document.activeElement; screen.inert = true;
             root = document.createElement('div'); root.id = 'missionsOverlay'; root.setAttribute('role','dialog'); root.setAttribute('aria-modal','true'); root.setAttribute('aria-label','ミッション');
             document.body.append(root); entry.hidden = true; selected = null; list();
@@ -139,8 +147,17 @@
         observer.observe(document.body,{childList:true});
         const resize=new ResizeObserver(refresh); resize.observe(screen); resize.observe(hud);
         window.addEventListener('resize',refresh); window.addEventListener('local-action-finished',refresh);
-        controller = {refresh, dispose() { disposed=true; observer.disconnect(); resize.disconnect(); if(raf)cancelAnimationFrame(raf); clearTimeout(fade); close(true); entry.remove(); window.removeEventListener('resize',refresh); window.removeEventListener('local-action-finished',refresh); }};
+        controller = {
+            refresh,
+            allowsInput: target => Boolean(!disposed && offline() && (root?.contains(target) && owner === active() && action?.isCurrent() || entry.contains(target) && ready())),
+            waitForMovement: player => root && owner === player && !ownsAction && action?.isCurrent()
+                ? new Promise(resolve => movementWaiters.push(resolve)) : undefined,
+            dispose() { disposed=true; observer.disconnect(); resize.disconnect(); if(raf)cancelAnimationFrame(raf); clearTimeout(fade); close(true); entry.remove(); window.removeEventListener('resize',refresh); window.removeEventListener('local-action-finished',refresh); }
+        };
         refresh();
     }
-    window.Missions = Object.freeze({attach,record,unlock});
+    window.Missions = Object.freeze({attach,record,unlock,
+        allowsInput: target => controller?.allowsInput(target) || false,
+        waitForMovement: player => controller?.waitForMovement(player)
+    });
 })();

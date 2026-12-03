@@ -4706,6 +4706,7 @@ fitHudDestinationLabels();
             if (movementTurnKey===currentTurn+':'+currentPlayer && currentSquare && nextSquare && Number(currentSquare.id)!==Number(nextSquare.id)) {
                 window.GameSE?.play?.('squarePass').catch(error=>console.warn('[SE] 通過音を再生できません:',error));
             }
+            return window.Missions?.waitForMovement(player);
         });
     }
 
@@ -11033,12 +11034,17 @@ else window.UndergroundUI.render(getOfflineUndergroundState(), true, null);
 
 window.Missions?.attach({
     players: () => players, activeIndex: () => currentPlayer, turn: () => currentTurn, bossCount: () => bossDefeatedCount,
+    movement: () => {
+        if (!diceMovementState.active || diceMovementState.player !== players[currentPlayer] || diceMovementState.donpiEventId) return null;
+        const action = window.GameActionInput?.get(diceMovementState.isItemMovement ? 'item-use' : 'dice');
+        return action && (action.phase === 'move' || diceMovementState.isItemMovement && action.phase === 'waiting') ? action : null;
+    },
     isReady: () => !localEnding && !diceMovementState.active && !window.isSquareMovementInProgress
         && !inventoryButton.disabled && !window.TurnHandoff?.isActive() && !activeHatatakiFlow && !localMugging && !offlineFukubukuroEvent
         && !window.PonziPresentation?.isOpen() && !window.PonziRules?.pending({players,currentTurn,activePlayerIndex:currentPlayer,ponzi:offlinePonzi})
         && !(offlineUndergroundFlow && offlineUndergroundFlow.stage !== 'done') && !offlineImmunityExpiry
         && !offlineGuidebook?.view && !window.SpecialRewardRules.pending(offlineSpecialReward),
-    save: () => localSave?.checkpoint('ready'),
+    save: () => localSave?.checkpoint(diceMovementState.active ? 'movement' : 'ready'),
     update: player => { updatePlayerStatusUI(player); renderPlayers(); }
 });
 

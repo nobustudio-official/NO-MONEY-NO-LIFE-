@@ -2,6 +2,9 @@
 
 デビルロード討伐後、各プレイヤーに4件を解放するローカル対戦用の追加機能。
 解放前の行動は集計しない。途中保存から再開した場合も、進捗・受取済み状態はプレイヤーごとに保持する。
+サイコロを振る前と、通常・サイコロ系アイテムの移動先選択中／移動中に開ける。
+移動中は元の操作ロックを保持し、開いている間は1マス分の移動完了後に待機する。閉じると残りの移動を続ける。
+移動中の報酬受取は、残り歩数・経路・所持金・受取済み印を一緒に「移動中」として保存する。
 
 - `mission-rules.js`: 条件・報酬・進捗・一度だけの受取。現在の報酬は各5,000G。
 - `missions.js`: マップの入口、一覧、報酬受取、既存セーブとの接続。
@@ -21,5 +24,7 @@
 定義の `series` / `level` / `nextId` は今後の段階式依頼用。現時点で追加レベルや単発イベントは発生しない。
 
 検証: `node --test tests/missions.test.cjs tests/first-boss-blizzard.test.cjs tests/local-match-save.test.cjs`
+移動中の操作と待機: `node --test tests/missions-movement.test.cjs`
 ブラウザ検証: `node tests/run-next-indicator-browser.cjs <出力先> missions-browser.html`
+移動中のブラウザ検証: `node tests/run-next-indicator-browser.cjs <出力先> missions-movement-browser.html`
 専用の非表示Chrome・一時プロファイルで852×393の表示、受取、保存失敗後の再試行、実際の再読み込みを検証する。
