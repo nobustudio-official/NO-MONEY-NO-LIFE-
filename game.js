@@ -3941,6 +3941,7 @@ function showAssetPurchasePopup(player, assetIds, callback, suppressGreeting = f
                     player.money-=price;asset.owner=playerIndex;if(!player.assets)player.assets=[];
                     if(!player.assets.includes(assetId)){player.assets.push(assetId);DividendHistory.recordPurchase(player,assetId,currentTurn,price);}
                     monopolyEvents=window.AssetMonopolyRules?.newlyMonopolized(ASSET_BOXES,previousOwners,{...previousOwners,[assetId]:playerIndex},playerIndex)||[];
+                    window.Missions?.record(player, 'asset-purchased', { squareType:square?.type, assetId:Number(assetId) });
                 }
                 window.GameSE?.play?.('payment', {
                     shared: true,
@@ -11029,6 +11030,17 @@ renderTurn();
 const initialUndergroundState = window.onlineGame?.isOnline && window.onlineGame.sync?.state;
 if (initialUndergroundState) window.renderOnlineUnderground(initialUndergroundState);
 else window.UndergroundUI.render(getOfflineUndergroundState(), true, null);
+
+window.Missions?.attach({
+    players: () => players, activeIndex: () => currentPlayer, turn: () => currentTurn, bossCount: () => bossDefeatedCount,
+    isReady: () => !localEnding && !diceMovementState.active && !window.isSquareMovementInProgress
+        && !inventoryButton.disabled && !window.TurnHandoff?.isActive() && !activeHatatakiFlow && !localMugging && !offlineFukubukuroEvent
+        && !window.PonziPresentation?.isOpen() && !window.PonziRules?.pending({players,currentTurn,activePlayerIndex:currentPlayer,ponzi:offlinePonzi})
+        && !(offlineUndergroundFlow && offlineUndergroundFlow.stage !== 'done') && !offlineImmunityExpiry
+        && !offlineGuidebook?.view && !window.SpecialRewardRules.pending(offlineSpecialReward),
+    save: () => localSave?.checkpoint('ready'),
+    update: player => { updatePlayerStatusUI(player); renderPlayers(); }
+});
 
 
 // =========================

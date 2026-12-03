@@ -18,7 +18,10 @@
             if (!state || state.players !== players) this.reset(players);
             state.currentTurn = turn;
             if (turn % DIVIDEND_CYCLE === 0 && state.lastDividendTurn !== turn) {
-                players.forEach(player => { if (!player.underground) player.money += calculateAssetDividend(player); });
+                players.forEach(player => { if (!player.underground) {
+                    const amount = calculateAssetDividend(player); player.money += amount;
+                    window.Missions?.record(player, 'dividend-paid', {turn,amount});
+                } });
                 state.lastDividendTurn = turn;
             }
             resetMarketSeason(state);
@@ -56,7 +59,10 @@
                     if (summary.stage !== displayedStage || completing) return;
                     if (summary.stage === 'announcement') {
                         if (state.lastDividendTurn !== turn) {
-                            dividends.forEach(d => { players[d.playerIndex].money += d.dividend; });
+                            dividends.forEach(d => {
+                                const player = players[d.playerIndex]; player.money += d.dividend;
+                                window.Missions?.record(player, 'dividend-paid', {turn,amount:d.dividend});
+                            });
                             DividendHistory.recordRound(state, turn);
                             summary.presentation = DividendHistory.presentation(state, state.lastDividendTurn, dividends);
                             state.lastDividendTurn = turn;

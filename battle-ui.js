@@ -2703,6 +2703,10 @@ function enableBattleActions() {
 
     if (giveReward) {
 
+        if (!activeBattle.isBoss && activeBattle.monsterHP <= 0) window.Missions?.record(player, 'monster-defeated', {
+            squareType:mapData.find(square => Number(square.id) === Number(player.position))?.type, boss:false, hp:0
+        });
+
         showRewardPopup(
     player,
     function () {
@@ -3088,6 +3092,7 @@ popupButton.textContent =
 // =========================
 
 bossDefeatedCount += 1;
+if (bossDefeatedCount === 1) window.Missions?.unlock(players);
 
 
 // =========================
@@ -3280,6 +3285,7 @@ async function showOfflineBossAftermath(player, boss) {
         bossRewardGiven = true;
         hideLayer('battleMainPopup');
         bossDefeatedCount += 1;
+        if (bossDefeatedCount === 1) window.Missions?.unlock(players);
         bossFirstPlayer = null;
         bossRewardGiven = false;
         players.forEach(p => { p.bossDamage = 0; });

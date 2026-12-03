@@ -192,6 +192,7 @@
                 if(category==='item')addItem(player,id,runtime.turn());
                 else if(category==='power')player.magicPower=(Number(player.magicPower)||0)+Number(product.effect.replace('魔力＋',''));
                 else{if(!Array.isArray(player.magic))player.magic=[];player.magic.push(id);}
+                if(category==='power')window.Missions?.record(player,'power-purchased',{squareType:mapData.find(square=>Number(square.id)===Number(player.position))?.type,amount:Number(product.effect.replace('魔力＋',''))});
             }
             if(category==='item')window.GameSE?.play?.('itemObtain',{shared:true})?.catch(()=>{});
             else if(category==='power'||category==='magic')window.GameSE?.play?.('magicPowerUp',{shared:true}).catch(()=>{});

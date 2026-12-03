@@ -1,0 +1,43 @@
+<!doctype html><meta charset="utf-8"><style>html,body{margin:0}iframe{display:block;border:0}#report{display:none}</style><pre id="report"></pre><iframe id="game" style="width:852px;height:393px"></iframe><script>
+(async()=>{const frame=document.getElementById('game'),results=[],failures=[],delay=ms=>new Promise(r=>setTimeout(r,ms)),check=(v,m)=>{if(!v)throw Error(m)},capture=async name=>{window.__captureRequest={name};await new Promise(r=>window.__continueCapture=r)},wait=async(test,message)=>{for(let i=0;i<300;i++){if(test())return;await delay(20)}throw Error(message)};let stage='load';try{
+async function load(){await new Promise(r=>{frame.onload=r;frame.src='../index.html?movement-dice-preview='+Math.random()});const w=frame.contentWindow,d=w.document;w.HTMLMediaElement.prototype.play=()=>Promise.resolve();w.requestAnimationFrame=f=>w.setTimeout(()=>f(w.performance.now()),16);w.cancelAnimationFrame=id=>w.clearTimeout(id);const resumeChoice=setInterval(()=>d.querySelector('.local-resume-overlay .title-screen__setup-back')?.click(),20);await w.localMatchRecoveryReady;clearInterval(resumeChoice);w.GameSE={...w.GameSE,play:()=>Promise.resolve(),playLocal:()=>Promise.resolve(),stop:()=>{}};await w.loadMapData();const start=w.mapData.find(s=>w.MapAreaAudio.regionAt(s.x,s.y)?.id==='capital')||w.mapData[0];const boss=w.mapData.find(s=>s.type==='monster');if(boss)w.eval('currentBossSquareId='+Number(boss.id));const players=w.players=[1,2,3,4].map((id,i)=>({id:'preview-player-'+i,name:'プレイヤー'+(i+1),characterId:id,money:100000,magicPower:1000,inventory:i?[]:[1],assets:[],magic:[1],position:start.id,direction:'down',jobTurnsRemaining:0,skipTurn:false,bossDamage:0}));w.gameOpeningComplete=false;await w.showGameScreen(players,30);await delay(450);w.cancelMapCameraScroll?.();return {w,d,players};}
+
+stage='map';const {w,d,players}=await load();w.gameOpeningComplete=true;
+check(d.getElementById('missionMapButton').hidden,'mission unlocked before first boss');
+w.eval('bossDefeatedCount=1');w.Missions.unlock(players);await delay(100);
+const entry=d.getElementById('missionMapButton'),dice=d.getElementById('rouletteButton');
+check(!entry.hidden,'mission button missing after unlock');const er=entry.getBoundingClientRect(),dr=dice.getBoundingClientRect();check(er.width===dr.width&&er.height===dr.height,'entry size differs from dice');check(entry.textContent==='ミッション'&&!entry.querySelector('img,span'),'entry has unwanted badge/icon');
+await capture('missions-map-852x393.png');
+w.Missions.record(players[0],'asset-purchased',{squareType:'asset',assetId:1});entry.click();await delay(100);
+check(d.querySelectorAll('.ms-row').length===4,'not four missions');const rows=[...d.querySelectorAll('.ms-row')];check(rows.every(r=>Math.abs(r.getBoundingClientRect().height-58.75)<.1),'row height changed');check(d.querySelector('.ms-detail [data-receipt]'),'ready reward missing');
+await capture('missions-list-852x393.png');
+d.querySelector('[data-receipt]').click();await delay(100);check(d.querySelector('.ms-staff').naturalWidth>0,'guild art missing');check(d.querySelector('.ms-card img').naturalWidth>0,'player icon missing');await capture('missions-reward-852x393.png');
+const initial=players.map(p=>p.money),reward=w.MissionRules.definitions[0].reward,session=w.localMatchSession,checkpoint=session.checkpoint;let attempts=0,saveSuccess;
+session.checkpoint=function(...args){attempts++;if(attempts===1)return Promise.resolve(false);return new Promise(resolve=>{saveSuccess=()=>checkpoint(...args).then(resolve)});};
+let receive=d.querySelector('[data-claim]');receive.click();receive.click();await delay(50);
+check(players[0].money===initial[0]+reward,'reward not credited exactly once');check(players.slice(1).every((p,i)=>p.money===initial[i+1]),'other players money changed');check(receive.textContent==='保存を再試行','save failure did not offer retry');check(attempts===1,'double click caused duplicate save/grant');
+receive.click();receive.click();await delay(30);check(attempts===2,'retry repeated');check(players[0].money===initial[0]+reward,'retry granted twice');saveSuccess();await delay(150);check(d.querySelectorAll('.ms-row').length===4,'row removed without fade');await delay(550);
+check(d.querySelectorAll('.ms-row').length===3,'claimed row not removed');check([...d.querySelectorAll('.ms-row')].every(r=>Math.abs(r.getBoundingClientRect().height-58.75)<.1),'remaining rows stretched');session.checkpoint=checkpoint;
+const snapshot=session.snapshot();check(snapshot.state.players[0].missions.claimed.asset===true&&snapshot.state.players[0].money===initial[0]+reward,'money and marker not in same save');
+d.querySelector('[data-close]').click();await delay(100);check(!d.querySelector('#missionsOverlay')&&!d.querySelector('.game-screen').inert,'close did not unlock original screen');entry.click();await delay(50);check(!d.querySelector('[data-task=asset]'),'reopen offers claimed reward');d.querySelector('[data-close]').click();await delay(50);
+// A fresh restored controller must preserve the marker, without reconstructing progress.
+const restored=JSON.parse(JSON.stringify(snapshot.state.players));check(w.MissionRules.claim(restored[0],'asset')===null,'reloaded marker grants again');check(restored[0].money===initial[0]+reward,'reload changed balance');
+// Existing map actions hide entry and opening a popup never changes its layout.
+dice.disabled=true;await delay(50);check(entry.hidden,'entry visible during roll');dice.disabled=false;await delay(50);check(!entry.hidden,'entry did not return');
+const other=d.getElementById('otherMenuPopup');other.style.display='block';await delay(50);check(entry.hidden,'entry overlaps existing menu');other.style.display='none';await delay(50);
+results.push({players:players.length,button:{width:er.width,height:er.height},rows:rows.map(r=>58.75),reward,saveAttempts:attempts,claim:'one credit, atomic saved marker, retry and reload safe',menu:'restored'});
+
+// The list retains its row height and scrolls when additional missions are defined.
+entry.click();await delay(50);const list=d.querySelector('.ms-list'),one=list.firstElementChild;
+for(let i=0;i<5;i++)list.append(one.cloneNode(true));list.scrollTop=999;
+check(list.scrollTop>0&&getComputedStyle(list).scrollbarWidth==='none','5+ missions cannot scroll without scrollbar');check([...list.querySelectorAll('.ms-row')].every(r=>Math.abs(r.getBoundingClientRect().height-58.75)<.1),'additional rows changed fixed height');d.querySelector('[data-close]').click();await w.LocalMatchRecovery.flush();
+stage='reload';await new Promise(resolve=>{frame.onload=resolve;frame.src='../index.html?missions-resume='+Math.random()});
+const rw=frame.contentWindow,rd=rw.document;rw.HTMLMediaElement.prototype.play=()=>Promise.resolve();rw.requestAnimationFrame=f=>rw.setTimeout(()=>f(rw.performance.now()),16);rw.cancelAnimationFrame=id=>rw.clearTimeout(id);
+const choose=setInterval(()=>rd.querySelector('.local-resume-continue')?.click(),20);await rw.localMatchRecoveryReady;clearInterval(choose);
+await wait(()=>rd.getElementById('missionMapButton')&&!rd.getElementById('missionMapButton').hidden,'resumed mission entry not ready');
+check(rw.players[0].money===initial[0]+reward&&rw.players[0].missions.claimed.asset===true,'real reload lost atomic reward');
+rd.getElementById('missionMapButton').click();await delay(80);check(!rd.querySelector('[data-task=asset]'),'real reload offers claimed reward');await capture('missions-resumed-852x393.png');
+check(rd.querySelector('.game-hud').textContent.includes('105,000'),'HUD did not reflect earned reward');
+results.push({reload:'actual IndexedDB save and game recovery succeeded',fivePlus:'fixed row height, vertical scroll, hidden scrollbar'});
+stage='complete';
+}catch(error){failures.push(error.stack||String(error))}document.getElementById('report').textContent=JSON.stringify({stage,results,failures});document.body.dataset.complete='true';})();</script>
