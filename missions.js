@@ -68,7 +68,7 @@
             const top = marketBottom + gap;
             const left = (b ? b.right : h.right-2)-size.width;
             return {left,top,width:size.width,height:size.height,
-                counter:{left,top:top+size.height+gap,width:size.width,height:size.height,fontSize}};
+                counter:{width:size.width,height:size.height,fontSize}};
         }
         function refresh() {
             if (disposed || raf) return;

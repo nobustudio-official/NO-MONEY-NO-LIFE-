@@ -11,16 +11,15 @@
   return panel;
  }
  function layout(panel){
-  const hud=document.querySelector('.game-hud'),destination=document.querySelector('.game-hud .hud-destination');
-  const action=document.querySelector('.action-menu-button'),name=document.querySelector('.game-hud .hud-player-name');
-  const hudBox=hud?.getBoundingClientRect(),destinationBox=destination?.getBoundingClientRect(),actionBox=action?.getBoundingClientRect();
-  panel.style.top=`${hudBox&&hudBox.height?hudBox.bottom+16:100}px`;
-  panel.style.right=`${destinationBox&&destinationBox.width?Math.max(16,innerWidth-destinationBox.right):16}px`;
-  panel.style.width=`${actionBox&&actionBox.width?actionBox.width:190}px`;
-  panel.style.height=`${actionBox&&actionBox.height?actionBox.height:92}px`;
+  const hud=document.querySelector('.game-hud'),screen=document.querySelector('.game-screen');
+  const action=document.getElementById('rouletteButton')||document.querySelector('.action-menu-button'),name=document.querySelector('.game-hud .hud-player-name');
+  const hudBox=hud?.getBoundingClientRect(),screenBox=screen?.getBoundingClientRect(),actionBox=action?.getBoundingClientRect();
   const missionLayout=window.Missions?.movementCounterLayout?.();
-  panel.style.left=missionLayout?`${missionLayout.left}px`:'auto';
-  if(missionLayout){panel.style.right='auto';panel.style.top=`${missionLayout.top}px`;panel.style.width=`${missionLayout.width}px`;panel.style.height=`${missionLayout.height}px`;}
+  const width=missionLayout?.width||(actionBox?.width||190),height=missionLayout?.height||(actionBox?.height||92);
+  panel.style.width=`${width}px`;panel.style.height=`${height}px`;
+  panel.style.left=`${(screenBox?.left||0)+((screenBox?.width||innerWidth)-width)/2}px`;
+  panel.style.right='auto';
+  panel.style.top=`${actionBox?.height?actionBox.top:hudBox?.height?hudBox.bottom+16:100}px`;
   if(hud){const style=getComputedStyle(hud);for(const property of ['backgroundImage','backgroundColor','border','borderRadius','boxShadow','color'])panel.style[property]=style[property];}
   if(action)panel.style.borderRadius=getComputedStyle(action).borderRadius;
   const text=getComputedStyle(name||document.body);

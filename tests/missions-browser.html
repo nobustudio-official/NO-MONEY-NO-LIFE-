@@ -5,7 +5,7 @@ async function load(){await new Promise(r=>{frame.onload=r;frame.src='../index.h
 stage='map';const {w,d,players}=await load();w.gameOpeningComplete=true;
 
 check(d.getElementById('missionMapButton').hidden,'mission unlocked before first boss');
-w.DiceMovementCounter.show(3);const lockedCounter=d.getElementById('diceMovementPanel').getBoundingClientRect(),header=d.querySelector('.game-hud').getBoundingClientRect();check(Math.abs(lockedCounter.top-header.bottom-16)<.1,'locked missions changed original counter placement');w.DiceMovementCounter.hide();
+w.DiceMovementCounter.show(3);const lockedCounter=d.getElementById('diceMovementPanel').getBoundingClientRect(),header=d.querySelector('.game-hud').getBoundingClientRect();check(Math.abs(lockedCounter.top-d.getElementById('rouletteButton').getBoundingClientRect().top)<.1&&Math.abs(lockedCounter.left+lockedCounter.width/2-w.innerWidth/2)<.1,'locked counter not centered and aligned with dice');w.DiceMovementCounter.hide();
 w.eval('bossDefeatedCount=1');w.Missions.unlock(players);await delay(100);
 const entry=d.getElementById('missionMapButton'),dice=d.getElementById('rouletteButton');
 check(!entry.hidden,'mission button missing after unlock');const er=entry.getBoundingClientRect(),dr=dice.getBoundingClientRect();check(w.getComputedStyle(entry).fontSize===w.getComputedStyle(dice).fontSize,'entry font differs from dice');check(er.width<dr.width&&er.height<dr.height,'entry did not return to compact size');check(entry.querySelector('.mission-map-label').textContent==='ミッション'&&!entry.querySelector('img'),'entry has wrong label or unwanted icon');check(entry.querySelector('.mission-map-count').hidden,'zero-count badge is visible');
