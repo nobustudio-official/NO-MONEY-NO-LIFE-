@@ -1244,6 +1244,15 @@ function buildSquareDetailData(
 // マス詳細パネル表示
 // =========================
 
+// Align only tile details with the actual dice button, including viewport changes.
+function alignSquareDetailTop() {
+    const panel = squareDetailPanel;
+    if (!panel || panel.style.display !== "flex") return;
+    const dice = document.getElementById("rouletteButton")?.getBoundingClientRect();
+    if (dice?.height) panel.style.top = dice.top + "px";
+}
+window.addEventListener("resize", () => requestAnimationFrame(alignSquareDetailTop));
+
 function showSquareDetail(
     square
 ) {
@@ -1304,6 +1313,7 @@ function showSquareDetail(
         };
 
     panel.style.display = "flex";
+    alignSquareDetailTop();
 }
 
 
