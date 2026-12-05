@@ -123,6 +123,7 @@
                     header('ドロップ魔法受取');
                     next.hidden = true;
                     message(blizzardGiftLine);
+                    playGuide('報酬アナウンス_ブリザド');
                     window.PlayerCardSize?.refresh();
                     guidebookReceipt(main, players[killerIndex], true, () => {
                         if (stage !== 'blizzard' || !options.onBlizzardClaim()) return false;
