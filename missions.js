@@ -53,8 +53,17 @@
             const h = hud.getBoundingClientRect(), d = dice.getBoundingClientRect();
             if (!h.width || !d.width || !d.height) return null;
             const badge = hud.querySelector('.hud-market-badge'), b = visible(badge) ? badge.getBoundingClientRect() : null;
-            // Reserve the market-banner row even while no price change is active.
-            return {left:h.right-d.width-4, top:Math.max(h.bottom+d.height,b ? b.bottom+16 : 0), width:d.width,height:d.height};
+            const menu = dice.closest('.action-menu'), menuGap = menu ? parseFloat(getComputedStyle(menu).rowGap) : NaN;
+            const gap = Number.isFinite(menuGap) ? menuGap : 8;
+            entry.style.fontSize = getComputedStyle(dice).fontSize;
+            // Measure the compact button even while the mission overlay hides it.
+            const wasHidden = entry.hidden; entry.hidden = false;
+            const size = entry.getBoundingClientRect(); entry.hidden = wasHidden;
+            // Reserve the existing single-line market-banner row when inactive.
+            const marketBottom = b ? b.bottom : h.bottom + Math.min(19,Math.max(13,innerWidth*.0135))*1.1 + 14;
+            const top = marketBottom + gap;
+            return {left:h.right-size.width-4,top,width:size.width,height:size.height,
+                counter:{left:h.right-d.width-4,top:top+size.height+gap,width:d.width,height:d.height}};
         }
         function refresh() {
             if (disposed || raf) return;
@@ -66,7 +75,7 @@
                 const layout = mapControlsLayout();
                 if (!entry.hidden && layout) {
                     const s = screen.getBoundingClientRect();
-                    Object.assign(entry.style, {fontSize:getComputedStyle(dice).fontSize,left:(layout.left-s.left)+'px',top:(layout.top-s.top)+'px',width:layout.width+'px',height:layout.height+'px'});
+                    Object.assign(entry.style, {left:(layout.left-s.left)+'px',top:(layout.top-s.top)+'px'});
                 }
                 window.DiceMovementCounter?.relayout?.();
             });
@@ -168,7 +177,7 @@
             refresh,
             movementCounterLayout() {
                 const layout = mapControlsLayout();
-                return layout ? {...layout,top:layout.top+layout.height+10} : null;
+                return layout?.counter || null;
             },
             allowsInput: target => Boolean(!disposed && offline() && (root?.contains(target) && owner === active() && action?.isCurrent() || entry.contains(target) && ready())),
             waitForMovement: player => root && owner === player && !ownsAction && action?.isCurrent()
