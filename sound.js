@@ -12,7 +12,7 @@ function createBGM(path) {
     const audio = new Audio();
     audio.preload = "none";
     audio.src = path;
-    bgmStates.set(audio, { gain: null, enabled: false, version: 0, level: BGM_VOLUME });
+    bgmStates.set(audio, { gain: null, enabled: false, version: 0, level: BGM_VOLUME, onStarted: null });
     return audio;
 }
 
@@ -75,6 +75,7 @@ function retryBGMPlayback() {
             if (state.version !== request.version) return;
             setBGMLevel(request.audio, state.level);
             if (pendingBGMPlayback === request) pendingBGMPlayback = null;
+            state.onStarted?.();
         }, failed);
     } catch (error) {
         failed(error);
@@ -101,6 +102,7 @@ function silenceBGM(bgm) {
 function deactivateBGM(bgm) {
     const state = bgmStates.get(bgm);
     state.enabled = false;
+    state.onStarted = null;
     state.version++;
     if (pendingBGMPlayback?.audio === bgm) pendingBGMPlayback = null;
     silenceBGM(bgm);
@@ -426,6 +428,7 @@ maouEndBGM.preload = "none";
 
 function stopAllBGM() {
 
+    cancelAreaBGMPreparation?.();
     pendingBGMPlayback = null;
     areaBGMTransitionId++;
     activeAreaBGMKey = null;
@@ -446,6 +449,7 @@ let activeAreaBGMKey = null;
 let requestedAreaBGMKey = null;
 let areaBGMTransitionId = 0;
 let applyAreaBGMMix = null;
+let cancelAreaBGMPreparation = null;
 let pausedAreaBGM = null;
 const AREA_BGM_TRACKS = {
     adventure: { audio: adventureBGM, getGain: () => adventureBGMGain, setGain: value => { adventureBGMGain = value; } },
@@ -488,6 +492,7 @@ function transitionAreaBGM(key, duration = 1400, {resume = false} = {}) {
     // Turn-state refreshes may request the same region before play() settles.
     // Keep its original cue/fade; gesture recovery owns retrying a rejected play.
     if (targetKey === requestedAreaBGMKey && targetState.enabled && (!target.audio.paused || targetPending)) return;
+    cancelAreaBGMPreparation?.();
     requestedAreaBGMKey = targetKey;
     const transitionId = ++areaBGMTransitionId;
     const tracks = Object.values(AREA_BGM_TRACKS);
@@ -510,7 +515,8 @@ function transitionAreaBGM(key, duration = 1400, {resume = false} = {}) {
         }
     });
 
-    if (target.audio.paused || !bgmStates.get(target.audio).enabled) {
+    const needsPlayback = target.audio.paused || !targetState.enabled;
+    if (needsPlayback) {
         if (isFile || !context) target.audio.volume = 0;
         else {
             let gain = target.getGain();
@@ -528,10 +534,9 @@ function transitionAreaBGM(key, duration = 1400, {resume = false} = {}) {
         target.audio.preload = "auto";
         if (!resume) target.audio.currentTime = 0;
         setBGMLevel(target.audio, 0);
-        playBGM(target.audio);
     }
 
-    const startedAt = performance.now();
+    let startedAt = 0;
     const from = new Map(tracks.map(track => {
         const level = isFile || !context ? track.audio.volume : track._gain?.gain.value ?? 0;
         return [track, !track.audio.paused && currentBGMVolume > 0 ? level / currentBGMVolume : 0];
@@ -562,8 +567,31 @@ function transitionAreaBGM(key, duration = 1400, {resume = false} = {}) {
             applyAreaBGMMix = null;
         }
     };
-    if (duration <= 0) tick(performance.now());
-    else requestAnimationFrame(tick);
+    // Keep the outgoing mix audible until play() succeeds and seeking settles.
+    // Media loading/gesture recovery must not consume the crossfade duration.
+    let playbackReady = !needsPlayback, started = false;
+    const cleanup = () => {
+        target.audio.removeEventListener?.('seeked', tryStart);
+        target.audio.removeEventListener?.('canplay', tryStart);
+        if (targetState.onStarted === onStarted) targetState.onStarted = null;
+        if (cancelAreaBGMPreparation === cleanup) cancelAreaBGMPreparation = null;
+    };
+    function tryStart() {
+        if (transitionId !== areaBGMTransitionId || !targetState.enabled) { cleanup(); return; }
+        if (started || !playbackReady || target.audio.paused || target.audio.seeking
+            || (typeof target.audio.readyState === 'number' && target.audio.readyState < 3)) return;
+        started = true; startedAt = performance.now(); cleanup();
+        if (duration <= 0) tick(startedAt);
+        else requestAnimationFrame(tick);
+    }
+    const onStarted = () => { playbackReady = true; tryStart(); };
+    cancelAreaBGMPreparation = cleanup;
+    targetState.onStarted = onStarted;
+    target.audio.addEventListener?.('seeked', tryStart);
+    target.audio.addEventListener?.('canplay', tryStart);
+    applyAreaBGMMix();
+    if (needsPlayback) playBGM(target.audio);
+    else tryStart();
 }
 
 // End battle/ceremony music and return directly to the active player's region.

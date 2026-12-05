@@ -19,7 +19,7 @@ const missionBox=entry.getBoundingClientRect(),countBox=d.getElementById('diceMo
 check(missionBox.width<diceBox.width&&missionBox.height<diceBox.height,'mission did not return to compact size');
 
 const gap=parseFloat(w.getComputedStyle(d.getElementById('rouletteButton').closest('.action-menu')).rowGap);
-check(Math.abs(missionBox.top-priceBox.bottom-gap)<.1,'market/mission spacing differs from action buttons');check(Math.abs(countBox.top-diceBox.top)<.1,'remaining top not aligned with dice');check(Math.abs(countBox.left+countBox.width/2-w.innerWidth/2)<.1,'remaining not horizontally centered');
+check(Math.abs(missionBox.top-priceBox.bottom-gap)<.1,'market/mission spacing differs from action buttons');check(Math.abs(countBox.top-missionBox.top)<.1,'remaining top not aligned with mission');check(Math.abs(missionBox.left-countBox.right-gap)<.1,'remaining/mission horizontal gap differs from action buttons');
 check(dotBox.top>=priceBox.bottom+gap-.1,'reward count badge overlaps market banner');check(Math.abs(priceBox.right-missionBox.right)<.1,'price and mission right column changed');
 
 check(w.getComputedStyle(d.getElementById('diceMovementPanel')).borderRadius===w.getComputedStyle(d.getElementById('rouletteButton')).borderRadius,'remaining steps corners differ from dice');

@@ -17,9 +17,9 @@
   const missionLayout=window.Missions?.movementCounterLayout?.();
   const width=missionLayout?.width||(actionBox?.width||190),height=missionLayout?.height||(actionBox?.height||92);
   panel.style.width=`${width}px`;panel.style.height=`${height}px`;
-  panel.style.left=`${(screenBox?.left||0)+((screenBox?.width||innerWidth)-width)/2}px`;
+  panel.style.left=`${missionLayout?.left??((screenBox?.left||0)+((screenBox?.width||innerWidth)-width)/2)}px`;
   panel.style.right='auto';
-  panel.style.top=`${actionBox?.height?actionBox.top:hudBox?.height?hudBox.bottom+16:100}px`;
+  panel.style.top=`${missionLayout?.top??(actionBox?.height?actionBox.top:hudBox?.height?hudBox.bottom+16:100)}px`;
   if(hud){const style=getComputedStyle(hud);for(const property of ['backgroundImage','backgroundColor','border','borderRadius','boxShadow','color'])panel.style[property]=style[property];}
   if(action)panel.style.borderRadius=getComputedStyle(action).borderRadius;
   const text=getComputedStyle(name||document.body);
