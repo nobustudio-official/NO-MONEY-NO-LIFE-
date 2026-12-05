@@ -3,10 +3,12 @@
 async function load(){await new Promise(r=>{frame.onload=r;frame.src='../index.html?movement-dice-preview='+Math.random()});const w=frame.contentWindow,d=w.document;w.HTMLMediaElement.prototype.play=()=>Promise.resolve();w.requestAnimationFrame=f=>w.setTimeout(()=>f(w.performance.now()),16);w.cancelAnimationFrame=id=>w.clearTimeout(id);const resumeChoice=setInterval(()=>d.querySelector('.local-resume-overlay .title-screen__setup-back')?.click(),20);await w.localMatchRecoveryReady;clearInterval(resumeChoice);w.GameSE={...w.GameSE,play:()=>Promise.resolve(),playLocal:()=>Promise.resolve(),stop:()=>{}};await w.loadMapData();const start=w.mapData.find(s=>w.MapAreaAudio.regionAt(s.x,s.y)?.id==='capital')||w.mapData[0];const boss=w.mapData.find(s=>s.type==='monster');if(boss)w.eval('currentBossSquareId='+Number(boss.id));const players=w.players=[1,2,3,4].map((id,i)=>({id:'preview-player-'+i,name:'プレイヤー'+(i+1),characterId:id,money:100000,magicPower:1000,inventory:i?[]:[1],assets:[],magic:[1],position:start.id,direction:'down',jobTurnsRemaining:0,skipTurn:false,bossDamage:0}));w.gameOpeningComplete=false;await w.showGameScreen(players,30);await delay(450);w.cancelMapCameraScroll?.();return {w,d,players};}
 
 stage='map';const {w,d,players}=await load();w.gameOpeningComplete=true;
+
 check(d.getElementById('missionMapButton').hidden,'mission unlocked before first boss');
+w.DiceMovementCounter.show(3);const lockedCounter=d.getElementById('diceMovementPanel').getBoundingClientRect(),header=d.querySelector('.game-hud').getBoundingClientRect();check(Math.abs(lockedCounter.top-header.bottom-16)<.1,'locked missions changed original counter placement');w.DiceMovementCounter.hide();
 w.eval('bossDefeatedCount=1');w.Missions.unlock(players);await delay(100);
 const entry=d.getElementById('missionMapButton'),dice=d.getElementById('rouletteButton');
-check(!entry.hidden,'mission button missing after unlock');const er=entry.getBoundingClientRect(),dr=dice.getBoundingClientRect();check(er.width===dr.width&&er.height===dr.height,'entry size differs from dice');check(entry.textContent==='ミッション'&&!entry.querySelector('img,span'),'entry has unwanted badge/icon');
+check(!entry.hidden,'mission button missing after unlock');const er=entry.getBoundingClientRect(),dr=dice.getBoundingClientRect();check(w.getComputedStyle(entry).fontSize===w.getComputedStyle(dice).fontSize,'entry font differs from dice');check(er.width===dr.width&&er.height===dr.height,'entry size differs from dice');check(entry.querySelector('.mission-map-label').textContent==='ミッション'&&!entry.querySelector('img'),'entry has wrong label or unwanted icon');check(entry.querySelector('.mission-map-count').hidden,'zero-count badge is visible');
 await capture('missions-map-852x393.png');
 
 const mapNode=d.querySelector('.map-node[data-square-id="'+players[0].position+'"]');check(mapNode,'map node missing');
@@ -14,7 +16,7 @@ const press=(type,x=10)=>mapNode.dispatchEvent(new w.PointerEvent(type,{pointerT
 press('pointerdown');await delay(120);press('pointerup');await delay(650);check(!players[0].missions.progress.detail,'short tap counted as long press');
 press('pointerdown');press('pointermove',40);await delay(650);press('pointerup',40);check(!players[0].missions.progress.detail,'scroll gesture counted as detail opening');
 press('pointerdown');await delay(650);press('pointerup');check(d.getElementById('squareDetailPanel')?.style.display==='flex','long press did not open details');check(players[0].missions.progress.detail===1,'detail mission not achieved');check(w.localMatchSession.snapshot().state.players[0].missions.progress.detail===1,'detail progress not saved');w.hideSquareDetail();
-w.Missions.record(players[0],'asset-purchased',{squareType:'asset',assetId:1});entry.click();await delay(100);
+w.Missions.record(players[0],'asset-purchased',{squareType:'asset',assetId:1});await delay(50);check(entry.querySelector('.mission-map-count').textContent==='2','ready reward badge count is wrong');entry.click();await delay(100);
 check(d.querySelectorAll('.ms-row').length===7,'not seven missions');const rows=[...d.querySelectorAll('.ms-row')];check(rows.every(r=>Math.abs(r.getBoundingClientRect().height-58.75)<.1),'row height changed');check(d.querySelector('.ms-detail [data-claim]'),'ready reward missing');
 
 const positions=[];
@@ -35,7 +37,7 @@ const panel=d.querySelector('.ms-panel');check(!d.querySelector('.ms-surface, [d
 const initial=players.map(p=>p.money),reward=w.MissionRules.definitions[0].reward,session=w.localMatchSession,checkpoint=session.checkpoint;let attempts=0,saveSuccess;
 session.checkpoint=function(...args){attempts++;if(attempts===1)return Promise.resolve(false);return new Promise(resolve=>{saveSuccess=()=>checkpoint(...args).then(resolve)});};
 let receive=d.querySelector('[data-claim]');receive.click();receive.click();await delay(50);
-check(players[0].money===initial[0]+reward,'reward not credited exactly once');check(players.slice(1).every((p,i)=>p.money===initial[i+1]),'other players money changed');check(receive.textContent==='保存を再試行','save failure did not offer retry');check(attempts===1,'double click caused duplicate save/grant');
+check(players[0].money===initial[0]+reward,'reward not credited exactly once');check(players.slice(1).every((p,i)=>p.money===initial[i+1]),'other players money changed');check(receive.textContent==='保存を再試行','save failure did not offer retry');check(attempts===1,'double click caused duplicate save/grant');check(entry.querySelector('.mission-map-count').textContent==='1','claimed reward did not decrement badge');
 check(d.querySelector('.ms-panel')===panel&&!d.querySelector('.ms-surface'),'claim switched screens');check(d.querySelector('.ms-save-error'),'inline retry notice missing');
 receive.click();receive.click();await delay(30);check(attempts===2,'retry repeated');check(players[0].money===initial[0]+reward,'retry granted twice');saveSuccess();await delay(150);check(d.querySelectorAll('.ms-row').length===7,'row removed without fade');await delay(550);
 check(!d.querySelector('.ms-surface')&&d.querySelector('.ms-panel')!==null,'claim left mission list');await capture('missions-direct-claim-852x393.png');
@@ -66,6 +68,12 @@ const normalPanel=rd.querySelector('.ms-panel'),normalRow=rd.querySelector('[dat
 normalButton.click();normalButton.click();check(rw.players[0].money===initial[0]+2*reward,'normal direct claim was not immediate or paid twice');
 await delay(150);check(rd.querySelector('.ms-panel')===normalPanel&&!rd.querySelector('.ms-surface'),'normal claim opened a separate screen');check(normalRow.getAnimations().length>0,'claimed row is not fading');
 await delay(550);check(!rd.querySelector('[data-task=monster]'),'normal claimed row did not disappear');check(rd.querySelectorAll('.ms-row').length===5,'other mission rows changed');
-results.push({reload:'actual IndexedDB save and game recovery succeeded',fivePlus:'fixed row height, vertical scroll, hidden scrollbar'});
+
+rd.querySelector('[data-task=detail]').click();rd.querySelector('[data-claim=detail]').click();await delay(650);rd.querySelector('[data-close]').click();await delay(50);
+check(rd.getElementById('missionMapButton').querySelector('.mission-map-count').hidden,'badge did not hide after receiving all ready rewards');
+rw.Missions.record(rw.players[1],'monster-defeated',{squareType:'monster',boss:false,hp:0});await delay(50);check(rd.getElementById('missionMapButton').querySelector('.mission-map-count').hidden,'other player rewards leaked into active badge');
+rw.setOnlineTurnState(1,1);rw.renderTurn();await delay(70);check(rd.getElementById('missionMapButton').querySelector('.mission-map-count').textContent==='1','badge did not follow active player');
+rw.setOnlineTurnState(0,1);rw.renderTurn();await delay(70);check(rd.getElementById('missionMapButton').querySelector('.mission-map-count').hidden,'badge did not return to current player count');
+results.push({reload:'actual IndexedDB save and game recovery succeeded',fivePlus:'fixed row height, vertical scroll, hidden scrollbar',badge:'2 -> 1 -> 0, scoped to active player'});
 stage='complete';
 }catch(error){failures.push(error.stack||String(error))}document.getElementById('report').textContent=JSON.stringify({stage,results,failures});document.body.dataset.complete='true';})();</script>

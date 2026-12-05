@@ -18,6 +18,9 @@
   panel.style.right=`${destinationBox&&destinationBox.width?Math.max(16,innerWidth-destinationBox.right):16}px`;
   panel.style.width=`${actionBox&&actionBox.width?actionBox.width:190}px`;
   panel.style.height=`${actionBox&&actionBox.height?actionBox.height:92}px`;
+  const missionLayout=window.Missions?.movementCounterLayout?.();
+  panel.style.left=missionLayout?`${missionLayout.left}px`:'auto';
+  if(missionLayout){panel.style.right='auto';panel.style.top=`${missionLayout.top}px`;panel.style.width=`${missionLayout.width}px`;panel.style.height=`${missionLayout.height}px`;}
   if(hud){const style=getComputedStyle(hud);for(const property of ['backgroundImage','backgroundColor','border','borderRadius','boxShadow','color'])panel.style[property]=style[property];}
   const text=getComputedStyle(name||document.body);
   panel.style.fontFamily=text.fontFamily;panel.style.fontWeight=name?text.fontWeight:'900';panel.style.fontSize=name?text.fontSize:'30px';
@@ -29,6 +32,7 @@
   panel.hidden=false;layout(panel);
  }
  function hide(observerOnly=false){const panel=document.getElementById('diceMovementPanel');if(panel&&(!observerOnly||panel.classList.contains('observer-dice-movement-counter')))panel.remove();}
- addEventListener('resize',()=>{const panel=document.getElementById('diceMovementPanel');if(panel&&!panel.hidden)layout(panel);});
- window.DiceMovementCounter={ensure,show,hide};
+ function relayout(){const panel=document.getElementById('diceMovementPanel');if(panel&&!panel.hidden)layout(panel);}
+ addEventListener('resize',relayout);
+ window.DiceMovementCounter={ensure,show,hide,relayout};
 })();

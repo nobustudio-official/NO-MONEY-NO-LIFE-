@@ -28,7 +28,10 @@
         if (!screen || !hud || !dice) return;
         if (context.bossCount() >= 1) unlock(context.players());
         const entry = document.createElement('button');
-        entry.id = 'missionMapButton'; entry.type = 'button'; entry.textContent = 'ミッション'; entry.hidden = true;
+        entry.id = 'missionMapButton'; entry.type = 'button'; entry.hidden = true;
+        const label = document.createElement('span'); label.className = 'mission-map-label'; label.textContent = 'ミッション';
+        const countBadge = document.createElement('span'); countBadge.className = 'mission-map-count'; countBadge.hidden = true; countBadge.setAttribute('aria-hidden','true');
+        entry.append(label, countBadge);
         screen.append(entry);
         let root = null, action = null, owner = null, selected = null, busy = false, pendingGrant = null;
         let ownsAction = false;
@@ -45,14 +48,27 @@
                 && !popupIds.some(id => visible(document.getElementById(id)))
                 && !document.querySelector('#boss-aftermath, .boss-opening, .guidebook-layer, .fukubukuro-layer, #dividendPresentationOverlay, #endingPresentationOverlay');
         }
+        function mapControlsLayout() {
+            if (disposed || !offline() || !screen.isConnected || !rules.state(active()) || active()?.underground) return null;
+            const h = hud.getBoundingClientRect(), d = dice.getBoundingClientRect();
+            if (!h.width || !d.width || !d.height) return null;
+            const badge = hud.querySelector('.hud-market-badge'), b = visible(badge) ? badge.getBoundingClientRect() : null;
+            // Reserve the market-banner row even while no price change is active.
+            return {left:h.right-d.width-4, top:Math.max(h.bottom+d.height,b ? b.bottom+16 : 0), width:d.width,height:d.height};
+        }
         function refresh() {
             if (disposed || raf) return;
             raf = requestAnimationFrame(() => {
+                const count = rules.list(active()).filter(task => task.ready).length;
+                countBadge.textContent = count ? String(count) : ''; countBadge.hidden = count === 0;
+                entry.setAttribute('aria-label', count ? `ミッション、受取可能な報酬${count}件` : 'ミッション');
                 raf = 0; entry.hidden = Boolean(root) || !ready();
-                if (entry.hidden) return;
-                const s = screen.getBoundingClientRect(), h = hud.getBoundingClientRect(), d = dice.getBoundingClientRect();
-                const badge = hud.querySelector('.hud-market-badge'), b = visible(badge) ? badge.getBoundingClientRect() : null;
-                Object.assign(entry.style, {left:(h.right-s.left-d.width-4)+'px', top:(Math.max(h.bottom+53,b ? b.bottom+12 : 0)-s.top)+'px', width:d.width+'px', height:d.height+'px'});
+                const layout = mapControlsLayout();
+                if (!entry.hidden && layout) {
+                    const s = screen.getBoundingClientRect();
+                    Object.assign(entry.style, {fontSize:getComputedStyle(dice).fontSize,left:(layout.left-s.left)+'px',top:(layout.top-s.top)+'px',width:layout.width+'px',height:layout.height+'px'});
+                }
+                window.DiceMovementCounter?.relayout?.();
             });
         }
         function releaseFrame() { root?.querySelectorAll('.ms-panel').forEach(el => window.Plane02Layout?.release(el)); }
@@ -90,6 +106,7 @@
                 if (!grant) { busy = false; list(); return; }
                 pendingGrant = grant;
                 context.update(owner);
+                refresh();
                 window.GameSE?.play?.('moneyDisplay', {shared:false})?.catch(() => {});
             }
             let saved = false;
@@ -149,6 +166,10 @@
         window.addEventListener('resize',refresh); window.addEventListener('local-action-finished',refresh);
         controller = {
             refresh,
+            movementCounterLayout() {
+                const layout = mapControlsLayout();
+                return layout ? {...layout,top:layout.top+layout.height+10} : null;
+            },
             allowsInput: target => Boolean(!disposed && offline() && (root?.contains(target) && owner === active() && action?.isCurrent() || entry.contains(target) && ready())),
             waitForMovement: player => root && owner === player && !ownsAction && action?.isCurrent()
                 ? new Promise(resolve => movementWaiters.push(resolve)) : undefined,
@@ -158,6 +179,7 @@
     }
     window.Missions = Object.freeze({attach,record,unlock,
         allowsInput: target => controller?.allowsInput(target) || false,
-        waitForMovement: player => controller?.waitForMovement(player)
+        waitForMovement: player => controller?.waitForMovement(player),
+        movementCounterLayout: () => controller?.movementCounterLayout()
     });
 })();

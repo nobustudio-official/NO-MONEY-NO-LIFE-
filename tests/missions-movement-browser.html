@@ -5,12 +5,21 @@ async function load(){await new Promise(r=>{frame.onload=r;frame.src='../index.h
 
 for(const kind of ['normal','item']){
 stage=kind;const {w,d,players}=await load();w.gameOpeningComplete=true;w.eval('bossDefeatedCount=1');w.Missions.unlock(players);w.Math.random=()=>.99;await delay(80);
+
+const season=w.OfflineDividends.snapshot();w.OfflineDividends.restore({...season,marketKind:kind==='normal'?'crash':'boom',marketExponent:kind==='normal'?-1:1},players);w.renderTurn();await delay(60);
+const priceBefore=d.querySelector('.hud-market-badge').getBoundingClientRect();
 const entry=d.getElementById('missionMapButton');w.Missions.record(players[0],'asset-purchased',{squareType:'asset',assetId:1});
 if(kind==='normal')d.getElementById('rouletteButton').click();else{d.getElementById('inventoryButton').click();await delay(100);d.querySelector('#inventoryPopup tr[data-key] button').click();await delay(80);d.getElementById('eventPopupButton').click();}
 const dice=d.getElementById(kind==='normal'?'diceRoulette':'multiDiceRoulette');await wait(()=>dice.style.display==='block','dice popup missing');await delay(50);check(entry.hidden,'mission entry visible over dice animation');dice.querySelector('.dice-visual-stop').click();
 await wait(()=>d.querySelector('.dice-movement-arrow')&&!entry.hidden,'mission unavailable after result');
 const action=w.GameActionInput.get(kind==='normal'?'dice':'item-use'),movement=w.diceMovementState,start=movement.startPosition,steps=w.localMatchRuntime.capture().remainingSteps;
-check(steps>=3,'test needs multiple movement steps: '+steps);entry.click();await delay(70);check(d.querySelector('#missionsOverlay'),'mission did not open while choosing direction');check(w.GameActionInput.get(kind==='normal'?'dice':'item-use')===action&&action.isCurrent(),'mission replaced movement action');
+
+check(steps>=3,'test needs multiple movement steps: '+steps);
+const missionBox=entry.getBoundingClientRect(),countBox=d.getElementById('diceMovementPanel').getBoundingClientRect(),priceBox=d.querySelector('.hud-market-badge').getBoundingClientRect(),dotBox=entry.querySelector('.mission-map-count').getBoundingClientRect(),diceBox=d.getElementById('rouletteButton').getBoundingClientRect();
+check(missionBox.width===diceBox.width&&missionBox.height===diceBox.height,'mission size differs from dice');
+check(dotBox.top>=priceBox.bottom+8,'reward count badge overlaps market banner');check(countBox.top>=missionBox.bottom+9.9,'remaining steps not below mission');check(Math.abs(countBox.left-missionBox.left)<.1,'right column is not aligned');
+check(priceBox.top===priceBefore.top&&priceBox.right===priceBefore.right,'market banner moved');await capture('missions-'+kind+'-stack-852x393.png');
+entry.click();await delay(70);check(d.querySelector('#missionsOverlay'),'mission did not open while choosing direction');check(w.GameActionInput.get(kind==='normal'?'dice':'item-use')===action&&action.isCurrent(),'mission replaced movement action');
 const claim=d.querySelector('[data-claim=asset]');claim.click();claim.click();check(players[0].money===110000,'movement reward not credited exactly once');await delay(650);
 const saved=w.localMatchSession.snapshot();check(saved.step.phase==='movement'&&saved.state.remainingSteps===steps&&saved.state.movement.startPosition===start,'reward overwrote movement with ready checkpoint');
 d.querySelector('[data-close]').click();await wait(()=>!d.querySelector('#missionsOverlay')&&!entry.hidden,'close did not restore movement screen');check(action.isCurrent(),'close finished borrowed dice action');check(d.querySelector('.dice-movement-arrow'),'direction choices lost');
