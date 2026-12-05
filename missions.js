@@ -192,6 +192,7 @@
         refresh();
     }
     window.Missions = Object.freeze({attach,record,unlock,
+        isUnlocked: player => Boolean(offline() && rules.state(player)),
         allowsInput: target => controller?.allowsInput(target) || false,
         waitForMovement: player => controller?.waitForMovement(player),
         movementCounterLayout: () => controller?.movementCounterLayout()

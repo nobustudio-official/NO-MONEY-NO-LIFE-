@@ -3300,7 +3300,8 @@ async function showOfflineBossAftermath(player, boss) {
         window.renderMap();
         await BossOpening.show({ boss:BOSS_CONTENTS[currentBossId], square, squares:window.mapData,
             regionData:window.MapRegionData, overview:window.MapOverviewRasterData,
-            background, nextBoss:true, winnerName:player.name });
+            background, nextBoss:true, winnerName:player.name,
+            missionNotice:bossDefeatedCount === 1 && window.Missions?.isUnlocked?.(player) === true });
         resumeMapBGM();
         window.finishTurn(player);
     } catch (error) {

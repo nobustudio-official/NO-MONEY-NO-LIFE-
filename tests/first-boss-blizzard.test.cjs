@@ -34,10 +34,10 @@ test('later bosses and a repeated Devil Lord never receive the first-boss magic'
 const source = fs.readFileSync(require.resolve('../battle-ui.js'), 'utf8');
 const flowSource = source.slice(source.indexOf('async function showOfflineBossAftermath('), source.indexOf('    function startSharedBattle('));
 
-async function ceremony({ bossId = 1, defeated = 0, magic = [1], receive }) {
+async function ceremony({ bossId = 1, defeated = 0, magic = [1], receive, missionsEnabled = true }) {
     const players = Array.from({ length: 4 }, (_, index) => ({ name: 'プレイヤー' + (index + 1), magic: index === 2 ? [...magic] : [1], inventory: [], money: 10000, position: 7 }));
     const claims = [], events = [];
-    let options;
+    let options, opening;
     const context = {
         players, bossDefeatedCount: defeated, currentBossId: bossId, currentBossSquareId: 7,
         previousBossSquareId: null, bossFirstPlayer: players[0], bossRewardGiven: false, activeBattle: {},
@@ -48,16 +48,18 @@ async function ceremony({ bossId = 1, defeated = 0, magic = [1], receive }) {
         canReceiveGuidebook: () => context.bossDefeatedCount === 1,
         claimOfflineGuidebook: index => { claims.push(index); return true; },
         BossAftermath: { async show(value) { options = value; events.push('receipt'); await receive?.(value, players); events.push('receipt-complete'); } },
-        BossOpening: { async show() { events.push('next-boss'); } },
+        BossOpening: { async show(value) { opening = value; events.push('next-boss'); } },
         selectBossSquare: async () => ({ id: 8 }), renderMap() {}, renderPlayers() {}, updatePlayerStatusUI() {}, hideLayer() {},
         resumeMapBGM() {}, finishTurn() { events.push('turn-finished'); },
         showEventPopup(title, message) { throw new Error(title + ': ' + message); }
     };
     context.window = context;
+    context.MissionRules = require('../mission-rules');
     vm.createContext(context);
+    if (missionsEnabled !== null) vm.runInContext(fs.readFileSync(require.resolve('../missions.js'), 'utf8').replace('const ENABLED = true;', `const ENABLED = ${missionsEnabled};`), context);
     vm.runInContext(flowSource, context);
     await vm.runInContext('showOfflineBossAftermath(players[2], BOSS_CONTENTS[currentBossId])', context);
-    return { options, players, claims, events };
+    return { options, opening, players, claims, events };
 }
 
 test('the real boss flow grants only the killer when the reward is received', async () => {
@@ -87,4 +89,20 @@ test('the second-boss guidebook receipt stays on the original callback', async (
     assert.deepEqual(result.claims, [2]);
     assert.deepEqual(result.players[2].magic, [1]);
     assert.equal(result.events.at(-1), 'turn-finished');
+});
+
+test('only the first-boss completion requests the mission notice before the closing line', async () => {
+    const first = await ceremony({});
+    assert.equal(first.opening.missionNotice, true);
+    assert.equal(first.opening.nextBoss, true);
+    const later = await ceremony({bossId:2,defeated:1});
+    assert.equal(later.opening.missionNotice, false);
+});
+
+test('disabling or removing the independent mission feature keeps the original closing flow', async () => {
+    for (const missionsEnabled of [false,null]) {
+        const result = await ceremony({missionsEnabled});
+        assert.equal(result.opening.missionNotice, false);
+        assert.equal(result.events.at(-1), 'turn-finished');
+    }
 });

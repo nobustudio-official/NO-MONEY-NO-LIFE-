@@ -258,7 +258,14 @@
                     copy.textContent = guideLines[6]; next.textContent = 'マップへ▶'; playGuide(7);
                     return;
                 }
-                if (stage === 'boss' && isNext) {
+                if (stage === 'boss' && isNext && options.missionNotice) {
+                    stage = 'missionNotice'; main.replaceChildren(); root.classList.add('boss-opening-intro-scene');
+                    stopGuideAudio();
+                    copy.textContent = 'ミッションが追加されました。クリアして報酬をゲットしてみましょう';
+                    next.textContent = '次へ▶';
+                    return;
+                }
+                if ((stage === 'boss' && isNext) || stage === 'missionNotice') {
                     stage = 'finalGuide'; main.replaceChildren(); root.classList.add('boss-opening-intro-scene');
                     copy.textContent = '次の活躍にも期待しています！頑張ってくださいね。';
                     next.textContent = '次へ▶'; playGuide('討伐アナウンス2');

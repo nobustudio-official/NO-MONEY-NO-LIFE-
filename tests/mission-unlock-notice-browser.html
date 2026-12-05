@@ -1,0 +1,21 @@
+<!doctype html><meta charset="utf-8"><style>html,body{margin:0}iframe{display:block;border:0}#report{display:none}</style><pre id="report"></pre><iframe id="game" style="width:852px;height:393px"></iframe><script>
+(async()=>{const frame=document.getElementById('game'),results=[],failures=[],delay=ms=>new Promise(r=>setTimeout(r,ms)),check=(v,m)=>{if(!v)throw Error(m)},capture=async name=>{window.__captureRequest={name};await new Promise(r=>window.__continueCapture=r)},wait=async(test,message)=>{for(let i=0;i<300;i++){if(test())return;await delay(20)}throw Error(message)};let stage='load';try{
+async function load(){await new Promise(r=>{frame.onload=r;frame.src='../index.html?movement-dice-preview='+Math.random()});const w=frame.contentWindow,d=w.document;w.HTMLMediaElement.prototype.play=()=>Promise.resolve();w.requestAnimationFrame=f=>w.setTimeout(()=>f(w.performance.now()),16);w.cancelAnimationFrame=id=>w.clearTimeout(id);const resumeChoice=setInterval(()=>d.querySelector('.local-resume-overlay .title-screen__setup-back')?.click(),20);await w.localMatchRecoveryReady;clearInterval(resumeChoice);w.GameSE={...w.GameSE,play:()=>Promise.resolve(),playLocal:()=>Promise.resolve(),stop:()=>{}};await w.loadMapData();const start=w.mapData.find(s=>w.MapAreaAudio.regionAt(s.x,s.y)?.id==='capital')||w.mapData[0];const boss=w.mapData.find(s=>s.type==='monster');if(boss)w.eval('currentBossSquareId='+Number(boss.id));const players=w.players=[1,2,3,4].map((id,i)=>({id:'preview-player-'+i,name:'プレイヤー'+(i+1),characterId:id,money:100000,magicPower:1000,inventory:i?[]:[1],assets:[],magic:[1],position:start.id,direction:'down',jobTurnsRemaining:0,skipTurn:false,bossDamage:0}));w.gameOpeningComplete=false;await w.showGameScreen(players,30);await delay(450);w.cancelMapCameraScroll?.();return {w,d,players};}
+
+
+const {w,d,players}=await load();const voices=[];w.GameSE={...w.GameSE,playLocal:audio=>{voices.push(audio.src);return Promise.resolve()}};
+for(const missionNotice of [true,false]){
+ stage=missionNotice?'first-boss-notice':'later-boss-no-notice';let complete=false;voices.length=0;
+ const boss=w.eval('BOSS_CONTENTS[2]'),square=w.mapData.find(s=>s.type==='monster');
+ const promise=w.BossOpening.show({boss,square,squares:w.mapData,regionData:w.MapRegionData,overview:w.MapOverviewRasterData,nextBoss:true,missionNotice,winnerName:players[0].name}).then(()=>complete=true);
+ await wait(()=>d.querySelector('.boss-opening')?.dataset.stopRoll==='true','lottery not ready');const root=d.querySelector('.boss-opening'),next=root.querySelector('.boss-opening-next'),copy=root.querySelector('.boss-opening-copy');
+ root.click();await wait(()=>!next.hidden,'reveal not ready');root.click();check(root.querySelector('.boss-opening-info'),'boss information missing');const before=voices.length;root.click();
+ if(missionNotice){
+  check(copy.textContent==='ミッションが追加されました。クリアして報酬をゲットしてみましょう','mission notice text missing');check(voices.length===before,'mission notice played unconfigured voice');
+  const staff=root.querySelector('.boss-opening-staff').getBoundingClientRect(),frame=root.getBoundingClientRect();check(Math.abs(staff.left+staff.width/2-frame.left-frame.width/2)<1,'guild staff not centered');check(root.classList.contains('boss-opening-intro-scene'),'centered guide scene missing');check(next.textContent==='次へ▶','notice next control incorrect');
+  await capture('first-boss-mission-notice-852x393.png');root.click();
+ }
+ check(copy.textContent==='次の活躍にも期待しています！頑張ってくださいね。','existing closing line missing or out of order');check(decodeURI(voices.at(-1)).includes('討伐アナウンス2.mp3'),'existing closing voice missing');root.click();await promise;check(complete&&!d.querySelector('.boss-opening'),'flow did not finish after closing');
+ results.push({missionNotice,order:missionNotice?'boss info -> mission notice -> existing closing':'boss info -> existing closing',voice:missionNotice?'notice silent; closing voice preserved':'closing preserved'});
+}stage='complete';
+}catch(error){failures.push(error.stack||String(error))}document.getElementById('report').textContent=JSON.stringify({stage,results,failures});document.body.dataset.complete='true';})();</script>
