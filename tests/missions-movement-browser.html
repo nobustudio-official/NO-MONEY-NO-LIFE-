@@ -21,7 +21,12 @@ check(missionBox.width<diceBox.width&&missionBox.height<diceBox.height,'mission 
 const gap=parseFloat(w.getComputedStyle(d.getElementById('rouletteButton').closest('.action-menu')).rowGap);
 check(Math.abs(missionBox.top-priceBox.bottom-gap)<.1,'market/mission spacing differs from action buttons');check(Math.abs(countBox.top-missionBox.bottom-gap)<.1,'mission/remaining spacing differs from action buttons');
 check(dotBox.top>=priceBox.bottom+gap-.1,'reward count badge overlaps market banner');check(Math.abs(countBox.right-missionBox.right)<.1,'right column is not aligned');
+
 check(w.getComputedStyle(d.getElementById('diceMovementPanel')).borderRadius===w.getComputedStyle(d.getElementById('rouletteButton')).borderRadius,'remaining steps corners differ from dice');
+check(Math.abs(countBox.width-missionBox.width)<.1&&Math.abs(countBox.height-missionBox.height)<.1,'remaining steps size differs from mission');check(Math.abs(priceBox.width-missionBox.width)<.1,'price width differs from mission');
+const price=d.querySelector('.hud-market-badge'),priceLabel=price.querySelector('.hud-market-label'),priceRate=price.querySelector('.hud-market-rate');
+check(priceLabel.textContent==='価格','price label not shortened');check(w.getComputedStyle(priceLabel).fontSize===w.getComputedStyle(entry).fontSize&&w.getComputedStyle(priceRate).fontSize===w.getComputedStyle(entry).fontSize,'price font differs from mission');check(price.scrollWidth<=price.clientWidth+1,'price text exceeds its frame');
+check(dotBox.right<=w.innerWidth,'reward count badge clipped at screen edge');
 check(priceBox.top===priceBefore.top&&priceBox.right===priceBefore.right,'market banner moved');await capture('missions-'+kind+'-stack-852x393.png');
 entry.click();await delay(70);check(d.querySelector('#missionsOverlay'),'mission did not open while choosing direction');check(w.GameActionInput.get(kind==='normal'?'dice':'item-use')===action&&action.isCurrent(),'mission replaced movement action');
 const claim=d.querySelector('[data-claim=asset]');claim.click();claim.click();check(players[0].money===110000,'movement reward not credited exactly once');await delay(650);

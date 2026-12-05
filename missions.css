@@ -3,6 +3,8 @@
 #missionMapButton:hover{filter:brightness(1.1)}#missionMapButton:active{transform:scale(.98)}#missionMapButton[hidden]{display:none}
 #missionMapButton .mission-map-count{position:absolute;right:-10px;top:0;display:flex;align-items:center;justify-content:center;box-sizing:border-box;min-width:18px;height:18px;padding:0 3px;border:1px solid #f2cf76;border-radius:50%;background:#2c4e6d;color:#ffe099;font:700 11px/1 "Yu Gothic",sans-serif;text-shadow:none;box-shadow:0 2px 6px #07192399}
 #missionMapButton .mission-map-count[hidden]{display:none}
+.game-hud[data-mission-controls]>.hud-market-badge{width:var(--mission-control-width)!important;padding:4px 0;gap:2px;font-size:var(--mission-control-font-size)}
+.game-hud[data-mission-controls]>.hud-market-badge .hud-market-label,.game-hud[data-mission-controls]>.hud-market-badge .hud-market-rate{font-size:inherit}
 #missionsOverlay{position:fixed;inset:0;z-index:42000;color:#fcfcfc;font:700 14px/1.35 "Yu Gothic",Meiryo,sans-serif}
 #missionsOverlay *{box-sizing:border-box}#missionsOverlay [hidden]{display:none!important}
 #missionsOverlay .ms-panel{position:absolute;left:8px;right:8px;top:68px;bottom:8px;padding:10px 14px;overflow:hidden;border:1px solid #ccae7b;border-radius:12px;background:linear-gradient(135deg,#102b40f7,#0b2033f2);box-shadow:0 4px 18px #07192345}

@@ -4397,7 +4397,7 @@ function renderTurn() {
         badge.dataset.season = season;
         const label = document.createElement('span');
         label.className = 'hud-market-label';
-        label.textContent = '価格変動中';
+        label.textContent = '価格';
         const rate = document.createElement('strong');
         rate.className = 'hud-market-rate';
         rate.textContent = percentageText;

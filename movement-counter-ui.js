@@ -24,7 +24,7 @@
   if(hud){const style=getComputedStyle(hud);for(const property of ['backgroundImage','backgroundColor','border','borderRadius','boxShadow','color'])panel.style[property]=style[property];}
   if(action)panel.style.borderRadius=getComputedStyle(action).borderRadius;
   const text=getComputedStyle(name||document.body);
-  panel.style.fontFamily=text.fontFamily;panel.style.fontWeight=name?text.fontWeight:'900';panel.style.fontSize=name?text.fontSize:'30px';
+  panel.style.fontFamily=text.fontFamily;panel.style.fontWeight=name?text.fontWeight:'900';panel.style.fontSize=missionLayout?.fontSize||(name?text.fontSize:'30px');
  }
  function show(steps,observer=false){
   if(!Number.isInteger(Number(steps))||Number(steps)<=0){hide(observer);return;}

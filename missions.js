@@ -52,18 +52,23 @@
             if (disposed || !offline() || !screen.isConnected || !rules.state(active()) || active()?.underground) return null;
             const h = hud.getBoundingClientRect(), d = dice.getBoundingClientRect();
             if (!h.width || !d.width || !d.height) return null;
-            const badge = hud.querySelector('.hud-market-badge'), b = visible(badge) ? badge.getBoundingClientRect() : null;
             const menu = dice.closest('.action-menu'), menuGap = menu ? parseFloat(getComputedStyle(menu).rowGap) : NaN;
             const gap = Number.isFinite(menuGap) ? menuGap : 8;
-            entry.style.fontSize = getComputedStyle(dice).fontSize;
+            const fontSize = getComputedStyle(dice).fontSize;
+            entry.style.fontSize = fontSize;
             // Measure the compact button even while the mission overlay hides it.
             const wasHidden = entry.hidden; entry.hidden = false;
             const size = entry.getBoundingClientRect(); entry.hidden = wasHidden;
+            hud.dataset.missionControls = 'true';
+            hud.style.setProperty('--mission-control-width',size.width+'px');
+            hud.style.setProperty('--mission-control-font-size',fontSize);
+            const badge = hud.querySelector('.hud-market-badge'), b = visible(badge) ? badge.getBoundingClientRect() : null;
             // Reserve the existing single-line market-banner row when inactive.
-            const marketBottom = b ? b.bottom : h.bottom + Math.min(19,Math.max(13,innerWidth*.0135))*1.1 + 14;
+            const marketBottom = b ? b.bottom : h.bottom + parseFloat(fontSize)*1.1 + 14;
             const top = marketBottom + gap;
-            return {left:h.right-size.width-4,top,width:size.width,height:size.height,
-                counter:{left:h.right-d.width-4,top:top+size.height+gap,width:d.width,height:d.height}};
+            const left = (b ? b.right : h.right-2)-size.width;
+            return {left,top,width:size.width,height:size.height,
+                counter:{left,top:top+size.height+gap,width:size.width,height:size.height,fontSize}};
         }
         function refresh() {
             if (disposed || raf) return;
@@ -182,7 +187,7 @@
             allowsInput: target => Boolean(!disposed && offline() && (root?.contains(target) && owner === active() && action?.isCurrent() || entry.contains(target) && ready())),
             waitForMovement: player => root && owner === player && !ownsAction && action?.isCurrent()
                 ? new Promise(resolve => movementWaiters.push(resolve)) : undefined,
-            dispose() { disposed=true; observer.disconnect(); resize.disconnect(); if(raf)cancelAnimationFrame(raf); clearTimeout(fade); close(true); entry.remove(); window.removeEventListener('resize',refresh); window.removeEventListener('local-action-finished',refresh); }
+            dispose() { disposed=true; observer.disconnect(); resize.disconnect(); if(raf)cancelAnimationFrame(raf); clearTimeout(fade); close(true); entry.remove(); delete hud.dataset.missionControls; hud.style.removeProperty('--mission-control-width'); hud.style.removeProperty('--mission-control-font-size'); window.removeEventListener('resize',refresh); window.removeEventListener('local-action-finished',refresh); }
         };
         refresh();
     }
