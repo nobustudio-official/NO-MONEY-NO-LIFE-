@@ -6,10 +6,13 @@
 })(typeof globalThis === 'undefined' ? this : globalThis, function () {
     'use strict';
     const definitions = Object.freeze([
-        { id:'asset', title:'資産を購入する', objective:'資産マスに止まり好きな資産を1つ購入する', event:'asset-purchased', icon:'images/map/space-icons/optimized/asset-70pct.webp', reward:5000, series:'assets', level:1, nextId:null },
-        { id:'monster', title:'モンスターを1体討伐', objective:'モンスターマスに止まり戦闘に勝利する', event:'monster-defeated', icon:'images/map/space-icons/optimized/monster-70pct.webp', reward:5000, series:'combat', level:1, nextId:null },
-        { id:'power', title:'魔力を購入する', objective:'魔法店マスに止まり魔力+50を購入する', event:'power-purchased', icon:'images/ui/icons/interface/magic.webp', reward:5000, series:'magic', level:1, nextId:null },
-        { id:'income', title:'配当金を受け取る', objective:'6ターン毎に訪れる配当イベントにて資産から配当金を受け取る', event:'dividend-paid', icon:'images/map/space-icons/optimized/gold-70pct.webp', reward:5000, series:'income', level:1, nextId:null }
+        { id:'asset', title:'資産を購入する', objective:'資産店マスに止まり好きな資産を1つ購入する', event:'asset-purchased', icon:'images/map/space-icons/optimized/asset-70pct.webp', reward:10000, series:'assets', level:1, nextId:null },
+        { id:'monster', title:'モンスターを1体討伐', objective:'モンスターマスに止まり戦闘に勝利する', event:'monster-defeated', icon:'images/map/space-icons/optimized/monster-70pct.webp', reward:10000, series:'combat', level:1, nextId:null },
+        { id:'power', title:'魔力を購入する', objective:'魔法店マスに止まり魔力+50を購入する', event:'power-purchased', icon:'images/ui/icons/interface/mana.webp', reward:10000, series:'magic', level:1, nextId:null },
+        { id:'income', title:'配当金を受け取る', objective:'6ターン毎に訪れる配当イベントにて資産から配当金を受け取る', event:'dividend-paid', icon:'images/map/space-icons/optimized/gold-70pct.webp', reward:10000, series:'income', level:1, nextId:null },
+        { id:'item', title:'アイテムを購入する', objective:'アイテム店マスに止まり好きなアイテムを1つ購入する', event:'item-purchased', icon:'images/map/space-icons/optimized/shop-70pct.webp', reward:10000, series:'items', level:1, nextId:null },
+        { id:'magic', title:'魔法を購入する', objective:'魔法店マスにとまり好きな魔法を1つ購入する', event:'magic-purchased', icon:'images/ui/icons/interface/magic.webp', reward:10000, series:'spells', level:1, nextId:null },
+        { id:'detail', title:'マス詳細画面を開く', objective:'マップ上のマスを長押しして、マス詳細画面を開く', event:'square-detail-opened', icon:'images/map/space-icons/optimized/start-70pct.webp', reward:10000, series:'map', level:1, nextId:null }
     ].map(Object.freeze));
     const object = value => value && typeof value === 'object' && !Array.isArray(value);
     function state(player) {
@@ -37,6 +40,9 @@
             : event === 'monster-defeated' ? data.squareType === 'monster' && data.boss === false && data.hp === 0
             : event === 'power-purchased' ? data.squareType === 'magic_shop' && data.amount === 50
             : event === 'dividend-paid' ? Number.isInteger(data.turn) && data.turn > 0 && data.turn % 6 === 0 && Number.isFinite(data.amount) && data.amount > 0
+            : event === 'item-purchased' ? data.squareType === 'shop' && Number.isInteger(Number(data.itemId)) && Number(data.itemId) > 0
+            : event === 'magic-purchased' ? data.squareType === 'magic_shop' && Number.isInteger(Number(data.magicId)) && Number(data.magicId) > 0
+            : event === 'square-detail-opened' ? data.input === 'long-press' && data.opened === true && Number.isInteger(data.squareId) && data.squareId >= 0
             : false;
         if (!matches) return false;
         value.progress[mission.id] = 1;

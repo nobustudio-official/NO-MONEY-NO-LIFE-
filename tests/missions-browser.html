@@ -8,8 +8,28 @@ w.eval('bossDefeatedCount=1');w.Missions.unlock(players);await delay(100);
 const entry=d.getElementById('missionMapButton'),dice=d.getElementById('rouletteButton');
 check(!entry.hidden,'mission button missing after unlock');const er=entry.getBoundingClientRect(),dr=dice.getBoundingClientRect();check(er.width===dr.width&&er.height===dr.height,'entry size differs from dice');check(entry.textContent==='ミッション'&&!entry.querySelector('img,span'),'entry has unwanted badge/icon');
 await capture('missions-map-852x393.png');
+
+const mapNode=d.querySelector('.map-node[data-square-id="'+players[0].position+'"]');check(mapNode,'map node missing');
+const press=(type,x=10)=>mapNode.dispatchEvent(new w.PointerEvent(type,{pointerType:'touch',pointerId:71,isPrimary:true,clientX:x,clientY:10,bubbles:true}));
+press('pointerdown');await delay(120);press('pointerup');await delay(650);check(!players[0].missions.progress.detail,'short tap counted as long press');
+press('pointerdown');press('pointermove',40);await delay(650);press('pointerup',40);check(!players[0].missions.progress.detail,'scroll gesture counted as detail opening');
+press('pointerdown');await delay(650);press('pointerup');check(d.getElementById('squareDetailPanel')?.style.display==='flex','long press did not open details');check(players[0].missions.progress.detail===1,'detail mission not achieved');check(w.localMatchSession.snapshot().state.players[0].missions.progress.detail===1,'detail progress not saved');w.hideSquareDetail();
 w.Missions.record(players[0],'asset-purchased',{squareType:'asset',assetId:1});entry.click();await delay(100);
-check(d.querySelectorAll('.ms-row').length===4,'not four missions');const rows=[...d.querySelectorAll('.ms-row')];check(rows.every(r=>Math.abs(r.getBoundingClientRect().height-58.75)<.1),'row height changed');check(d.querySelector('.ms-detail [data-claim]'),'ready reward missing');
+check(d.querySelectorAll('.ms-row').length===7,'not seven missions');const rows=[...d.querySelectorAll('.ms-row')];check(rows.every(r=>Math.abs(r.getBoundingClientRect().height-58.75)<.1),'row height changed');check(d.querySelector('.ms-detail [data-claim]'),'ready reward missing');
+
+const positions=[];
+for(const task of w.MissionRules.definitions){
+ d.querySelector('[data-task="'+task.id+'"]').click();await delay(15);const text=d.querySelector('.ms-objective'),button=d.querySelector('.ms-detail-footer button'),detail=d.querySelector('.ms-detail');
+ check(text.getBoundingClientRect().height===36,'objective does not reserve two lines: '+task.id);check(text.scrollHeight<=text.clientHeight,'objective exceeds two lines: '+task.id);
+ check(button.textContent==='報酬を受け取る','claim button label changed for incomplete task');check(button.disabled===!w.MissionRules.list(players[0]).find(t=>t.id===task.id).ready,'disabled state incorrect');
+ positions.push([d.querySelector('.ms-progress-label').getBoundingClientRect().top,d.querySelector('.ms-reward').getBoundingClientRect().top,button.getBoundingClientRect().top]);
+ const prior=players[0].money;if(button.disabled){check(Number(w.getComputedStyle(button).opacity)<1,'unready button not dimmed');button.click();check(players[0].money===prior,'disabled claim granted money');}
+ check(detail.getBoundingClientRect().bottom>=button.getBoundingClientRect().bottom,'claim button clipped');
+}
+check(positions.every(p=>p.every((y,i)=>Math.abs(y-positions[0][i])<.1)),'lower detail layout shifts across descriptions');
+for(const id of ['item','magic','power']){const task=w.MissionRules.definitions.find(t=>t.id===id),row=d.querySelector('[data-task="'+id+'"] img');check(row.getAttribute('src')===task.icon&&row.naturalWidth>0,'wrong or missing mission icon: '+id);}
+check(w.MissionRules.definitions.find(t=>t.id==='power').icon.endsWith('/mana.webp'),'power icon not mana');check(!d.querySelector('.ms-detail').textContent.includes('マップへ戻る'),'map return button still present');
+d.querySelector('[data-task=asset]').click();d.querySelector('.ms-list').scrollTop=0;
 await capture('missions-list-852x393.png');
 const panel=d.querySelector('.ms-panel');check(!d.querySelector('.ms-surface, [data-receipt]'),'separate receipt still present');
 const initial=players.map(p=>p.money),reward=w.MissionRules.definitions[0].reward,session=w.localMatchSession,checkpoint=session.checkpoint;let attempts=0,saveSuccess;
@@ -17,9 +37,9 @@ session.checkpoint=function(...args){attempts++;if(attempts===1)return Promise.r
 let receive=d.querySelector('[data-claim]');receive.click();receive.click();await delay(50);
 check(players[0].money===initial[0]+reward,'reward not credited exactly once');check(players.slice(1).every((p,i)=>p.money===initial[i+1]),'other players money changed');check(receive.textContent==='保存を再試行','save failure did not offer retry');check(attempts===1,'double click caused duplicate save/grant');
 check(d.querySelector('.ms-panel')===panel&&!d.querySelector('.ms-surface'),'claim switched screens');check(d.querySelector('.ms-save-error'),'inline retry notice missing');
-receive.click();receive.click();await delay(30);check(attempts===2,'retry repeated');check(players[0].money===initial[0]+reward,'retry granted twice');saveSuccess();await delay(150);check(d.querySelectorAll('.ms-row').length===4,'row removed without fade');await delay(550);
+receive.click();receive.click();await delay(30);check(attempts===2,'retry repeated');check(players[0].money===initial[0]+reward,'retry granted twice');saveSuccess();await delay(150);check(d.querySelectorAll('.ms-row').length===7,'row removed without fade');await delay(550);
 check(!d.querySelector('.ms-surface')&&d.querySelector('.ms-panel')!==null,'claim left mission list');await capture('missions-direct-claim-852x393.png');
-check(d.querySelectorAll('.ms-row').length===3,'claimed row not removed');check([...d.querySelectorAll('.ms-row')].every(r=>Math.abs(r.getBoundingClientRect().height-58.75)<.1),'remaining rows stretched');session.checkpoint=checkpoint;
+check(d.querySelectorAll('.ms-row').length===6,'claimed row not removed');check([...d.querySelectorAll('.ms-row')].every(r=>Math.abs(r.getBoundingClientRect().height-58.75)<.1),'remaining rows stretched');session.checkpoint=checkpoint;
 const snapshot=session.snapshot();check(snapshot.state.players[0].missions.claimed.asset===true&&snapshot.state.players[0].money===initial[0]+reward,'money and marker not in same save');
 d.querySelector('[data-close]').click();await delay(100);check(!d.querySelector('#missionsOverlay')&&!d.querySelector('.game-screen').inert,'close did not unlock original screen');entry.click();await delay(50);check(!d.querySelector('[data-task=asset]'),'reopen offers claimed reward');d.querySelector('[data-close]').click();await delay(50);
 // A fresh restored controller must preserve the marker, without reconstructing progress.
@@ -39,13 +59,13 @@ const choose=setInterval(()=>rd.querySelector('.local-resume-continue')?.click()
 await wait(()=>rd.getElementById('missionMapButton')&&!rd.getElementById('missionMapButton').hidden,'resumed mission entry not ready');
 check(rw.players[0].money===initial[0]+reward&&rw.players[0].missions.claimed.asset===true,'real reload lost atomic reward');
 rd.getElementById('missionMapButton').click();await delay(80);check(!rd.querySelector('[data-task=asset]'),'real reload offers claimed reward');await capture('missions-resumed-852x393.png');
-check(rd.querySelector('.game-hud').textContent.includes('105,000'),'HUD did not reflect earned reward');
+check(rd.querySelector('.game-hud').textContent.includes('110,000'),'HUD did not reflect earned reward');
 // A normal claim needs only the list button, pays immediately and fades in place.
 rw.Missions.record(rw.players[0],'monster-defeated',{squareType:'monster',boss:false,hp:0});rd.querySelector('[data-task=monster]').click();
 const normalPanel=rd.querySelector('.ms-panel'),normalRow=rd.querySelector('[data-task=monster]'),normalButton=rd.querySelector('[data-claim=monster]');
 normalButton.click();normalButton.click();check(rw.players[0].money===initial[0]+2*reward,'normal direct claim was not immediate or paid twice');
 await delay(150);check(rd.querySelector('.ms-panel')===normalPanel&&!rd.querySelector('.ms-surface'),'normal claim opened a separate screen');check(normalRow.getAnimations().length>0,'claimed row is not fading');
-await delay(550);check(!rd.querySelector('[data-task=monster]'),'normal claimed row did not disappear');check(rd.querySelectorAll('.ms-row').length===2,'other mission rows changed');
+await delay(550);check(!rd.querySelector('[data-task=monster]'),'normal claimed row did not disappear');check(rd.querySelectorAll('.ms-row').length===5,'other mission rows changed');
 results.push({reload:'actual IndexedDB save and game recovery succeeded',fivePlus:'fixed row height, vertical scroll, hidden scrollbar'});
 stage='complete';
 }catch(error){failures.push(error.stack||String(error))}document.getElementById('report').textContent=JSON.stringify({stage,results,failures});document.body.dataset.complete='true';})();</script>

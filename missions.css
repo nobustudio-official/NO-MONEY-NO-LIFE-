@@ -7,7 +7,7 @@
 #missionsOverlay .ms-heading{display:flex;align-items:center;height:34px;margin-bottom:8px;padding-bottom:5px;border-bottom:1px solid #ccae7b80}
 #missionsOverlay .ms-heading h2{margin:0;font-size:19px;white-space:nowrap}
 #missionsOverlay .ms-button{height:30px;min-height:30px;padding:0 10px;display:inline-flex;align-items:center;justify-content:center;border:1px solid #ccae7b;border-radius:8px;background:linear-gradient(#47718a,#2c4e6d);color:#fff4dc;font:700 13px/1.2 "Yu Gothic",Meiryo,sans-serif;white-space:nowrap;cursor:pointer}
-#missionsOverlay .ms-button:disabled{opacity:.6;cursor:default}#missionsOverlay .ms-close{width:68px;margin-left:auto;padding:0 2px}
+#missionsOverlay .ms-button:disabled{opacity:.45;cursor:default}#missionsOverlay .ms-close{width:68px;margin-left:auto;padding:0 2px}
 #missionsOverlay button:focus-visible,#missionMapButton:focus-visible{outline:2px solid #a9ddff;outline-offset:2px}
 #missionsOverlay button,#missionMapButton{touch-action:manipulation}
 #missionsOverlay .ms-content{display:grid;grid-template-columns:minmax(0,1fr) minmax(247px,30%);gap:12px;height:calc(100% - 42px);min-height:0}
@@ -23,7 +23,7 @@
 #missionsOverlay .ms-state{display:inline-flex;align-items:center;justify-content:center;height:22px;border:1px solid #91a7bb55;border-radius:5px;background:#344c625e;font-size:10px;white-space:nowrap;color:#cedbe6}
 #missionsOverlay .ms-state.ready{border-color:#e4bf70aa;background:#9d74212b;color:#ffe099}
 #missionsOverlay .ms-detail{display:flex;flex-direction:column;gap:8px;min-height:0;padding:11px 12px;border:1px solid #ccae7b7a;border-radius:9px;background:#0b2130a6}
-#missionsOverlay .ms-detail h3{font-size:16px;line-height:21px;margin:0}#missionsOverlay .ms-objective{font-size:12px;line-height:18px;font-weight:500;margin:0;color:#e1ebf3}
+#missionsOverlay .ms-detail h3{font-size:16px;line-height:21px;margin:0}#missionsOverlay .ms-objective{font-size:12px;line-height:18px;font-weight:500;margin:0;color:#e1ebf3;flex:0 0 36px;height:36px;min-height:36px}
 #missionsOverlay .ms-progress-label{display:flex;align-items:center;justify-content:space-between;font-size:11px;margin:2px 0 5px}#missionsOverlay .ms-progress-label strong{font-size:12px}
 #missionsOverlay .ms-track{height:6px;border-radius:4px;overflow:hidden;background:#6d829644}
 #missionsOverlay .ms-reward{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:8px;border-top:1px solid #ccae7b47}

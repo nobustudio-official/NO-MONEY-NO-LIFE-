@@ -3617,7 +3617,7 @@ if (!existingRoads) mapBoard.appendChild(
 // PCでは右クリック、タッチ端末では0.6秒長押しで表示
 // =========================
 
-const showSquareDetailForNode = function () {
+const showSquareDetailForNode = function (input) {
     if (window.isSquareMovementInProgress || typeof window.showSquareDetail !== "function") return;
     if (node.classList.contains("square-detail-highlight")) {
         if (typeof window.hideSquareDetail === "function") window.hideSquareDetail();
@@ -3629,6 +3629,10 @@ const showSquareDetailForNode = function () {
     const detailNode = document.querySelector(`.map-node[data-square-id="${square.id}"]`);
     if (detailNode) detailNode.classList.add("square-detail-highlight");
     window.showSquareDetail(square);
+    if (input === 'long-press' && document.getElementById('squareDetailPanel')?.style.display === 'flex'
+        && window.Missions?.record(players[currentPlayer], 'square-detail-opened', {input,opened:true,squareId:Number(square.id)})) {
+        localSave?.checkpoint(diceMovementState.active ? 'movement' : 'ready');
+    }
 };
 
 node.addEventListener("contextmenu", function (event) {
@@ -3677,7 +3681,7 @@ node.addEventListener("pointerdown", function (event) {
         if (!touchPointerActive || window.isSquareMovementInProgress) return;
         longPressTriggered = true;
         suppressNextMapClick = true;
-        showSquareDetailForNode();
+        showSquareDetailForNode('long-press');
     }, 600);
 });
 node.addEventListener("pointermove", function (event) {

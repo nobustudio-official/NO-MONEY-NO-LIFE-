@@ -72,8 +72,8 @@
             window.Plane02Layout?.apply(frame);
         }
         function detail(task) {
-            if (!task) return '<section class="ms-detail ms-empty">すべての報酬を受け取りました。</section>';
-            return `<section class="ms-detail"><h3>${esc(task.title)}</h3><p class="ms-objective">${esc(task.objective)}</p><div><div class="ms-progress-label"><span>進捗</span><strong>${task.progress} / 1</strong></div><div class="ms-track" role="progressbar" aria-label="進捗" aria-valuemin="0" aria-valuemax="1" aria-valuenow="${task.progress}"><i style="width:${task.progress*100}%"></i></div></div><div class="ms-reward"><span>達成報酬</span><strong><img src="images/map/space-icons/optimized/gold-70pct.webp" alt="">${fmt(task.reward)}G</strong></div><div class="ms-detail-footer"><button type="button" class="ms-button" ${task.ready?'data-claim="'+esc(task.id)+'"':'data-close'}>${task.ready?'報酬を受け取る':'マップへ戻る'}</button></div></section>`;
+            if (!task) return '<section class="ms-detail"><p class="ms-empty">すべての報酬を受け取りました。</p><div class="ms-detail-footer"><button type="button" class="ms-button" disabled>報酬を受け取る</button></div></section>';
+            return `<section class="ms-detail"><h3>${esc(task.title)}</h3><p class="ms-objective">${esc(task.objective)}</p><div><div class="ms-progress-label"><span>進捗</span><strong>${task.progress} / 1</strong></div><div class="ms-track" role="progressbar" aria-label="進捗" aria-valuemin="0" aria-valuemax="1" aria-valuenow="${task.progress}"><i style="width:${task.progress*100}%"></i></div></div><div class="ms-reward"><span>達成報酬</span><strong><img src="images/map/space-icons/optimized/gold-70pct.webp" alt="">${fmt(task.reward)}G</strong></div><div class="ms-detail-footer"><button type="button" class="ms-button" data-claim="${esc(task.id)}" ${task.ready?'':'disabled'}>報酬を受け取る</button></div></section>`;
         }
         function list(scroll = 0) {
             const tasks = rules.list(owner);
