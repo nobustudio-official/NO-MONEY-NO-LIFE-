@@ -11,11 +11,50 @@ function extract(file,signature) {
  for(;level&&end<source.length;end++){if(source[end]==='{')level++;if(source[end]==='}')level--;}
  return source.slice(start,end);
 }
+
+test('approved order and title apply without resetting a seven-mission save',()=>{
+ assert.deepEqual(rules.definitions.map(t=>t.id),['detail','job','item','asset','magic','power','monster','income']);
+ assert.equal(rules.definitions.find(t=>t.id==='monster').title,'モンスターを1体討伐する');
+ const legacy={money:120000,missions:{version:1,unlocked:true,progress:{asset:1,monster:1,item:1},claimed:{asset:true,monster:true}}};
+ const before=JSON.stringify(legacy);
+ assert.deepEqual(rules.list(legacy).map(t=>t.id),['detail','job','item','magic','power','income']);
+ assert.equal(rules.list(legacy).find(t=>t.id==='job').ready,false);
+ assert.equal(rules.list(legacy).find(t=>t.id==='item').ready,true);
+ assert.equal(JSON.stringify(legacy),before);
+ assert.equal(rules.claim(legacy,'monster'),null);
+});
+
+test('real job completion records only the paid final turn and its reward can be claimed once after reload',()=>{
+ const begin=extract('game.js','function beginPlayerTurn(player)');
+ const match=/if\s*\(\s*player\.jobTurnsRemaining > 0\s*\)\s*\{/.exec(begin);
+ assert.ok(match,'job turn branch missing');
+ const body=begin.indexOf('{',match.index);let level=1,end=body+1;
+ for(;level&&end<begin.length;end++){if(begin[end]==='{')level++;if(begin[end]==='}')level--;}
+ const branch=begin.slice(match.index,end);
+ for(const enabled of [true,false]){
+ const player=players()[0];rules.unlock(player);player.jobTurnsRemaining=2;player.jobReward=12000;
+ let announcements=0,records=0;
+ const ctx={player,window:{Missions:enabled?{record(p,event,data){records++;return rules.record(p,event,data)}}:undefined},
+ updateNextPlayerView(){},updatePlayerStatusUI(){},renderPlayers(){},rouletteButton:{disabled:true},formatG:String,
+ showEventPopup(title,text,advance){announcements++;advance()},finishTurn(){}};
+ const advance=vm.runInNewContext('(function(){'+branch+'})',ctx);
+ advance();assert.equal(player.jobTurnsRemaining,1);assert.equal(player.money,100000);assert.equal(records,0);
+ advance();assert.equal(player.jobTurnsRemaining,0);assert.equal(player.jobReward,0);assert.equal(player.money,112000);
+ assert.equal(rules.list(player).find(t=>t.id==='job').ready,enabled);assert.equal(records,enabled?1:0);
+ advance();assert.equal(player.money,112000);assert.equal(announcements,2);
+ const restored=copy(player);
+ if(enabled){assert.deepEqual(rules.claim(restored,'job'),{id:'job',amount:10000});assert.equal(restored.money,122000);assert.equal(rules.claim(copy(restored),'job'),null);}
+ }
+ const locked=players()[0];assert.equal(rules.record(locked,'job-completed',{completed:true}),false);
+ rules.unlock(locked);
+ for(const event of ['job-started','job-refused','job-cancelled'])assert.equal(rules.record(locked,event,{completed:true}),false);
+ assert.equal(rules.record(locked,'job-completed',{completed:false}),false);
+});
 test('existing mission conditions remain isolated for all four players',()=>{
  const p=players();assert.equal(rules.record(p[0],'asset-purchased',asset),false);p.forEach(rules.unlock);
  const cases=[['asset-purchased',asset],['monster-defeated',{squareType:'monster',boss:false,hp:0}],['power-purchased',{squareType:'magic_shop',amount:50}],['dividend-paid',{turn:6,amount:1000}]];
  cases.forEach(([event,data],i)=>{assert.equal(rules.record(p[i],event,data),true);assert.equal(rules.record(p[i],event,data),false);assert.equal(rules.list(p[i]).filter(t=>t.ready).length,1)});
- for(let i=0;i<4;i++){assert.equal(rules.list(p[i])[i].ready,true);assert.equal(rules.unlock(p[i]),false);}
+ for(let i=0;i<4;i++){assert.equal(rules.list(p[i]).find(t=>t.event===cases[i][0]).ready,true);assert.equal(rules.unlock(p[i]),false);}
 });
 test('bosses, fleeing, treasure battles, other power amounts, zero/Ponzi dividends do not count',()=>{
  const p=players()[0];rules.unlock(p);
@@ -27,7 +66,7 @@ test('bosses, fleeing, treasure battles, other power amounts, zero/Ponzi dividen
 test('claim changes money once, preserves other players and removes claimed rows across JSON reload',()=>{
  const p=players();p.forEach(rules.unlock);rules.record(p[2],'asset-purchased',asset);
  assert.equal(rules.claim(p[0],'asset'),null);assert.equal(rules.claim(p[2],'unknown'),null);
- const reward=rules.definitions[0].reward;assert.deepEqual(rules.claim(p[2],'asset'),{id:'asset',amount:reward});
+ const reward=rules.definitions.find(t=>t.id==='asset').reward;assert.deepEqual(rules.claim(p[2],'asset'),{id:'asset',amount:reward});
  for(let i=0;i<50;i++)assert.equal(rules.claim(p[2],'asset'),null);
  const reloaded=copy(p);assert.equal(rules.claim(reloaded[2],'asset'),null);assert.equal(rules.unlock(reloaded[2]),false);
  assert.equal(rules.list(reloaded[2]).length,rules.definitions.length-1);assert.deepEqual(p.map(t=>t.money),[100000,100000,100000+reward,100000]);
@@ -37,18 +76,18 @@ test('corrupt records and unsafe balances cannot clear a marker or grant rewards
  assert.equal(rules.claim(p,'asset'),null);assert.equal(p.missions.claimed.asset,undefined);
  p.missions.progress.asset=999;assert.equal(rules.state(p),null);assert.equal(rules.unlock(p),false);assert.equal(rules.claim(p,'asset'),null);
 });
-test('seven missions pay 10000G each and old claimed records cannot be claimed at the new rate',()=>{
- assert.equal(rules.definitions.length,7);assert.ok(rules.definitions.every(t=>t.reward===10000));
+test('eight missions pay 10000G each and old claimed records cannot be claimed at the new rate',()=>{
+ assert.equal(rules.definitions.length,8);assert.ok(rules.definitions.every(t=>t.reward===10000));
  const legacy={money:105000,missions:{version:1,unlocked:true,progress:{asset:1,power:1},claimed:{asset:true}}};
  assert.ok(rules.state(legacy));assert.equal(rules.unlock(legacy),false);assert.equal(rules.claim(legacy,'asset'),null);
- assert.equal(legacy.money,105000);assert.ok(rules.list(legacy).filter(t=>['item','magic','detail'].includes(t.id)).every(t=>!t.ready));
+ assert.equal(legacy.money,105000);assert.ok(rules.list(legacy).filter(t=>['job','item','magic','detail'].includes(t.id)).every(t=>!t.ready));
  assert.equal(rules.claim(legacy,'power').amount,10000);assert.equal(legacy.money,115000);
 });
 test('new purchase and long-press conditions reject wrong stores, invalid products and non-opening gestures',()=>{
  const p=players()[0];rules.unlock(p);
  for(const [event,data] of [['item-purchased',{squareType:'treasure',itemId:1}],['item-purchased',{squareType:'shop',itemId:0}],['magic-purchased',{squareType:'shop',magicId:2}],['magic-purchased',{squareType:'magic_shop',magicId:-1}],['square-detail-opened',{input:'tap',opened:true,squareId:139}],['square-detail-opened',{input:'contextmenu',opened:true,squareId:139}],['square-detail-opened',{input:'long-press',opened:false,squareId:139}]])assert.equal(rules.record(p,event,data),false);
  for(const [event,data] of [['item-purchased',{squareType:'shop',itemId:1}],['magic-purchased',{squareType:'magic_shop',magicId:2}],['square-detail-opened',{input:'long-press',opened:true,squareId:139}]]){assert.equal(rules.record(p,event,data),true);assert.equal(rules.record(p,event,data),false);}
- assert.deepEqual(rules.list(p).filter(t=>t.ready).map(t=>t.id),['item','magic','detail']);
+ assert.deepEqual(rules.list(p).filter(t=>t.ready).map(t=>t.id),['detail','item','magic']);
 });
 test('real store purchase credits item/spell missions only after an affordable, valid successful purchase',async()=>{
  for(const category of ['item','magic']){
@@ -96,8 +135,8 @@ test('real asset purchase callback records successful ownership only, with or wi
  const ctx={player,playerIndex:0,currentTurn:7,square:{type:'asset'},ASSET_CONTENTS:{1:{price:30000,owner:null}},ASSET_BOXES:{},canLocalPurchaseAsset:()=>true,marketPrice:v=>v,DividendHistory:{recordPurchase(){}},updatePlayerStatusUI(){},renderPlayers(){},activeAssetPurchaseView:null,refresh(){refreshes++},createOnlineSyncEventId(){},console,showEventPopup(){throw Error('unexpected purchase error')}};
  ctx.window={Missions:enabled?{record:rules.record}:undefined,GameSE:{play:()=>Promise.resolve()}};
  const method=extract('game.js','async onBuy(assetId, buyButton)');const buy=vm.runInNewContext('({'+method+'}).onBuy',ctx);
- assert.equal(await buy(999),false);assert.equal(rules.list(player)[0].ready,false);
- assert.equal(await buy(1),true);assert.equal(player.money,70000);assert.equal(ctx.ASSET_CONTENTS[1].owner,0);assert.equal(rules.list(player)[0].ready,enabled);
+ assert.equal(await buy(999),false);assert.equal(rules.list(player).find(t=>t.id==='asset').ready,false);
+ assert.equal(await buy(1),true);assert.equal(player.money,70000);assert.equal(ctx.ASSET_CONTENTS[1].owner,0);assert.equal(rules.list(player).find(t=>t.id==='asset').ready,enabled);
  assert.equal(await buy(1),false);assert.equal(refreshes,1);
  }
 });
@@ -106,8 +145,8 @@ test('real magic store records only an affordable +50 power purchase',async()=>{
  const player=players()[0];rules.unlock(player);let checkpoints=0;
  const ctx={window:{Missions:{record:rules.record}},mapData:[{id:139,type:'magic_shop'}],POWER_CONTENTS:{1:{price:1000,effect:'魔力＋'+amount}},runtime:{canAct:()=>true,update(){},render(){},checkpoint(){checkpoints++},event(){throw Error('purchase error')}},console};
  const buy=vm.runInNewContext('('+extract('commerce-panels.js','async function purchase(player,category,id)')+')',ctx);
- player.money=999;assert.equal(await buy(player,'power',1),false);assert.equal(rules.list(player)[2].ready,false);
- player.money=100000;assert.equal(await buy(player,'power',1),true);assert.equal(player.magicPower,1000+amount);assert.equal(player.money,99000);assert.equal(rules.list(player)[2].ready,amount===50);assert.equal(checkpoints,1);
+ player.money=999;assert.equal(await buy(player,'power',1),false);assert.equal(rules.list(player).find(t=>t.id==='power').ready,false);
+ player.money=100000;assert.equal(await buy(player,'power',1),true);assert.equal(player.magicPower,1000+amount);assert.equal(player.money,99000);assert.equal(rules.list(player).find(t=>t.id==='power').ready,amount===50);assert.equal(checkpoints,1);
  }
 });
 test('real battle completion records only defeated normal monsters on a monster square and once per reward flow',()=>{
@@ -115,7 +154,7 @@ test('real battle completion records only defeated normal monsters on a monster 
  const player=players()[0];rules.unlock(player);let received=0;
  const ctx={activeBattle:{player,monsterHP:scenario.hp,isBoss:scenario.boss,monster:{}},window:{Missions:{record:rules.record},getCurrentTurn:()=>7,finishTurn(){}},mapData:[{id:139,type:scenario.type}],showRewardPopup(){received++},hideLayer(){}};
  const finish=vm.runInNewContext('('+extract('battle-ui.js','function finishBattleNow(giveReward)')+')',ctx);finish(scenario.reward);finish(scenario.reward);
- assert.equal(rules.list(player)[1].ready,scenario.ready);assert.equal(received,scenario.reward?1:0);
+ assert.equal(rules.list(player).find(t=>t.id==='monster').ready,scenario.ready);assert.equal(received,scenario.reward?1:0);
  }
 });
 test('real first-boss ceremony unlocks everyone after receipts, while later bosses preserve existing claims',async()=>{

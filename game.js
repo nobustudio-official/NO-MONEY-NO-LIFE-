@@ -10155,6 +10155,8 @@ showTurnStartAnnouncements(
             player.jobReward =
                 0;
 
+            window.Missions?.record(player, 'job-completed', { completed:true });
+
             renderPlayers();
 
             showEventPopup(
