@@ -230,6 +230,69 @@ function mapAudio(f, regions = ['grassland']) {
     f.run(read('map-area-audio.js'));
 }
 
+test('grassland-to-capital turn updates start a pending song once without repeated seeking or restarting its fade', async () => {
+    const f = runtime(); mapAudio(f, ['grassland', 'capital']);
+    f.run('MapAreaAudio.updateForPlayer(players[0], {immediate:true})');
+    await flush();
+    const incoming = f.track('冒険');
+    let position = 31, finishPlay;
+    const seeks = [];
+    Object.defineProperty(incoming, 'currentTime', { get: () => position, set: value => { seeks.push(value); position = value; } });
+    incoming.behavior = () => new Promise(resolve => { finishPlay = () => { incoming.paused = false; resolve(); }; });
+    f.run('MapAreaAudio.updateForPlayer(players[1])');
+    f.tick(700);
+    f.run('MapAreaAudio.updateForPlayer(players[1]); MapAreaAudio.updateForPlayer(players[1]);');
+    assert.equal(incoming.attempts, 1, 'state refreshes must reuse the pending play request');
+    assert.deepEqual(seeks, [0], 'the new region must be cued only once');
+    finishPlay(); await flush(); f.tick(1400);
+    assert.equal(f.track('草原').paused, true, 'duplicate updates must not extend the original crossfade');
+    assert.equal(incoming.gain.value, .1);
+    incoming.currentTime = 4;
+    f.run('MapAreaAudio.updateForPlayer(players[1])');
+    assert.equal(incoming.currentTime, 4);
+    assert.equal(incoming.attempts, 1);
+});
+
+test('a failed pending region request is retried by a gesture without map refreshes seeking again', async () => {
+    const f = runtime(); mapAudio(f, ['grassland', 'capital']);
+    f.run('MapAreaAudio.updateForPlayer(players[0], {immediate:true})');
+    await flush();
+    const incoming = f.track('冒険'); reject(incoming);
+    f.run('MapAreaAudio.updateForPlayer(players[1])');
+    await flush(); incoming.currentTime = 2;
+    f.run('MapAreaAudio.updateForPlayer(players[1])');
+    assert.equal(incoming.attempts, 1);
+    assert.equal(incoming.currentTime, 2, 'a duplicate region request must not rewind an existing request');
+    incoming.behavior = null; f.tap(); await flush();
+    assert.equal(incoming.attempts, 2);
+    assert.equal(incoming.currentTime, 2);
+    assert.equal(incoming.paused, false);
+});
+
+test('two players in the same region keep the current song position across repeated turn updates', async () => {
+    const f = runtime(); mapAudio(f, ['grassland', 'grassland']);
+    f.run('MapAreaAudio.updateForPlayer(players[0], {immediate:true})');
+    await flush(); f.track('草原').currentTime = 23;
+    f.run('MapAreaAudio.updateForPlayer(players[1]); MapAreaAudio.updateForPlayer(players[1]);');
+    assert.equal(f.track('草原').currentTime, 23);
+    assert.equal(f.track('草原').attempts, 1);
+});
+
+test('a delayed region play cannot become audible after a newer destination has replaced it', async () => {
+    const f = runtime(); mapAudio(f, ['grassland', 'capital', 'forest']);
+    f.run('MapAreaAudio.updateForPlayer(players[0], {immediate:true})');
+    await flush();
+    const old = f.track('冒険'); let finishOld;
+    old.behavior = () => new Promise(resolve => { finishOld = () => { old.paused = false; resolve(); }; });
+    f.run('MapAreaAudio.updateForPlayer(players[1]); MapAreaAudio.updateForPlayer(players[1]); MapAreaAudio.updateForPlayer(players[2]);');
+    f.tick(1400); finishOld(); await flush();
+    assert.equal(old.attempts, 1);
+    assert.equal(old.paused, true);
+    assert.equal(old.gain.value, 0);
+    assert.equal(f.track('森').paused, false);
+    assert.equal(f.track('森').gain.value, .1);
+});
+
 test('returning from boss music plays the active region directly and a map refresh does not restart it', async () => {
     const tracks = { grassland: '草原', town: '街', desert: '砂漠', volcano: '火山', forest: '森', snow: '雪山', ruins: '古代遺跡' };
     for (const [region, name] of Object.entries(tracks)) {

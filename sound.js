@@ -481,10 +481,15 @@ function transitionAreaBGM(key, duration = 1400, {resume = false} = {}) {
     }
     resumeBGMContext();
     if (!bossBattleBGM.paused || pendingBGMPlayback?.audio === bossBattleBGM) return;
-    if (targetKey === requestedAreaBGMKey && !AREA_BGM_TRACKS[targetKey].audio.paused) return;
+    const target = AREA_BGM_TRACKS[targetKey];
+    const targetState = bgmStates.get(target.audio);
+    const targetPending = pendingBGMPlayback?.audio === target.audio
+        && pendingBGMPlayback.version === targetState.version;
+    // Turn-state refreshes may request the same region before play() settles.
+    // Keep its original cue/fade; gesture recovery owns retrying a rejected play.
+    if (targetKey === requestedAreaBGMKey && targetState.enabled && (!target.audio.paused || targetPending)) return;
     requestedAreaBGMKey = targetKey;
     const transitionId = ++areaBGMTransitionId;
-    const target = AREA_BGM_TRACKS[targetKey];
     const tracks = Object.values(AREA_BGM_TRACKS);
     const isFile = location.protocol === "file:";
     let context = bgmAudioContext;
