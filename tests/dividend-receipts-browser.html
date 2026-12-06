@@ -1,0 +1,68 @@
+<!doctype html><meta charset="utf-8"><title>Three-row dividend receipts</title>
+<style>html,body{margin:0}iframe{border:0;display:block}#report{display:none}</style>
+<pre id="report"></pre><iframe id="game" style="width:852px;height:393px"></iframe>
+<script>
+(async()=>{
+ const results=[],failures=[],frame=document.getElementById('game');let stage='load';
+ const delay=ms=>new Promise(r=>setTimeout(r,ms)),check=(v,m)=>{if(!v)throw Error(m)};
+ const capture=async name=>{window.__captureRequest={name};await new Promise(r=>window.__continueCapture=r)};
+ try{
+  await new Promise(r=>{frame.onload=r;frame.src='../index.html?dividend-receipts='+Math.random()});
+  const w=frame.contentWindow,d=w.document;
+  w.HTMLMediaElement.prototype.play=()=>Promise.resolve();
+  await w.localMatchRecoveryReady;
+  w.renderGameTemplate('mainGameTemplate',d.querySelector('.game-container'));await delay(100);
+  w.GameSE={...w.GameSE,play:()=>Promise.resolve(),playLocal:()=>Promise.resolve(),stop(){}};
+  let now=1000,id=0,queue=new Map();
+  Object.defineProperty(w.performance,'now',{value:()=>now,configurable:true});
+  w.requestAnimationFrame=fn=>{queue.set(++id,fn);return id};w.cancelAnimationFrame=id=>queue.delete(id);
+  const tick=async elapsed=>{now=elapsed;const callbacks=[...queue.values()];queue.clear();callbacks.forEach(fn=>fn(now));await delay(5)};
+  const players=Array.from({length:6},(_,i)=>({name:['戦士','騎士','エルフ','プレイヤー4','プレイヤー5','プレイヤー6'][i],characterId:i+1,icon:w.eval('PLAYER_CONTENTS')[i+1].icon,cash:100000+i*10000,property:i===2?0:50000+i*70000,income:i===2?0:25000+i*29500,averageYield:50,history:[10000,100000+i*80000]}));
+  let overlay,cleanup;
+  const mount=(count,extra={})=>{
+   cleanup?.();overlay?.remove();overlay=d.createElement('section');overlay.id='dividendPresentationOverlay';
+   overlay.innerHTML='<div id="nmnl-dividend-lab"><nav class="dp-steps" hidden></nav><section class="dp-screen"><h2 class="dp-title"></h2><div class="dp-body"></div><footer class="dp-footer"><button class="dp-next">次へ</button></footer></section></div>';
+   d.body.append(overlay);const start=now;
+   cleanup=w.DividendPresentation.mount(overlay.firstElementChild,{stage:1,players:players.slice(0,count),completedTurn:6,startedAt:Date.now()+100000,historyTurns:[0,6],onNext:async()=>{cleanup();overlay.remove()},...extra});
+   return {start,body:overlay.querySelector('.dp-body'),rows:[...overlay.querySelectorAll('.dp-receipt')],head:overlay.querySelector('thead'),table:overlay.querySelector('table')};
+  };
+  const visible=(row,body,head)=>{const r=row.getBoundingClientRect(),b=body.getBoundingClientRect(),h=head.getBoundingClientRect();return r.top>=h.bottom-1&&r.bottom<=b.bottom+1};
+  for(const [width,height] of [[852,393],[740,360],[1280,590]]){
+   frame.style.width=width+'px';frame.style.height=height+'px';await delay(60);
+   for(const count of [3,4,6]){
+    stage='receipts '+width+'/'+count;const m=mount(count);await delay(35);await tick(m.start+1900);
+    check(m.rows.slice(0,3).every(row=>visible(row,m.body,m.head)),'first three rows clipped '+stage);
+    const headTop=m.head.getBoundingClientRect().top,titleTop=overlay.querySelector('.dp-title').getBoundingClientRect().top;
+    check(m.body.scrollTop===0,'scrolled before fourth player');
+    const wheel=new w.WheelEvent('wheel',{deltaY:100,cancelable:true,bubbles:true});m.body.dispatchEvent(wheel);check(wheel.defaultPrevented,'manual scrolling was not blocked during reveal');
+    for(let i=3;i<count;i++){
+     const revealAt=120+i*620+(i-2)*750;
+     await tick(m.start+revealAt-200);check(m.rows[i].style.opacity==='0','offscreen row appeared before scroll finished');
+     await tick(m.start+revealAt+1);check(visible(m.rows[i],m.body,m.head),'new player clipped after scroll '+i);
+     check(Math.abs(m.head.getBoundingClientRect().top-headTop)<1,'column header moved');check(overlay.querySelector('.dp-title').getBoundingClientRect().top===titleTop,'title moved');
+    }
+    await tick(m.start+120+(count-1)*620+Math.max(0,count-3)*750+700);
+    check(m.table.dataset.revealState==='complete'&&!m.body.dataset.receiptScroll,'reveal did not unlock');
+    check(m.rows.every(row=>row.style.opacity==='1'),'not all players revealed');
+    const finished=m.body.scrollTop,freeWheel=new w.WheelEvent('wheel',{deltaY:-100,cancelable:true});m.body.dispatchEvent(freeWheel);check(!freeWheel.defaultPrevented,'manual scrolling stayed blocked');
+    m.body.scrollTop=0;if(count>3){check(finished>0,'no automatic scroll');m.body.scrollTop=finished;check(m.body.scrollTop>0,'manual scroll disabled');}
+    check(w.getComputedStyle(m.body).scrollbarWidth==='none','scrollbar visible');
+    overlay.getAnimations({subtree:true}).forEach(animation=>{try{animation.finish()}catch{}});
+    if(width===852&&count===3)await capture('dividend-three-players-852x393.png');
+    if(width===852&&count===6)await capture('dividend-sixth-player-852x393.png');
+    results.push({viewport:[width,height],players:count,rowHeight:m.rows[0].getBoundingClientRect().height,automaticScroll:finished,manual:'unlocked'});
+   }
+  }
+  frame.style.width='852px';frame.style.height='393px';await delay(50);
+  stage='early next';let m=mount(6);await tick(m.start+2500);overlay.querySelector('.dp-next').click();await delay(20);
+  check(!m.body.dataset.receiptScroll,'leaving did not unlock list');const stopped=m.body.scrollTop;await tick(m.start+9000);check(m.body.scrollTop===stopped,'detached list kept scrolling');
+  stage='late synchronized view';m=mount(6,{startedAt:Date.now()-20000,readOnly:true});await tick(now+16);check(m.table.dataset.revealState==='complete'&&m.body.scrollTop>0&&!m.body.dataset.receiptScroll,'late observer restarted or stayed locked');check(overlay.querySelector('.dp-next').disabled,'read-only ownership changed');
+  stage='reduced motion';const match=w.matchMedia.bind(w);w.matchMedia=q=>q.includes('prefers-reduced-motion')?{matches:true}:match(q);
+  m=mount(6);check(m.table.dataset.revealState==='complete'&&m.body.scrollTop>0&&!m.body.dataset.receiptScroll,'reduced motion remained locked');w.matchMedia=match;
+  cleanup?.();overlay?.remove();
+  results.push({lifecycle:'early next cancels; late observer catches up; reduced motion unlocks'});
+  stage='complete';
+ }catch(error){failures.push(error.stack||String(error))}
+ document.getElementById('report').textContent=JSON.stringify({stage,results,failures});document.body.dataset.complete='true';
+})();
+</script>
