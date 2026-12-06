@@ -49,6 +49,32 @@
     }
   };
  }
+ // Shared by interim dividends and final results. Select labels only; retain every plotted point.
+ function selectHistoryTicks(turns, x, width, measure) {
+  const MAX_LABELS = 10, MIN_GAP = 12;
+  if (turns.length < 2) return turns.map((_,i) => i);
+  const last = turns.length - 1;
+  const widest = Math.max(...turns.map(turn => measure(String(turn))));
+  const budget = Math.max(2, Math.min(MAX_LABELS, Math.floor(width / (widest + MIN_GAP))));
+  let candidates = [];
+  for (let power = 0; power < 10; power++) {
+   for (const factor of [1,2,5]) {
+    const step = factor * 10 ** power;
+    candidates = turns.map((turn,i) => i).filter(i => i === 0 || i === last || Number(turns[i]) % step === 0);
+    if (candidates.length <= budget) break;
+   }
+   if (candidates.length <= budget) break;
+  }
+  const box = i => { const size = measure(String(turns[i])); return i === last
+   ? {left:x(i)-size,right:x(i)} : {left:x(i)-size/2,right:x(i)+size/2}; };
+  const kept = [0], finalBox = box(last);
+  for (const i of candidates) {
+   if (i === 0 || i === last) continue;
+   if (box(kept.at(-1)).right + MIN_GAP <= box(i).left && box(i).right + MIN_GAP <= finalBox.left) kept.push(i);
+  }
+  kept.push(last);
+  return kept;
+ }
  function mount(root, options) {
   const data = options.players.map(p => ({...p, name:escape(p.name),color:p.color || PLAYER_CONTENTS[p.characterId]?.graphColor || colors[p.characterId] || '#b0aacb'}));
   const assets = {map: options.map || 'images/backgrounds/scenes/配当.webp', gold:options.gold || 'images/map/space-icons/optimized/gold-70pct.webp'};
@@ -204,7 +230,7 @@
     });
     if (stage === 3) {
       const count = data[0].history.length, x = i => left + chartWidth * i / Math.max(1, count - 1);
-      for (let i = 0; i < count; i++) if (width >= 420 || i === 0 || i === count - 1 || i % 2 === 0) markup += `<text class="dp-x-tick" x="${x(i)}" y="${y(lower) + axisFont + 5}" text-anchor="${i === count - 1 ? 'end' : 'middle'}">${options.historyTurns[i]}</text>`;
+      for (const i of selectHistoryTicks(options.historyTurns.slice(0,count), x, chartWidth, text => ruler.measureText(text).width)) markup += `<text class="dp-x-tick" x="${x(i)}" y="${y(lower) + axisFont + 5}" text-anchor="${i === count - 1 ? 'end' : 'middle'}">${options.historyTurns[i]}</text>`;
       markup += `<defs><clipPath id="dp-history-clip"><rect class="dp-history-clip" x="${left - 4}" y="${top - 4}" width="${chartWidth + 8}" height="${chartHeight + 8}"/></clipPath></defs><g clip-path="url(#dp-history-clip)">`;
       // Shared segments alternate their colors on the same exact coordinates.
       // No offset is added to the monetary values to separate overlapping lines.

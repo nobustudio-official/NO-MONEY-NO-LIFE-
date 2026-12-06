@@ -3,6 +3,51 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const source = fs.readFileSync(require.resolve('../dividend-presentation.js'), 'utf8');
+const tickStart = source.indexOf(' function selectHistoryTicks(');
+const tickEnd = source.indexOf(' function mount(root, options)', tickStart);
+assert.ok(tickStart >= 0 && tickEnd > tickStart);
+const tickCode = source.slice(tickStart, tickEnd);
+const selectTicks = vm.runInNewContext(tickCode + '\nselectHistoryTicks');
+
+test('automatic history labels match all eight approved previews and keep both endpoints', () => {
+    const examples = new Map([
+        [6, [0,1,2,3,4,5,6]], [10, [0,2,4,6,8,10]],
+        [25, [0,5,10,15,20,25]], [29, [0,5,10,15,20,25,29]],
+        [30, [0,5,10,15,20,25,30]], [50, [0,10,20,30,40,50]],
+        [100, [0,20,40,60,80,100]], [200, [0,50,100,150,200]]
+    ]);
+    for (const [turns, expected] of examples) {
+        const values = Array.from({length:turns+1}, (_,i)=>i);
+        const result = Array.from(selectTicks(values, i=>600*i/turns, 600, text=>text.length*8));
+        assert.deepEqual(result.map(i=>values[i]), expected);
+        assert.deepEqual(values, Array.from({length:turns+1}, (_,i)=>i), 'selection must not mutate history');
+    }
+});
+
+test('history labels recalculate for usable width and actual glyph widths without colliding', () => {
+    const values = Array.from({length:201}, (_,i)=>i);
+    for (const width of [180,320,600,1100]) for (const glyph of [7,11,18]) {
+        const x=i=>width*i/200, measure=text=>text.length*glyph;
+        const indices=Array.from(selectTicks(values,x,width,measure));
+        assert.equal(indices[0],0); assert.equal(indices.at(-1),200); assert.ok(indices.length<=10);
+        const boxes=indices.map(i=>i===200?{left:x(i)-measure(String(i)),right:x(i)}
+            :{left:x(i)-measure(String(i))/2,right:x(i)+measure(String(i))/2});
+        for(let i=1;i<boxes.length;i++)assert.ok(boxes[i].left-boxes[i-1].right>=12-1e-9);
+    }
+    const turns=Array.from({length:31},(_,i)=>i);
+    assert.ok(selectTicks(turns,i=>160*i/30,160,s=>s.length*8).length
+        <selectTicks(turns,i=>600*i/30,600,s=>s.length*8).length);
+});
+
+test('last turn wins over a nearby regular label; sparse and short histories retain real turn numbers', () => {
+    const values=Array.from({length:32},(_,i)=>i);
+    const result=Array.from(selectTicks(values,i=>600*i/31,600,s=>s.length*8));
+    assert.equal(result.at(-1),31); assert.ok(!result.includes(30));
+    const sparse=[0,6,12,18,24,29];
+    assert.deepEqual(Array.from(selectTicks(sparse,i=>600*i/5,600,s=>s.length*8)).map(i=>sparse[i]),sparse);
+    assert.deepEqual(Array.from(selectTicks([],()=>0,600,()=>8)),[]);
+    assert.deepEqual(Array.from(selectTicks([29],()=>0,600,()=>8)),[0]);
+});
 const start = source.indexOf('  function draw() {');
 const end = source.indexOf('  function fitLegendItems()', start);
 assert.ok(start >= 0 && end > start);
@@ -25,7 +70,7 @@ function chart(stage, width = 700, history = null) {
         stackedBarMarkup: () => '', updateChart() {}, fitLegendItems() {}, performance: {now: () => 0}
     };
     if (history) context.data.forEach((player, index) => { player.history = history[index]; });
-    vm.runInNewContext(source.slice(start, end) + '\ndraw();', context);
+    vm.runInNewContext(tickCode + source.slice(start, end) + '\ndraw();', context);
     const attributes = tag => Object.fromEntries([...tag.matchAll(/([\w-]+)="([^"]*)"/g)].map(([, key, value]) => [key, value]));
     return {
         axes: [...plot.innerHTML.matchAll(/<line class="dp-axis-line"[^>]*>/g)].map(m => attributes(m[0])),
