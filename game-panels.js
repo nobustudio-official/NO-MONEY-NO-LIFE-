@@ -120,7 +120,11 @@
         const rowHeight=v.config.kind==='inventory'?inventoryRowHeight(v.scroll.clientHeight):baseRowHeight(v.scroll.clientHeight);
         v.scroll.style.setProperty('--gp-row-height',rowHeight+'px');
         const gutter=v.scroll.offsetWidth-v.scroll.clientWidth;v.columns.style.marginRight=gutter+'px';
-        if(['assets','sale-assets'].includes(v.config.kind)){
+        if(v.id==='assetPopup'&&v.config.kind==='assets'){
+            // Keep this list's approved anchors relative to its current table width.
+            v.root.style.setProperty('--gp-asset-scroll-gutter',gutter+'px');
+            v.summary.style.height=v.title.getBoundingClientRect().height+'px';
+        }else if(['assets','sale-assets'].includes(v.config.kind)){
             const values=v.body.querySelector('tr[data-key]')?.querySelectorAll('.gp-number');
             const bounds=v.title.parentElement.getBoundingClientRect(),table=v.table.getBoundingClientRect();
             v.summary.style.height=v.config.kind==='assets'?v.title.getBoundingClientRect().height+'px':'';
@@ -205,7 +209,12 @@
                     Promise.resolve().then(()=>r.action(button)).then(ok=>{v.busy.delete(r.key);if(ok!==false&&c.fadeOnSuccess){fade(v,r.key,r);publish(v);}else if(ok!==false&&c.feedback!==false)purchased(v,r.key);else{if(ok!==false&&c.purchaseThanks)v.notice=r.key;draw(v);publish(v);}}).catch(error=>{v.busy.delete(r.key);draw(v);console.error('[panel] 操作に失敗:',error);});};
                 cell.append(button);tr.append(cell);
             }else if(c.kind==='inventory'&&!(Number(r.group)>0&&!r.useButton)){tr.append(node('td','gp-action'));}
-            if(['assets','sale-assets'].includes(c.kind)&&r.leading){const lead=node('td','gp-branch',r.leading);tr.insertBefore(lead,tr.firstChild);}
+            if(['assets','sale-assets'].includes(c.kind)&&r.leading){
+                const lead=node('td','gp-branch');
+                if(v.id==='assetPopup'&&c.kind==='assets')lead.append(node('span','',r.leading));
+                else lead.textContent=r.leading;
+                tr.insertBefore(lead,tr.firstChild);
+            }
             if(v.fading.has(r.key))tr.classList.add('gp-row-fading');
             v.body.append(tr);
         }

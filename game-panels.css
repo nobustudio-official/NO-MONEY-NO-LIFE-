@@ -115,3 +115,38 @@
 
 
 .gp-root[data-readonly] .gp-scroll{pointer-events:none}
+
+/* Holdings list only. Approved offsets in CSS pixels, relative to the original screen. */
+#assetPopup.gp-assets {
+ --gp-asset-name-shift-x:75px; /* 15 + 40 + 20; names share the header's left edge. */
+ --gp-asset-price-shift-x:20px;
+ --gp-asset-yield-shift-x:15px;
+ --gp-asset-average-yield-shift-x:15px;
+ --gp-asset-branch-gap:20px;
+ --gp-asset-list-bottom-shift-y:20px;
+ --gp-asset-close-shift-y:10px;
+ --gp-asset-cell-padding:12px;
+ --gp-asset-last-padding:18px;
+ --gp-asset-price-padding:24px;
+ --gp-asset-yield-width:80px;
+ --gp-asset-scroll-gutter:0px;
+}
+#assetPopup.gp-assets .gp-columns>span:nth-child(2){padding-left:var(--gp-asset-name-shift-x);text-align:left}
+#assetPopup.gp-assets .gp-name{margin-left:calc(var(--gp-asset-name-shift-x) - var(--gp-asset-cell-padding))}
+#assetPopup.gp-assets .gp-branch>span{display:block;white-space:normal;overflow-wrap:anywhere;width:calc(100% + var(--gp-asset-name-shift-x) - var(--gp-asset-branch-gap) + var(--gp-asset-cell-padding))}
+#assetPopup.gp-assets .gp-columns>span:nth-child(3),
+#assetPopup.gp-assets .gp-price .gp-number{transform:translateX(var(--gp-asset-price-shift-x))}
+#assetPopup.gp-assets .gp-yield .gp-number{width:var(--gp-asset-yield-width);transform:translateX(var(--gp-asset-yield-shift-x))}
+/* Grid-area width equals the last table column. Include its padding and 1px border. */
+#assetPopup.gp-assets .gp-columns>span:nth-child(4){text-align:right;padding-right:calc((100% - var(--gp-asset-yield-width) - var(--gp-asset-cell-padding) + var(--gp-asset-last-padding) + 1px) / 2 - var(--gp-asset-yield-shift-x))}
+/* Last column is 24% of the table; its center is 12% from the right edge. */
+#assetPopup.gp-assets .gp-summary>span:first-child{right:calc((100% - var(--gp-asset-scroll-gutter)) * .24 + var(--gp-asset-scroll-gutter) + var(--gp-asset-price-padding) - var(--gp-asset-price-shift-x))}
+#assetPopup.gp-assets .gp-summary>span:last-child{right:calc((100% - var(--gp-asset-scroll-gutter)) * .12 + var(--gp-asset-scroll-gutter) - (var(--gp-asset-yield-width) + var(--gp-asset-cell-padding) - var(--gp-asset-last-padding) - 1px) / 2 - var(--gp-asset-average-yield-shift-x))}
+#assetPopup.gp-assets .gp-footer{min-height:0;height:calc(clamp(62px,8.5vh,90px) - var(--gp-asset-list-bottom-shift-y))}
+#assetPopup.gp-assets .gp-close{translate:0 calc(var(--gp-asset-close-shift-y) - var(--gp-asset-list-bottom-shift-y) / 2)}
+/* Preserve the gutter: the bar is invisible while scrolling and column positions remain. */
+#assetPopup.gp-assets .gp-scroll{scrollbar-color:transparent transparent}
+#assetPopup.gp-assets .gp-scroll::-webkit-scrollbar,
+#assetPopup.gp-assets .gp-scroll::-webkit-scrollbar-track,
+#assetPopup.gp-assets .gp-scroll::-webkit-scrollbar-thumb{background:transparent;border-color:transparent;box-shadow:none}
+#assetPopup.gp-assets .gp-scroll::-webkit-scrollbar-button{display:none}

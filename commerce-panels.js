@@ -24,9 +24,9 @@
             empty:'資産はありません。',summary:()=>summary(player),columns:['支店名','資産名','価格','利回り'],widths:['21%','32%','23%','24%'],rows:()=> {
                 const owners=Object.fromEntries(Object.entries(ASSET_CONTENTS).map(([assetId,asset])=>[assetId,asset.owner]));
                 const monopolized=window.AssetMonopolyRules?.monopolizedAssetIds(ASSET_BOXES,owners,runtime.players().indexOf(player))||new Set();
-                const assets=(player.assets||[]).map(assetId=>{const id=Number(assetId),asset=ASSET_CONTENTS[id],branch=branchByAsset.get(id);return asset?{id,...asset,branchId:branch?.id||999,branchName:(branch?.name||'支店未分類')+'支店',displayYield:Number(asset.yield||0)*(monopolized.has(id)?2:1)}:null;}).filter(a=>a?.name)
+                const assets=(player.assets||[]).map(assetId=>{const id=Number(assetId),asset=ASSET_CONTENTS[id],branch=branchByAsset.get(id);return asset?{id,...asset,branchId:branch?.id||999,branchName:(branch?.name||'未分類').replace(/支店$/,''),displayYield:Number(asset.yield||0)*(monopolized.has(id)?2:1)}:null;}).filter(a=>a?.name)
                     .sort((a,b)=>a.branchId-b.branchId||Number(a.name==='モブ')-Number(b.name==='モブ')||a.price-b.price||b.displayYield-a.displayYield);
-                const rows=[];let previousBranch=null;for(const asset of assets){if(asset.branchId!==previousBranch){rows.push({section:asset.branchName});previousBranch=asset.branchId;}
+                const rows=[];for(const asset of assets){
                     rows.push({key:'asset:'+asset.id,name:asset.name,leading:asset.branchName,values:[f(marketPrice(asset.price))+'G',asset.displayYield+'％'],classes:['gp-price','gp-yield']});}
                 return rows;
             },
