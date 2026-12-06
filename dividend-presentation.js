@@ -190,7 +190,8 @@
     if (width < 1) return;
     const axisFont = Math.min(20, Math.max(14, window.innerWidth * .013));
     const height = Math.round(plot.getBoundingClientRect().height), right = 14, top = stage === 2 || stage === 3 ? 4 : 16;
-    const bottom = stage === 3 ? axisFont + 10 : stage === 2 ? 4 : 28;
+    // Match chart floors; SVG overflow keeps turn labels in the gap above the fixed legends.
+    const bottom = stage === 2 || stage === 3 ? 4 : 28;
     const barValues = data.flatMap(p => [p.property, p.cash < 0 ? p.cash : total(p)]);
     const historyValues = data.flatMap(p => p.history);
     const boundsFor = values => {
@@ -230,7 +231,14 @@
     });
     if (stage === 3) {
       const count = data[0].history.length, x = i => left + chartWidth * i / Math.max(1, count - 1);
-      for (const i of selectHistoryTicks(options.historyTurns.slice(0,count), x, chartWidth, text => ruler.measureText(text).width)) markup += `<text class="dp-x-tick" x="${x(i)}" y="${y(lower) + axisFont + 5}" text-anchor="${i === count - 1 ? 'end' : 'middle'}">${options.historyTurns[i]}</text>`;
+      const ticks = selectHistoryTicks(options.historyTurns.slice(0,count), x, chartWidth, text => ruler.measureText(text).width);
+      // Keep the numeric glyphs below the common floor, within the existing legend gap.
+      const ascent = Math.max(0, ...ticks.map(i => {
+        const value = ruler.measureText(String(options.historyTurns[i])).actualBoundingBoxAscent;
+        return Number.isFinite(value) ? value : axisFont * .8;
+      }));
+      const tickY = y(lower) + ascent + 2;
+      for (const i of ticks) markup += `<text class="dp-x-tick" x="${x(i)}" y="${tickY}" text-anchor="${i === count - 1 ? 'end' : 'middle'}">${options.historyTurns[i]}</text>`;
       markup += `<defs><clipPath id="dp-history-clip"><rect class="dp-history-clip" x="${left - 4}" y="${top - 4}" width="${chartWidth + 8}" height="${chartHeight + 8}"/></clipPath></defs><g clip-path="url(#dp-history-clip)">`;
       // Shared segments alternate their colors on the same exact coordinates.
       // No offset is added to the monetary values to separate overlapping lines.

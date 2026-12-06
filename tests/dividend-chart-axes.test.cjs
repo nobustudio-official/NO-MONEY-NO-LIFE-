@@ -52,14 +52,14 @@ const start = source.indexOf('  function draw() {');
 const end = source.indexOf('  function fitLegendItems()', start);
 assert.ok(start >= 0 && end > start);
 
-function chart(stage, width = 700, history = null) {
+function chart(stage, width = 700, history = null, positiveCash = false) {
     const plot = {
         getBoundingClientRect: () => ({width, height: 240}),
         querySelectorAll: () => [], querySelector: () => null, innerHTML: ''
     };
     const context = {
         stage, body: {querySelector: selector => selector === '.dp-plot' ? plot : {style: {setProperty() {}}}, querySelectorAll: () => []},
-        window: {innerWidth: 852}, document: {createElement: () => ({getContext: () => ({measureText: text => ({width: text.length * 8})})})},
+        window: {innerWidth: 852}, document: {createElement: () => ({getContext: () => ({measureText: text => ({width: text.length * 8, actualBoundingBoxAscent:10, actualBoundingBoxDescent:0})})})},
         root: {}, getComputedStyle: () => ({fontFamily: 'sans-serif'}),
         data: [
             {name: 'A', property: 30, cash: 70, history: [-20, 0, 100], color: '#f00'},
@@ -69,6 +69,7 @@ function chart(stage, width = 700, history = null) {
         format: n => String(n), total: p => p.property + p.cash,
         stackedBarMarkup: () => '', updateChart() {}, fitLegendItems() {}, performance: {now: () => 0}
     };
+    if (positiveCash) context.data[1].cash = 50;
     if (history) context.data.forEach((player, index) => { player.history = history[index]; });
     vm.runInNewContext(tickCode + source.slice(start, end) + '\ndraw();', context);
     const attributes = tag => Object.fromEntries([...tag.matchAll(/([\w-]+)="([^"]*)"/g)].map(([, key, value]) => [key, value]));
@@ -86,8 +87,8 @@ test('history turn labels sit fully below the bottom axis, including negative ba
         assert.equal(x.y1, x.y2);
         assert.ok(ticks.length > 0);
         for (const tick of ticks) {
-            assert.ok(Number(tick.y) - 14 > Number(x.y1), 'the text height clears the axis line');
-            assert.ok(Number(tick.y) < 240, 'turn labels remain inside the reserved SVG area');
+            assert.equal(Number(tick.y) - 10, Number(x.y1) + 2, 'numeric glyphs clear the axis line by 2px');
+            assert.equal(Number(tick.y), 248, 'turn labels fit below the shared 236px floor');
         }
     }
 });
@@ -97,6 +98,16 @@ test('stacked bars keep their zero axis and graph height when balances are negat
     assert.ok(Number(axes.find(axis => axis['data-axis'] === 'x').y1) < Number(axes.find(axis => axis['data-axis'] === 'y').y2));
     assert.equal(Number(axes.find(axis => axis['data-axis'] === 'y').y2), 236);
     assert.equal(ticks.length, 0);
+});
+
+test('line and bar horizontal axes share the same floor without moving either SVG viewport', () => {
+    for (const width of [360,700]) {
+        const bar = chart(2,width,null,true).axes.find(axis=>axis['data-axis']==='x');
+        const line = chart(3,width,null,true).axes.find(axis=>axis['data-axis']==='x');
+        assert.equal(line.y1,bar.y1);
+        assert.equal(Number(line.y1),236);
+        assert.equal(line.y2,bar.y2);
+    }
 });
 
 test('bar and line graphs keep the same horizontal origin when history has a different range', () => {
