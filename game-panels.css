@@ -150,3 +150,13 @@
 #assetPopup.gp-assets .gp-scroll::-webkit-scrollbar-track,
 #assetPopup.gp-assets .gp-scroll::-webkit-scrollbar-thumb{background:transparent;border-color:transparent;box-shadow:none}
 #assetPopup.gp-assets .gp-scroll::-webkit-scrollbar-button{display:none}
+
+/* Asset sales only: cumulative 100px shift; do not change other sale categories. */
+#salePopup.gp-sale-assets {
+ --gp-sale-asset-name-shift-x:100px;
+ --gp-sale-asset-branch-gap:10px;
+ --gp-sale-asset-cell-padding:12px;
+}
+#salePopup.gp-sale-assets .gp-columns>span:nth-child(2){padding-left:var(--gp-sale-asset-name-shift-x);text-align:left}
+#salePopup.gp-sale-assets .gp-name{margin-left:calc(var(--gp-sale-asset-name-shift-x) - var(--gp-sale-asset-cell-padding))}
+#salePopup.gp-sale-assets .gp-branch>span{display:block;white-space:normal;overflow-wrap:anywhere;width:calc(100% + var(--gp-sale-asset-name-shift-x) - var(--gp-sale-asset-branch-gap) + var(--gp-sale-asset-cell-padding))}

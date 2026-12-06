@@ -211,7 +211,7 @@
             }else if(c.kind==='inventory'&&!(Number(r.group)>0&&!r.useButton)){tr.append(node('td','gp-action'));}
             if(['assets','sale-assets'].includes(c.kind)&&r.leading){
                 const lead=node('td','gp-branch');
-                if(v.id==='assetPopup'&&c.kind==='assets')lead.append(node('span','',r.leading));
+                if((v.id==='assetPopup'&&c.kind==='assets')||(v.id==='salePopup'&&c.kind==='sale-assets'))lead.append(node('span','',r.leading));
                 else lead.textContent=r.leading;
                 tr.insertBefore(lead,tr.firstChild);
             }
