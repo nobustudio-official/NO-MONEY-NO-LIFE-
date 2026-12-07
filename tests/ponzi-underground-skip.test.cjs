@@ -24,12 +24,12 @@ function skip(s) {
     return count;
 }
 
-test('underground choices advance without declining, cancelling, spending or changing principal', () => {
+test('underground skips count as declining without cancelling, spending or changing principal', () => {
     const s = state(), balances = s.players.map(p => p.money), investments = s.ponzi.investments.slice();
     assert.match(rules.act(s, 'invest', 10000), /地下労働中/);
     assert.equal(skip(s), 1);
     assert.equal(s.ponzi.nextIndex, 1);
-    assert.deepEqual(s.ponzi.declinedThisRound, [false, false, false, false]);
+    assert.deepEqual(s.ponzi.declinedThisRound, [true, false, false, false]);
     assert.deepEqual(s.players.map(p => p.money), balances);
     assert.deepEqual(s.ponzi.investments, investments);
     s.activePlayerIndex = 1;
@@ -60,7 +60,7 @@ test('underground report owner silently pays surface players once and leaves the
     s.activePlayerIndex = 3; assert.equal(rules.act(s, 'invest', 10000), null);
     assert.equal(rules.act(s, 'acknowledge'), null);
     assert.equal(s.ponzi.phase, 'waiting'); assert.equal(s.ponzi.nextPayoutTurn, 23);
-    assert.deepEqual(s.ponzi.declinedThisRound, [false, true, false, false]);
+    assert.deepEqual(s.ponzi.declinedThisRound, [true, true, true, false]);
 });
 
 for (const phase of ['payout', 'ending', 'departed']) test(`underground ${phase} termination completes without a scene or extra gold`, () => {
@@ -71,16 +71,17 @@ for (const phase of ['payout', 'ending', 'departed']) test(`underground ${phase}
     assert.deepEqual(s.players.map(p => p.money), [100000, 100000, 100000, 100000]);
 });
 
-for (const count of [1, 4, 6]) test(`all ${count} underground players reach waiting without a false decline or a turn deadlock`, () => {
+for (const count of [1, 4, 6]) test(`all ${count} underground skips count as declining and end the event on the next visit`, () => {
     let s = state('payout', count);
     s.players.forEach(p => { p.underground = { penica: 10000, position: 0, turns: 0 }; });
     s = copy(s);
     for (let i = 0; i < count; i++) { s.activePlayerIndex = i; skip(s); }
     assert.equal(s.ponzi.phase, 'waiting'); assert.equal(s.ponzi.nextPayoutTurn, 23);
-    assert.ok(s.ponzi.declinedThisRound.every(value => value === false));
+    assert.ok(s.ponzi.declinedThisRound.every(value => value === true));
     assert.ok(s.players.every(p => p.money === 100000));
     s.currentTurn = 23; s.activePlayerIndex = 0; rules.prepare(s);
-    assert.equal(s.ponzi.payout.failed, false); assert.ok(s.ponzi.payout.amounts.every(n => n === 0));
+    assert.equal(s.ponzi.payout.failed, true); assert.ok(s.ponzi.payout.amounts.every(n => n === 0));
+    skip(s); assert.equal(s.ponzi.phase, 'finished');
 });
 
 test('surface turns and underground turns without a pending event are unchanged', () => {
@@ -194,4 +195,20 @@ test('a lost reply after authoritative payout retries from the settled state wit
     f.errors[0][2](); await flush();
     assert.equal(resumed, 1); assert.deepEqual(f.calls, ['continue', 'decline']);
     assert.deepEqual(f.state.players.map(p => p.money), [100000, 106000, 100000, 106000]);
+});
+
+test('underground skips with no invested principal lead to natural departure on the next scheduled visit', () => {
+    const s = state('choices');
+    s.ponzi.investments.fill(0);
+    for (let i = 0; i < s.players.length; i++) {
+        s.activePlayerIndex = i;
+        if (s.players[i].underground) skip(s);
+        else assert.equal(rules.act(s, 'decline'), null);
+    }
+    assert.equal(s.ponzi.phase, 'waiting');
+    assert.ok(s.ponzi.declinedThisRound.every(Boolean));
+    s.currentTurn = s.ponzi.nextPayoutTurn; s.activePlayerIndex = 0;
+    rules.prepare(s); assert.equal(s.ponzi.phase, 'departed');
+    skip(s); assert.equal(s.ponzi.phase, 'finished');
+    assert.ok(s.players.every(p => p.money === 100000));
 });
