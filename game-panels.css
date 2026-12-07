@@ -131,6 +131,8 @@
  --gp-asset-yield-width:80px;
  --gp-asset-scroll-gutter:0px;
 }
+#assetPopup.gp-assets .gp-summary>span{flex-direction:column;align-items:flex-end;text-align:right;line-height:1.15}
+#assetPopup.gp-assets .gp-summary>span strong{margin-left:0}
 #assetPopup.gp-assets .gp-columns>span:nth-child(2){padding-left:var(--gp-asset-name-shift-x);text-align:left}
 #assetPopup.gp-assets .gp-name{margin-left:calc(var(--gp-asset-name-shift-x) - var(--gp-asset-cell-padding))}
 #assetPopup.gp-assets .gp-branch>span{display:block;white-space:normal;overflow-wrap:anywhere;width:calc(100% + var(--gp-asset-name-shift-x) - var(--gp-asset-branch-gap) + var(--gp-asset-cell-padding))}
