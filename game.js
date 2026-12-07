@@ -9887,6 +9887,7 @@ function startNextPlayerTurn(player) {
 
 let offlinePonzi = null;
 let ponziCameraPendingKey = null;
+let ponziUndergroundSkip = null;
 window.startPonziTurn = function (player, done) {
     const rules = window.PonziRules;
     const presentation = window.PonziPresentation;
@@ -9894,6 +9895,7 @@ window.startPonziTurn = function (player, done) {
     const online = window.onlineGame?.isOnline;
     const sync = online ? window.onlineGame.sync : null;
     if (online && (!isLocalOnlineTurn() || sync?.state?.activePlayerIndex !== currentPlayer || sync.state.matchPhase !== "playing")) return false;
+    if (ponziUndergroundSkip?.turnKey === `${currentTurn}:${currentPlayer}`) return true;
     if (presentation.isOpen()) return true;
 
     const state = sync ? sync.state : {
@@ -9905,6 +9907,47 @@ window.startPonziTurn = function (player, done) {
     if (!sync) {
         rules.prepare(state, calculateTotalAssetValue);
         offlinePonzi = state.ponzi;
+    }
+    if (player.underground) {
+        if (!rules.undergroundAction(state)) return false;
+        if (!sync) {
+            let action;
+            while ((action = rules.undergroundAction(state))) {
+                const error = rules.act(state, action);
+                if (error) throw new Error(error);
+            }
+            localSave?.checkpoint('turn-start');
+            return false;
+        }
+        // Use the existing authoritative actions without opening a scene or moving the camera.
+        const skip = { turnKey: `${currentTurn}:${currentPlayer}` };
+        ponziUndergroundSkip = skip;
+        const isCurrent = () => ponziUndergroundSkip === skip && player === players[currentPlayer]
+            && skip.turnKey === `${sync.state?.currentTurn}:${sync.state?.activePlayerIndex}` && isLocalOnlineTurn();
+        (async () => {
+            let latest = sync.state, action;
+            while (isCurrent() && (action = rules.undergroundAction(latest))) {
+                const response = await sync.actPonzi(action, undefined, createOnlineSyncEventId('ponzi-underground-skip'));
+                if (!isCurrent()) return;
+                if (!response?.ok || !response.state) throw new Error(response?.error || 'イベントをスキップできませんでした。');
+                applyOnlineCanonicalState(response.state, 'ponzi-underground-skip', true);
+                latest = response.state;
+            }
+            if (!isCurrent()) return;
+            ponziUndergroundSkip = null;
+            window.renderOnlineUnderground?.(latest);
+            done?.();
+        })().catch(error => {
+            if (!isCurrent()) return;
+            ponziUndergroundSkip = null;
+            console.error('[ponzi] 地下中のスキップに失敗:', error);
+            showEventPopup('通信エラー', 'イベントのスキップを確定できませんでした。次へで再試行します。', () => {
+                if (!window.startPonziTurn(player, done)) done?.();
+            }, { sync:false });
+        }).finally(() => {
+            if (ponziUndergroundSkip === skip) ponziUndergroundSkip = null;
+        });
+        return true;
     }
     if (!rules.pending(state)) return false;
     if (!sync) localSave?.checkpoint('ponzi');

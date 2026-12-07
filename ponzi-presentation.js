@@ -51,7 +51,7 @@
  }
  function buttons(list){const box=el('.ponzi-actions');box.replaceChildren();box.hidden=false;list.forEach(([label,handler],i)=>{const slot=document.createElement('div'),button=document.createElement('button'),front=document.createElement('span');slot.className='br-card-slot';button.type='button';button.dataset.frameId=i?'BT03-S':'BT03-G';button.dataset.choice=i?'decline':'work';front.className='br-card-front';front.textContent=label;button.append(front);button.disabled=session.observer||session.busy;button.onclick=handler;slot.append(button);box.append(slot);});}
  function render(notify=true){
-  const s=session;if(!s)return;const state=s.state,p=state.ponzi,player=state.players[state.activePlayerIndex];if(!p||!player){close(false);return;}
+  const s=session;if(!s)return;const state=s.state,p=state.ponzi,player=state.players[state.activePlayerIndex];if(!p||!player||player.underground){close(false);return;}
   stopChoiceLayout?.();stopPageAdvance?.();stopPageAdvance=null;
   if (!resumeRevealBGM && (s.stage === 'ending' || (s.stage === 'payout' && p.payout.failed))) {
    resumeRevealBGM = window.pauseAreaBGM();
@@ -128,8 +128,9 @@
    if(receiving&&next.ponzi.payout?.settled===true&&next.ponzi.payout.amounts.some(amount=>Number(amount)>0)&&!s.payoutSoundPlayed){s.payoutSoundPlayed=true;window.GameSE?.play?.('moneyDisplay',{shared:true}).catch(error=>console.warn('[SE] 配当の取得音を再生できません:',error));}
   }catch(error){s.busy=false;alert(error.message||'イベント操作を確定できませんでした。');render();}
  }
- function open(state,options){mount();if(session&&!session.observer)return;const p=state.ponzi;session={state,observer:false,submit:options.submit,sync:options.sync,done:options.done,busy:false,line:0,stage:p.phase==='thanks'&&p.investmentNotice?'invested':p.phase==='payout'?'report':['ending','thanks','departed','refunded'].includes(p.phase)?p.phase:p.round===0&&state.activePlayerIndex===0?'intro':'greeting'};render();}
+ function open(state,options){if(state?.players?.[state.activePlayerIndex]?.underground){close(false);return;}mount();if(session&&!session.observer)return;const p=state.ponzi;session={state,observer:false,submit:options.submit,sync:options.sync,done:options.done,busy:false,line:0,stage:p.phase==='thanks'&&p.investmentNotice?'invested':p.phase==='payout'?'report':['ending','thanks','departed','refunded'].includes(p.phase)?p.phase:p.round===0&&state.activePlayerIndex===0?'intro':'greeting'};render();}
  function observe(state, data) {
+  if(state?.players?.[state.activePlayerIndex]?.underground){close(false);return;}
   if (session && !session.observer) return;
   if (!window.PonziRules.pending(state)) { close(false); return; }
   mount();
@@ -140,6 +141,7 @@
  function reconcile(state) {
   const s = session;
   if (!s || s.observer || !state) return;
+  if(state.players?.[state.activePlayerIndex]?.underground){close(false);return;}
   s.busy = false;
   if (!window.PonziRules.pending(state)) {
    const done = s.done;
