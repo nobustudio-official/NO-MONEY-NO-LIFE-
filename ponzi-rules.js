@@ -12,14 +12,14 @@
   if(totalInvestment===0){p.phase='departed';p.payout=null;return;}
   const everyoneStopped=state.players.every((_,i)=>p.cancelled?.[i]||p.declinedThisRound?.[i]);
   const failed=totalInvestment>collapseThreshold||everyoneStopped;
-  const amounts=p.investments.map(n=>failed?0:Math.floor(n*config.payoutRate));
+  const amounts=p.investments.map((n,i)=>failed||state.players[i]?.underground?0:Math.floor(n*config.payoutRate));
   p.payout={investments:p.investments.slice(),amounts,failed,settled:failed};p.phase='payout';
  }
  function settlePayout(state){
   const payout=state.ponzi.payout;
   // Older saves without this flag have already paid during prepare().
   if(!payout||payout.failed||payout.settled!==false)return;
-  payout.amounts.forEach((amount,i)=>{state.players[i].money=Number(state.players[i].money)+amount;});
+  payout.amounts.forEach((amount,i)=>{const player=state.players[i];if(player.underground){payout.amounts[i]=0;return;}player.money=Number(player.money)+amount;});
   payout.settled=true;
  }
  function pending(state){const p=state?.ponzi;if(!p)return false;return ['choices','thanks','refunded'].includes(p.phase)&&Number(p.nextIndex)===Number(state.activePlayerIndex)||(['payout','ending','departed'].includes(p.phase)&&Number(state.activePlayerIndex)===0);}
@@ -29,7 +29,7 @@
   if(p.phase==='choices'){
    const i=state.activePlayerIndex,player=state.players[i];
    if(action==='invest') {if(p.cancelled?.[i])return '解約済みのため、再出資はできません。';const value=Number(amount);if(!Number.isSafeInteger(value)||value<config.investmentUnit||value%config.investmentUnit||value>player.money)return '出資額が不正です。';player.money-=value;p.investments[i]+=value;p.declinedThisRound[i]=false;p.investmentNotice={playerIndex:i,amount:value};p.phase='thanks';return null;}
-   else if(action==='cancel'&&p.round>0){if(p.cancelled?.[i])return 'すでに解約しています。';const refund=p.investments[i];player.money+=refund;p.investments[i]=0;p.declinedThisRound[i]=false;p.cancelled||=state.players.map(()=>false);p.cancelled[i]=true;p.refund={playerIndex:i,amount:refund};p.phase='refunded';return null;}
+   else if(action==='cancel'&&p.round>0){if(player.underground)return '地下労働中は解約できません。';if(p.cancelled?.[i])return 'すでに解約しています。';const refund=p.investments[i];player.money+=refund;p.investments[i]=0;p.declinedThisRound[i]=false;p.cancelled||=state.players.map(()=>false);p.cancelled[i]=true;p.refund={playerIndex:i,amount:refund};p.phase='refunded';return null;}
    else if(action==='decline')p.declinedThisRound[i]=true;
    else return '選択内容が不正です。';
    advanceChoice(state);

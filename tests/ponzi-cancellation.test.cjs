@@ -230,3 +230,71 @@ test('the investment notice records this payment, survives recovery and clears a
         assert.equal(s.players[0].money, 160000);
     }
 });
+
+
+test('underground players receive no Ponzi dividend while all surface players are paid normally', () => {
+    const s = state();
+    s.players.push({ money: 100000, underground: { penica: 10000 } }, { money: 300000 });
+    s.players[0].underground = { penica: 50000 };
+    s.ponzi.phase = 'waiting';
+    s.ponzi.nextPayoutTurn = s.currentTurn;
+    s.ponzi.investments = [20000, 30000, 40000, 50000];
+    s.ponzi.declinedThisRound = [false, false, false, false];
+    rules.prepare(s);
+    assert.deepEqual(s.ponzi.payout.amounts, [0, 9000, 0, 15000]);
+    assert.equal(rules.act(s, 'receive'), null);
+    assert.deepEqual(s.players.map(p => p.money), [200000, 209000, 100000, 315000]);
+    assert.deepEqual(s.ponzi.investments, [20000, 30000, 40000, 50000]);
+    assert.equal(rules.act(s, 'receive'), null);
+    assert.deepEqual(s.players.map(p => p.money), [200000, 209000, 100000, 315000]);
+});
+
+test('unpaid saved payouts exclude underground players at settlement without paying arrears after return', () => {
+    for (const action of ['receive', 'continue']) {
+        let s = payoutState();
+        s.players[0].underground = { penica: 50000 };
+        s = JSON.parse(JSON.stringify(s));
+        assert.deepEqual(s.ponzi.payout.amounts, [6000, 9000]);
+        assert.equal(rules.act(s, action), null);
+        assert.deepEqual(s.players.map(p => p.money), [200000, 209000]);
+        if (action === 'receive') {
+            assert.deepEqual(s.ponzi.payout.amounts, [0, 9000]);
+            s = JSON.parse(JSON.stringify(s));
+            delete s.players[0].underground;
+            assert.equal(rules.act(s, 'receive'), null);
+            assert.equal(rules.act(s, 'continue'), null);
+            assert.deepEqual(s.players.map(p => p.money), [200000, 209000]);
+        }
+    }
+});
+
+test('underground zero payouts are settled once and future surface payouts resume normally', () => {
+    const s = state();
+    s.players.forEach(p => { p.underground = { penica: 10000 }; });
+    s.ponzi.phase = 'waiting'; s.ponzi.nextPayoutTurn = s.currentTurn;
+    rules.prepare(s);
+    assert.deepEqual(s.ponzi.payout.amounts, [0, 0]);
+    assert.equal(rules.act(s, 'receive'), null);
+    assert.equal(s.ponzi.payout.settled, true);
+    assert.equal(rules.act(s, 'continue'), null);
+    s.players.forEach(p => { delete p.underground; });
+    s.ponzi.phase = 'waiting'; s.ponzi.nextPayoutTurn = ++s.currentTurn;
+    rules.prepare(s);
+    assert.deepEqual(s.ponzi.payout.amounts, [6000, 9000]);
+    assert.equal(rules.act(s, 'receive'), null);
+    assert.deepEqual(s.players.map(p => p.money), [206000, 209000]);
+});
+
+test('cancellation cannot refund gold underground and retains principal for cancellation after return', () => {
+    const s = state();
+    s.players[0].underground = { penica: 10000 };
+    const before = JSON.stringify(s);
+    assert.match(rules.act(s, 'cancel'), /地下労働中/);
+    assert.equal(JSON.stringify(s), before);
+    delete s.players[0].underground;
+    assert.equal(rules.act(s, 'cancel'), null);
+    assert.equal(s.players[0].money, 220000);
+    assert.deepEqual(s.ponzi.investments, [0, 30000]);
+    assert.equal(typeof rules.act(s, 'cancel'), 'string');
+    assert.equal(s.players[0].money, 220000);
+});

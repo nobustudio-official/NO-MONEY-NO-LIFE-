@@ -79,7 +79,7 @@
   else if(s.stage==='refunded'){speaker.textContent='';text.textContent=`解約し、これまで出資した${fmt(p.refund?.amount)}Gが返金された！`;advance(()=>submit('acknowledge'));}
   else if(s.stage==='invested'){speaker.textContent='';text.textContent=`${fmt(p.investmentNotice?.amount)}G出資した！`;advance(()=>go('thanks'));}
   else if(s.stage==='departed'){text.textContent='エリート不動産はもう現れなくなったようだ';advance(()=>submit('finish'));}
-  else if(s.stage==='choice'){text.textContent='追加出資または解約を選んでください。';buttons([['追加出資',()=>go('amount')],['解約',()=>go('confirm')]]);el('.ponzi-choice-back').onclick=()=>go('offer');}
+  else if(s.stage==='choice'){text.textContent='追加出資または解約を選んでください。';buttons([['追加出資',()=>go('amount')],['解約',()=>go('confirm')]]);if(player.underground){const cancel=el('.ponzi-actions button[data-choice="decline"]');cancel.disabled=true;cancel.title='地下労働中は解約できません。';}el('.ponzi-choice-back').onclick=()=>go('offer');}
   else if(s.stage==='amount'){
    text.textContent=`${player.name}さんの出資額を入力してください。`;
    const input=el('.ponzi-amount-row input'),slider=el('.ponzi-amount-slider'),unit=window.PonziRules.config.investmentUnit,max=Math.floor(Math.max(0,player.money)/unit)*unit;
@@ -96,7 +96,7 @@
   }
   else if(s.stage==='confirm'){text.textContent='一度解約すると、二度と出資できなくなりますが、よろしいですか？';buttons([['解約を確定',()=>submit('cancel')],['戻る',()=>go('choice')]]);}
   else if(s.stage==='thanks'){text.textContent='ありがとうございます。また3ターン後に伺います。';advance(()=>submit('acknowledge'));}
-  else if(s.stage==='payout'){text.textContent='';const rows=el('.ponzi-payout-rows');rows.replaceChildren();state.players.forEach((person,i)=>{const row=document.createElement('div');row.className='ponzi-payout-row';const name=document.createElement('span');name.className='ponzi-payout-name';const icon=document.createElement('img');icon.src=window.getPlayerCharacterIcon?.(i)||'';icon.alt='';const label=document.createElement('span');label.textContent=person.name;name.append(icon,label);const inv=document.createElement('span');inv.textContent=fmt(p.payout.investments[i])+'G';const pay=document.createElement('strong');pay.textContent='＋'+fmt(p.payout.amounts[i])+'G';const rate=document.createElement('span');rate.textContent=p.payout.failed?'0％':Math.round(window.PonziRules.config.payoutRate*100)+'％';row.append(name,inv,pay,rate);rows.append(row);});el('.ponzi-payout-next').disabled=s.observer||s.busy;el('.ponzi-payout-next').onclick=()=>{window.GameSE?.play?.('confirm',{shared:true}).catch(error=>console.warn('[SE] 画面送り音を再生できません:',error));submit('continue');};}
+  else if(s.stage==='payout'){text.textContent='';const rows=el('.ponzi-payout-rows');rows.replaceChildren();state.players.forEach((person,i)=>{const row=document.createElement('div');row.className='ponzi-payout-row';const name=document.createElement('span');name.className='ponzi-payout-name';const icon=document.createElement('img');icon.src=window.getPlayerCharacterIcon?.(i)||'';icon.alt='';const label=document.createElement('span');label.textContent=person.name;name.append(icon,label);const inv=document.createElement('span');inv.textContent=fmt(p.payout.investments[i])+'G';const pay=document.createElement('strong');pay.textContent='＋'+fmt(p.payout.amounts[i])+'G';const rate=document.createElement('span');rate.textContent=p.payout.failed||(p.payout.investments[i]>0&&p.payout.amounts[i]===0)?'0％':Math.round(window.PonziRules.config.payoutRate*100)+'％';row.append(name,inv,pay,rate);rows.append(row);});el('.ponzi-payout-next').disabled=s.observer||s.busy;el('.ponzi-payout-next').onclick=()=>{window.GameSE?.play?.('confirm',{shared:true}).catch(error=>console.warn('[SE] 画面送り音を再生できません:',error));submit('continue');};}
   else if(s.stage==='ending'){
    text.textContent=ending[s.line];
    const reveal=s.line===ending.length-1;
@@ -125,7 +125,7 @@
    if(!window.PonziRules.pending(next)){const done=s.done;close();done?.();return;}
    s.stage=next.ponzi.phase==='thanks'&&next.ponzi.investmentNotice?'invested':['payout','ending','thanks','departed','refunded'].includes(next.ponzi.phase)?next.ponzi.phase:'offer';s.line=0;render();
    if(action==='cancel'&&refund>0)window.GameSE?.play?.('moneyDisplay',{shared:true}).catch(error=>console.warn('[SE] 解約の返金音を再生できません:',error));
-   if(receiving&&next.ponzi.payout?.settled===true&&!s.payoutSoundPlayed){s.payoutSoundPlayed=true;window.GameSE?.play?.('moneyDisplay',{shared:true}).catch(error=>console.warn('[SE] 配当の取得音を再生できません:',error));}
+   if(receiving&&next.ponzi.payout?.settled===true&&next.ponzi.payout.amounts.some(amount=>Number(amount)>0)&&!s.payoutSoundPlayed){s.payoutSoundPlayed=true;window.GameSE?.play?.('moneyDisplay',{shared:true}).catch(error=>console.warn('[SE] 配当の取得音を再生できません:',error));}
   }catch(error){s.busy=false;alert(error.message||'イベント操作を確定できませんでした。');render();}
  }
  function open(state,options){mount();if(session&&!session.observer)return;const p=state.ponzi;session={state,observer:false,submit:options.submit,sync:options.sync,done:options.done,busy:false,line:0,stage:p.phase==='thanks'&&p.investmentNotice?'invested':p.phase==='payout'?'report':['ending','thanks','departed','refunded'].includes(p.phase)?p.phase:p.round===0&&state.activePlayerIndex===0?'intro':'greeting'};render();}
