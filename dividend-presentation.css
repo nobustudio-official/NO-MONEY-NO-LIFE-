@@ -175,7 +175,6 @@
         position: sticky;
         top: 0;
         z-index: 2;
-        background: linear-gradient(#102d4efa, #102d4ef5);
     }
     #dividendPresentationOverlay #nmnl-dividend-lab .dp-screen[data-stage="1"] .dp-receipts thead tr {
         height: var(--dp-receipt-head-height);
