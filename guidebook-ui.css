@@ -209,3 +209,52 @@
 @media (orientation: landscape) and (max-height: 600px) {
     .guidebook-layer { --guidebook-hud-bottom: 52px; }
 }
+
+/* Purchase application only. Shared choice-card styles and other guidebook views are unchanged. */
+#guidebookOfferPopup .guidebook-panel { position:fixed; overflow:hidden; }
+#guidebookOfferPopup .guidebook-heading { padding-inline-start:0; }
+#guidebookOfferPopup .guidebook-back { display:none; }
+#guidebookOfferPopup .guidebook-offer-content {
+ position:absolute; left:0; right:0; top:var(--guidebook-offer-center-y,50%);
+ transform:translateY(-50%); display:flex; flex-direction:column; align-items:center; gap:8px;
+ /* Replace the removed hint row with space above the portraits; controls stay fixed. */
+ padding-top:24px;
+}
+#guidebookOfferPopup .guidebook-offer-content.is-insufficient { padding-top:0; }
+#guidebookOfferPopup .guidebook-offer-content > .guidebook-offer-route { flex:none; }
+#guidebookOfferPopup .guidebook-panel .mt-form {
+ position:relative; top:auto; left:auto; width:100%; margin:0; transform:none;
+ display:flex; flex-direction:column; align-items:center; gap:3px;
+}
+#guidebookOfferPopup .mt-form > small { text-align:center; }
+#guidebookOfferPopup .guidebook-offer-amount-panel {
+ width:min(330px,44vw); box-sizing:border-box; padding:12px 14px;
+ border:1px solid transparent; border-radius:0; background:transparent;
+}
+#guidebookOfferPopup .guidebook-offer-amount-row { display:flex; align-items:center; gap:12px; }
+#guidebookOfferPopup .guidebook-offer-amount-row button {
+ flex:none; width:52px; height:36px; min-height:0; padding:0; border:1px solid #ccae7b;
+ border-radius:8px; background:#234b68; color:#fff; font:700 22px "Yu Gothic",sans-serif; cursor:pointer;
+}
+#guidebookOfferPopup .guidebook-offer-amount-row input {
+ flex:1; min-width:0; width:0; height:36px; box-sizing:border-box; padding:4px 10px;
+ border:1px solid #ccae7b; border-radius:8px; background:#102b43; color:#fff;
+ text-align:right; font:700 clamp(14px,2vw,20px) "Yu Gothic",sans-serif; font-variant-numeric:tabular-nums;
+}
+#guidebookOfferPopup .guidebook-offer-slider {
+ display:block; width:100%; height:22px; margin:2px 0 0; padding:0; appearance:none;
+ background:transparent; cursor:pointer; touch-action:none;
+}
+#guidebookOfferPopup .guidebook-offer-slider::-webkit-slider-runnable-track { height:4px; border-radius:2px; background:#fcfcfc; }
+#guidebookOfferPopup .guidebook-offer-slider::-webkit-slider-thumb { appearance:none; width:14px; height:14px; margin-top:-5px; border:0; border-radius:50%; background:#fcfcfc; }
+#guidebookOfferPopup .guidebook-offer-slider::-moz-range-track { height:4px; border-radius:2px; background:#fcfcfc; }
+#guidebookOfferPopup .guidebook-offer-slider::-moz-range-thumb { width:14px; height:14px; border:0; border-radius:50%; background:#fcfcfc; }
+#guidebookOfferPopup .guidebook-offer-slider:focus-visible { outline:2px solid #f2d58d; outline-offset:2px; }
+#guidebookOfferPopup .guidebook-choices.br-choices {
+ position:absolute; grid-row:auto; grid-column:auto; width:auto; display:grid; grid-template-columns:18.5% 1fr 18.5%; gap:0; margin:0;
+ bottom:auto; transform:none; pointer-events:none; z-index:3;
+}
+#guidebookOfferPopup .guidebook-choices .br-card-slot { height:100%; animation:none; translate:none; }
+#guidebookOfferPopup .guidebook-choices .br-card-slot:first-child { grid-column:1; }
+#guidebookOfferPopup .guidebook-choices .br-card-slot:last-child { grid-column:3; }
+#guidebookOfferPopup .guidebook-choices button { height:100%; min-height:0; animation:none; translate:none; }

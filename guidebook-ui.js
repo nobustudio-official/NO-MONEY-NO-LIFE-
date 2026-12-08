@@ -19,7 +19,7 @@
         rejected: '申請を却下した！',
         expired: '攻略本は消失した！もう手に入らない！'
     };
-    let layer, key, gameScreen, stopHudTracking, stopChoiceTracking, stopFrameTracking, stopReadingTracking, pending = false, withdrawalTimer, withdrawalBanner, currentWithdrawal;
+    let layer, key, gameScreen, stopHudTracking, stopChoiceTracking, stopFrameTracking, stopReadingTracking, stopOfferTracking, pending = false, withdrawalTimer, withdrawalBanner, currentWithdrawal;
     const withdrawals = [];
     const formatGold = amount => amount.toLocaleString('ja-JP') + 'G';
     const make = (tag, cls, value) => {
@@ -42,6 +42,8 @@
         stopFrameTracking = null;
         stopReadingTracking?.();
         stopReadingTracking = null;
+        stopOfferTracking?.();
+        stopOfferTracking = null;
         stopHudTracking?.();
         stopHudTracking = null;
         layer?.remove();
@@ -79,6 +81,42 @@
             window.visualViewport?.removeEventListener('resize', schedule);
             window.visualViewport?.removeEventListener('scroll', schedule);
             window.Plane02Layout?.release(panel);
+        };
+    }
+    // This tracker owns only purchase-application controls; shared job/boss cards are untouched.
+    function placeOfferControls(root, panel) {
+        const content = panel.querySelector('.guidebook-offer-content');
+        const heading = panel.querySelector('.guidebook-heading');
+        const cards = panel.querySelector('.guidebook-offer-choices');
+        const caption = root.querySelector('.guidebook-an02 .telop-standard-frame') || root.querySelector('.guidebook-an02');
+        if (!content || !heading || !cards || !caption) return null;
+        let frameId = 0, stopped = false;
+        const update = () => {
+            if (stopped || layer !== root || !root.isConnected) return;
+            const frame = panel.getBoundingClientRect(), title = heading.getBoundingClientRect(), telop = caption.getBoundingClientRect();
+            if (!frame.height || !title.height || !telop.height) return;
+            const style = getComputedStyle(panel), borderTop = parseFloat(style.borderTopWidth) || 0;
+            const center = (title.bottom + telop.top) / 2, bottom = telop.top - 8;
+            const height = Math.max(48, 2 * (bottom - center));
+            panel.style.setProperty('--guidebook-offer-center-y', (center - frame.top - borderTop) + 'px');
+            Object.assign(cards.style, {
+                left: (telop.left - frame.left - (parseFloat(style.borderLeftWidth) || 0)) + 'px',
+                right: (frame.right - telop.right - (parseFloat(style.borderRightWidth) || 0)) + 'px',
+                top: (bottom - height - frame.top - borderTop) + 'px', height: height + 'px'
+            });
+        };
+        const schedule = () => { if (!stopped && !frameId) frameId = requestAnimationFrame(() => { frameId = 0; update(); }); };
+        const observer = new ResizeObserver(schedule);
+        [panel, heading, caption, content].forEach(element => observer.observe(element));
+        window.addEventListener('resize', schedule, { passive: true });
+        window.visualViewport?.addEventListener('resize', schedule, { passive: true });
+        window.visualViewport?.addEventListener('scroll', schedule, { passive: true });
+        update();
+        return () => {
+            stopped = true; observer.disconnect(); cancelAnimationFrame(frameId);
+            window.removeEventListener('resize', schedule);
+            window.visualViewport?.removeEventListener('resize', schedule);
+            window.visualViewport?.removeEventListener('scroll', schedule);
         };
     }
     function fitReadingArt(root, panel) {
@@ -165,6 +203,7 @@
         root.dataset.view = kind;
         if (kind === 'choice') root.id = 'guidebookChoicePopup';
         if (kind === 'offers') root.id = 'guidebookOffersPopup';
+        if (kind === 'offer') root.id = 'guidebookOfferPopup';
         root.setAttribute('role', 'dialog');
         root.setAttribute('aria-label', kind === 'immunity-expired' ? '無敵の加護' : '攻略本');
         root.tabIndex = -1;
@@ -276,38 +315,62 @@
             const arrow = image('images/ui/icons/interface/yajirushi.webp');
             arrow.className = 'mt-arrow';
             route.append(person(active), arrow, person(seller));
-            const form = make('form', 'mt-form'), controls = make('div', 'mt-amount-controls');
+            const content = make('div', 'guidebook-offer-content');
+            const form = make('form', 'mt-form');
+            form.id = 'guidebookOfferForm';
+            const amountPanel = make('div', 'guidebook-offer-amount-panel');
+            const controls = make('div', 'guidebook-offer-amount-row');
             const { MIN_PRICE, PRICE_STEP, maxPrice } = GuidebookRules;
-            const max = maxPrice(players[active]);
+            const max = maxPrice(players[active]), canAfford = max >= MIN_PRICE;
+            let selectedAmount = canAfford ? MIN_PRICE : 0;
             const amount = make('input', 'mt-amount');
-            amount.type = 'number';
-            amount.min = String(MIN_PRICE);
-            amount.max = String(max);
-            amount.step = String(PRICE_STEP);
-            amount.value = String(MIN_PRICE);
-            amount.required = true;
-            amount.disabled = !control || max < MIN_PRICE;
+            amount.type = 'text'; amount.inputMode = 'numeric'; amount.required = true;
+            amount.disabled = !control || !canAfford;
             amount.setAttribute('aria-label', '購入申請額（G）');
+            const slider = make('input', 'guidebook-offer-slider');
+            slider.type = 'range'; slider.min = String(canAfford ? MIN_PRICE : 0);
+            slider.max = String(canAfford ? max : 0); slider.step = String(PRICE_STEP);
+            slider.disabled = amount.disabled;
+            slider.setAttribute('aria-label', '購入申請額を調整');
+            const setAmount = value => {
+                selectedAmount = canAfford ? Math.min(max, Math.max(MIN_PRICE,
+                    Math.round((Number(value) || MIN_PRICE) / PRICE_STEP) * PRICE_STEP)) : 0;
+                amount.value = selectedAmount.toLocaleString('ja-JP'); slider.value = String(selectedAmount);
+                slider.setAttribute('aria-valuetext', formatGold(selectedAmount));
+            };
             const step = (label, direction) => {
-                const result = button(label, () => {
-                    const units = (amount.valueAsNumber || MIN_PRICE) / PRICE_STEP;
-                    const value = direction > 0 ? Math.floor(units) + 1 : Math.ceil(units) - 1;
-                    amount.value = String(Math.max(MIN_PRICE, Math.min(max, value * PRICE_STEP)));
-                }, 'mt-step');
+                const result = button(label, () => { if (!pending) setAmount(selectedAmount + direction * PRICE_STEP); }, 'mt-step');
                 result.disabled = amount.disabled;
                 result.setAttribute('aria-label', direction > 0 ? '5,000G増やす' : '5,000G減らす');
                 return result;
             };
+            amount.onchange = () => { if (!pending && control) setAmount(amount.value.replace(/,/g, '')); else setAmount(selectedAmount); };
+            slider.oninput = () => { if (!pending && control) setAmount(slider.value); else setAmount(selectedAmount); };
+            setAmount(selectedAmount);
             controls.append(step('−', -1), amount, step('＋', 1));
-            const submit = button('申請', null, 'mt-button mt-execute');
-            submit.type = 'submit';
-            submit.disabled = amount.disabled;
+            amountPanel.append(controls, slider);
             form.onsubmit = event => {
                 event.preventDefault();
-                if (!amount.disabled && amount.reportValidity()) go('apply', { amount: amount.valueAsNumber });
+                if (amount.disabled || pending) return;
+                setAmount(amount.value.replace(/,/g, ''));
+                go('apply', { amount: selectedAmount });
             };
-            form.append(make('small', '', max < MIN_PRICE ? '購入に必要な30,000Gがありません。' : formatGold(MIN_PRICE) + '～（5,000G単位）'), controls, submit);
-            panel.append(heading, route, form, button('戻る', () => go('cancelOffer'), 'mt-button guidebook-back item-exit-button'));
+            if (!canAfford) {
+                content.classList.add('is-insufficient');
+                form.append(make('small', '', '購入に必要な30,000Gがありません。'));
+            }
+            form.append(amountPanel);
+            content.append(route, form);
+            const choices = make('div', 'guidebook-offer-choices guidebook-choices br-choices');
+            const submit = button('申請', null, 'guidebook-choice-button');
+            submit.type = 'submit'; submit.setAttribute('form', form.id); submit.disabled = amount.disabled;
+            const backButton = button('戻る', () => go('cancelOffer'), 'guidebook-choice-button guidebook-choice-back');
+            for (const [card, frameId] of [[submit, 'BT03-G'], [backButton, 'BT03-S']]) {
+                card.dataset.frameId = frameId;
+                card.replaceChildren(make('span', 'br-card-front', card.textContent));
+                const slot = make('div', 'br-card-slot'); slot.append(card); choices.append(slot);
+            }
+            panel.append(heading, content, choices);
             announce('攻略本の購入申請を選択した！', active);
         } else if (kind === 'offers') {
             panel.append(make('h2', 'guidebook-heading', '攻略本の購入申請'));
@@ -362,6 +425,7 @@
             stopFrameTracking = window.Plane02Layout?.apply(panel);
             if (kind === 'reading') stopReadingTracking = fitReadingArt(root, panel);
         }
+        if (kind === 'offer') stopOfferTracking = placeOfferControls(root, panel);
         if (kind === 'offers') window.PlayerCardSize?.refresh();
         const screen = document.querySelector('.game-screen');
         const hud = screen?.querySelector('.game-hud');
