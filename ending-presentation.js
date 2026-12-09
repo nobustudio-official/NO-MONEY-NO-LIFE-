@@ -83,7 +83,7 @@
         let raceStartHandler = null, listener = null, returnAfterBlack = false, disposed = false, chartObserver = null;
         function positionStaff() {
             if (disposed || staff.hidden || banner.hidden) return;
-            staff.style.bottom = `${root.getBoundingClientRect().bottom - banner.getBoundingClientRect().top}px`;
+            staff.style.bottom = `${root.getBoundingClientRect().bottom - banner.getBoundingClientRect().top + 12}px`;
         }
         const staffObserver = new ResizeObserver(positionStaff);
         staffObserver.observe(root); staffObserver.observe(banner);

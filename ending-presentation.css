@@ -30,7 +30,7 @@
 .bf-ending-sequence#endingPresentationOverlay{position:fixed;inset:0;max-width:none;margin:0;border:0;border-radius:0;z-index:1000}
 #endingPresentationOverlay.bf-ending-sequence .bf-background{background-image:url("images/backgrounds/scenes/王都ロビー.webp")}
 #endingPresentationOverlay.bf-ending-sequence .bf-shade{background:linear-gradient(110deg,#071a2a99,#071a2a55 70%,#071a2a77)}
-#endingPresentationOverlay.bf-ending-sequence .bf-staff{z-index:1;left:50%;right:auto;bottom:21%;width:38%;height:70%;transform:translateX(-50%)}
+#endingPresentationOverlay.bf-ending-sequence .bf-staff{z-index:1;left:50%;right:auto;bottom:21%;width:38%;height:244px;transform:translateX(-50%)}
 #endingPresentationOverlay.bf-ending-sequence.bf-intro-scene .bf-main{display:flex;left:4%;top:4%;width:92%;bottom:calc(3% + 156px);padding:20px;border:0;background:transparent;box-shadow:none;align-items:center;justify-content:center;text-align:center}
 #endingPresentationOverlay.bf-ending-sequence.bf-intro-scene .bf-main h1{display:none}
 #endingPresentationOverlay.bf-ending-sequence .bf-ending-cardless{pointer-events:none}

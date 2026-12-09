@@ -188,20 +188,15 @@
   function positionGuideStaff() {
     if (!root.closest('#dividendPresentationOverlay')) return;
     const staff = body.querySelector('.dp-guide-staff');
-    if (!staff) return;
-    // Read the original horizontal anchor before changing the image size.
-    staff.style.removeProperty('height');
+    const banner = body.querySelector('.dp-guide-banner');
+    if (!staff || !banner) return;
+    // Keep the existing horizontal anchor and leave 12px above the caption.
     staff.style.removeProperty('transform');
-    const original = staff.getBoundingClientRect();
-    if (!original.height) return;
-    const centerX = original.left + original.width / 2;
-    // Match the ending staff: 70% viewport height, starting at 9%.
-    staff.style.height = '70vh';
-    const resized = staff.getBoundingClientRect();
+    const bounds = staff.getBoundingClientRect();
+    if (!bounds.height) return;
     const transform = getComputedStyle(staff).transform;
-    const x = centerX - (resized.left + resized.width / 2);
-    const y = window.innerHeight * .09 - resized.top;
-    staff.style.transform = `${transform === 'none' ? '' : transform} translate(${x}px, ${y}px)`;
+    const y = banner.getBoundingClientRect().top - 12 - bounds.bottom;
+    staff.style.transform = `${transform === 'none' ? '' : transform} translateY(${y}px)`;
   }
   function draw() {
     const plot = body.querySelector('.dp-plot');
