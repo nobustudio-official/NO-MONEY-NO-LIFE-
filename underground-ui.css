@@ -1,7 +1,12 @@
 #undergroundPresentation[hidden] { display:none; }
 #undergroundPresentation { position:fixed; inset:0; z-index:39999; color:#fcfcfc; font:600 22px/1.5 "Yu Gothic",Meiryo,sans-serif; }
 body:has(#undergroundPresentation.ug-immunity-sound:not([hidden])) :is(.player-piece-current, .hud-avatar-face).disadvantage-immunity-gold::after { visibility:hidden; }
-#undergroundPresentation.ug-underground { top:var(--ug-hud-bottom, 80px); background:#51402c url("images/map/underground/earth-tile.svg") center/128px 128px repeat; }
+/* Keep board geometry below the HUD while drawing earth across the viewport. */
+#undergroundPresentation.ug-underground { top:var(--ug-hud-bottom, 80px); }
+#undergroundPresentation.ug-underground::before { content:""; position:fixed; inset:0; z-index:-1; background:#51402c url("images/map/underground/earth-tile.svg") center/128px 128px repeat; pointer-events:none; }
+/* The landscape game container is fixed: keep its menus above the lowered underground layer. */
+body:has(#undergroundPresentation.ug-underground:not([hidden])) .game-container:has(.game-screen) { z-index:1; background:transparent; }
+body:has(#undergroundPresentation.ug-underground:not([hidden])) .game-container > .game-screen { background:transparent; }
 body:has(#undergroundPresentation.ug-underground:not([hidden])) .game-hud { z-index:40000; }
 body:has(#undergroundPresentation.ug-underground:not([hidden])) .map-area { visibility:hidden; }
 .ug-fade { position:fixed; inset:0; z-index:99999; background:#060609; animation:ug-fade 750ms ease-in-out both; }
