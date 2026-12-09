@@ -20,6 +20,8 @@
         if (!popup || !frame || !cards || !art || !banner) return;
 
         // Match the next-boss outer frame without changing the full-screen popup.
+        // Resolve the frame and cards before the first paint of the popup.
+        window.Plane02Layout?.apply(frame, { once: true });
         const releaseFrameLayout = window.Plane02Layout?.apply(frame);
 
         let frameId = 0;
@@ -54,7 +56,7 @@
         window.addEventListener('resize', schedule, { passive: true });
         window.visualViewport?.addEventListener('resize', schedule, { passive: true });
         window.visualViewport?.addEventListener('scroll', schedule, { passive: true });
-        schedule();
+        update();
 
         cleanup = () => {
             releaseFrameLayout?.();
