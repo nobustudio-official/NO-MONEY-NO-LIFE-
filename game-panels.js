@@ -3,6 +3,8 @@
     'use strict';
     const views=new Map(), format=n=>Number(n).toLocaleString('ja-JP');
     const persistentDescriptionPanels=new Set(['inventoryPopup','magicPopup','shopPopup','magicShopPopup']);
+    const shopNavigationPanels=new Set(['shopPopup','magicShopPopup','powerShopPopup','assetPurchasePopup','salePopup']);
+    function playNavigationSound(v){if(shopNavigationPanels.has(v.id))window.GameSE?.play?.('confirm',{shared:true})?.catch(()=>{});}
     const clock=()=>window.onlineGame?.sync?.serverNow?.() ?? Date.now();
     const node=(tag,cls,text)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=text;return el;};
     const anchorCleanups=new WeakMap();
@@ -235,8 +237,8 @@
         const saleHeaderClose=String(c.kind||'').startsWith('sale-');
         v.root.classList.toggle('gp-store-purchase',headerClose);
         if(headerClose||saleHeaderClose)v.headerAction.before(v.close);else v.footer.append(v.close);
-        v.close.onclick=()=>{if(!c.canAct())return;v.anchorCleanup?.();v.root.style.display='none';c.onClose?.();};
-        v.headerAction.hidden=!c.headerAction;v.headerAction.textContent=c.headerAction?.label||'';v.headerAction.onclick=()=>{if(c.canAct())c.headerAction?.onClick?.();};
+        v.close.onclick=()=>{if(!c.canAct())return;playNavigationSound(v);v.anchorCleanup?.();v.root.style.display='none';c.onClose?.();};
+        v.headerAction.hidden=!c.headerAction;v.headerAction.textContent=c.headerAction?.label||'';v.headerAction.onclick=()=>{if(!c.canAct())return;playNavigationSound(v);c.headerAction?.onClick?.();};
         if(v.hello){const notice=v.data.find(row=>row.key===v.notice);if(notice)v.noticeText=notice.name+'\n'+(c.actionThanks||c.purchaseThanks||'お買い上げありがとう！');v.hello.textContent=v.root.classList.contains('gp-shop-no-staff')?'':v.noticeText||c.greeting||'';}
         describe(v);buttons(v);v.scroll.scrollTop=previousScroll;requestAnimationFrame(()=>{fit(v);fitHeading(v);});
     }

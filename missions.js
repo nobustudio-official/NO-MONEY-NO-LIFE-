@@ -150,6 +150,7 @@
             const movement = context.movement?.();
             action = movement || window.GameActionInput?.beginMenuAction('missions', `${context.turn()}:${context.activeIndex()}`);
             if (!action) return;
+            window.GameSE?.play?.('confirm', {shared:false})?.catch(() => {});
             ownsAction = !movement;
             owner = active(); priorInert = screen.inert; priorFocus = document.activeElement; screen.inert = true;
             root = document.createElement('div'); root.id = 'missionsOverlay'; root.setAttribute('role','dialog'); root.setAttribute('aria-modal','true'); root.setAttribute('aria-label','ミッション');
