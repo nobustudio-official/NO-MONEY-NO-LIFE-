@@ -262,6 +262,7 @@
                     stage = 'missionNotice'; main.replaceChildren(); root.classList.add('boss-opening-intro-scene');
                     stopGuideAudio();
                     copy.textContent = 'ミッションが追加されました。クリアして報酬をゲットしてみましょう。';
+                    playGuide('ミッションアナウンス1');
                     next.textContent = '次へ▶';
                     return;
                 }
