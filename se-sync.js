@@ -21,6 +21,7 @@
             marketStableVoice:createDeferredSE('sounds/ガイド/物価安定アナウンス1.mp3'),
             marketChange:createDeferredSE('sounds/物価変動.mp3'),
             marketStable:createDeferredSE('sounds/物価安定.mp3'),
+            assetMonopoly:createDeferredSE('sounds/買い占め.mp3'),
             payment:createDeferredSE('sounds/支払い.mp3'),
             moneyLoss:createDeferredSE('sounds/お金を失う.mp3'),
             mugging:createDeferredSE('sounds/カツアゲ.mp3'),
@@ -37,7 +38,7 @@
     }
 })(typeof window === 'undefined' ? globalThis : window, function () {
     'use strict';
-    const soundIds = Object.freeze(['confirm', 'loss', 'dispatch', 'hatatakiEvade', 'moneyTransfer', 'transfer','playerSwitch','textAdvance','magicPowerUp','moneyDisplay','rewardDisplay','squarePass','squareArrival','itemUse','itemObtain','immunity','marketChange','marketBoom','marketCrash','marketStable','marketStableVoice','payment','moneyLoss','mugging','ponziScam','bridgeCollapse','punishment','punishmentLoss','guidebookAnnouncement','guidebookReject','jobStart','multipleItems']);
+    const soundIds = Object.freeze(['confirm', 'loss', 'dispatch', 'hatatakiEvade', 'moneyTransfer', 'transfer','playerSwitch','textAdvance','magicPowerUp','moneyDisplay','rewardDisplay','squarePass','squareArrival','itemUse','itemObtain','immunity','marketChange','marketBoom','marketCrash','marketStable','marketStableVoice','payment','assetMonopoly','moneyLoss','mugging','ponziScam','bridgeCollapse','punishment','punishmentLoss','guidebookAnnouncement','guidebookReject','jobStart','multipleItems']);
 
     function create(root, sounds, defaultVolume = .5) {
         let context = null, sequence = 0, attached = null;

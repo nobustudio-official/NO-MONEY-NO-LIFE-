@@ -100,7 +100,7 @@
             subjectIndex = named[0]?.i ?? context.activeIndex;
         }
         const requestedCount=options.soundCount===undefined?1:Math.max(0,Math.min(20,Math.floor(Number(options.soundCount)||0)));
-        const sound=['squareArrival','moneyDisplay','itemUse','itemObtain','moneyLoss','mugging','ponziScam','marketBoom','marketCrash','marketStable'].includes(options.sound)&&requestedCount>0?options.sound:plainText(title).startsWith('バイト終了')?'moneyDisplay':null;
+        const sound=['squareArrival','moneyDisplay','itemUse','itemObtain','moneyLoss','mugging','ponziScam','marketBoom','marketCrash','marketStable','assetMonopoly'].includes(options.sound)&&requestedCount>0?options.sound:plainText(title).startsWith('バイト終了')?'moneyDisplay':null;
         return { common: true, subjectIndex: Number.isInteger(subjectIndex) && list[subjectIndex] ? subjectIndex : null,...(sound?{sound}:{}),...(sound&&requestedCount>1?{soundCount:requestedCount}:{}),advanceAnywhere:options.advanceAnywhere!==false||options.itemUse===true,...(options.itemTransferResult?{itemTransferResult:true}:{}),...(options.itemUse?{itemUse:true}:{}),...(options.hatatakiFrame?{hatatakiFrame:true}:{}) };
     }
     function render(popup, metadata, context = {}) {

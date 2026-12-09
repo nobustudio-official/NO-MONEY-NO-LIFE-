@@ -3923,7 +3923,7 @@ function showAssetPurchasePopup(player, assetIds, callback, suppressGreeting = f
                     "独占成立！",
                     `${player.name}が${result.shopName}支店の資産を独占した！<br>利回りが倍になった！`,
                     () => announceMonopoly(index + 1),
-                    { subjectIndex: playerIndex }
+                    { subjectIndex: playerIndex, sound: "assetMonopoly" }
                 );
             };
             if (pendingMonopolyEvents.length) announceMonopoly(0);
