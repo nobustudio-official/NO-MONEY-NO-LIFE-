@@ -261,7 +261,7 @@
                 if (stage === 'boss' && isNext && options.missionNotice) {
                     stage = 'missionNotice'; main.replaceChildren(); root.classList.add('boss-opening-intro-scene');
                     stopGuideAudio();
-                    copy.textContent = 'ミッションが追加されました。クリアして報酬をゲットしてみましょう';
+                    copy.textContent = 'ミッションが追加されました。クリアして報酬をゲットしてみましょう。';
                     next.textContent = '次へ▶';
                     return;
                 }
