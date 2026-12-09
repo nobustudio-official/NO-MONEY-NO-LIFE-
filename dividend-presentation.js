@@ -147,6 +147,7 @@
       // Keep the staff art and AN02 frame fixed between the market notice
       // and closing line. Only the copy wraps as needed.
       body.innerHTML = `<div class="dp-guide-scene${stage===0?' dp-guide-opening':[4,5].includes(stage)?' dp-guide-ranking':stage===6?' dp-guide-market':stage===7?' dp-guide-final':''}">${content?`<div class="dp-guide-summary${player?' dp-player-summary dp-ranking-summary':''}">${content}</div>`:''}<img class="dp-guide-staff" src="images/characters/npc/jobs/ギルド-店員.webp" alt="ギルドのお姉さん"><div class="dp-guide-banner"><span class="dp-guide-speaker">ギルドのお姉さん</span><div class="dp-guide-copy">${stage===6?'':copy}</div></div></div>`;
+      body.querySelector('.dp-guide-staff').addEventListener('load', positionGuideStaff, { once: true });
       const banner = body.querySelector('.dp-guide-banner');
       banner.append(next);
       if (stage===6) {
@@ -179,9 +180,28 @@
     if (stage === 3) body.innerHTML = `<div class="dp-chart-top" aria-hidden="true"></div><div class="dp-plot"></div><div class="dp-axis-players dp-legends">${data.map(p => `<div class="dp-axis-player dp-legend"><span class="dp-axis-head"><span class="dp-swatch" style="--player-color:${p.color}" aria-label="${p.name}の線"></span></span>${icon(p)}<span class="dp-player-name">${p.name}</span></div>`).join('')}</div>`;
     body.querySelector('.dp-axis-players')?.style.setProperty('grid-template-columns', `repeat(${data.length},minmax(0,1fr))`);
     if (stage === 2 || stage === 3) chartMotion = { stage, startedAt: performance.now() - Math.max(0, Date.now() - (options.startedAt || Date.now())), reduced: matchMedia('(prefers-reduced-motion: reduce)').matches };
+    positionGuideStaff();
     draw();
     if (stage === 1) revealReceipts();
     else if (stage === 2 || stage === 3) revealChart();
+  }
+  function positionGuideStaff() {
+    if (!root.closest('#dividendPresentationOverlay')) return;
+    const staff = body.querySelector('.dp-guide-staff');
+    if (!staff) return;
+    // Read the original horizontal anchor before changing the image size.
+    staff.style.removeProperty('height');
+    staff.style.removeProperty('transform');
+    const original = staff.getBoundingClientRect();
+    if (!original.height) return;
+    const centerX = original.left + original.width / 2;
+    // Match the ending staff: 70% viewport height, starting at 9%.
+    staff.style.height = '70vh';
+    const resized = staff.getBoundingClientRect();
+    const transform = getComputedStyle(staff).transform;
+    const x = centerX - (resized.left + resized.width / 2);
+    const y = window.innerHeight * .09 - resized.top;
+    staff.style.transform = `${transform === 'none' ? '' : transform} translate(${x}px, ${y}px)`;
   }
   function draw() {
     const plot = body.querySelector('.dp-plot');
@@ -362,7 +382,7 @@
     try { await options.onNext(); }
     catch (error) { if (root.isConnected) { next.disabled = false; next.textContent = '再試行'; } console.error('配当画面の進行:', error); }
   };
-  const observer = new ResizeObserver(draw); observer.observe(body);
+  const observer = new ResizeObserver(() => { positionGuideStaff(); draw(); }); observer.observe(body);
   render();
   const cleanup = () => {
     cancelReveal();
