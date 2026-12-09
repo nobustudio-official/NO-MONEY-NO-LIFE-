@@ -4507,7 +4507,7 @@ fitHudDestinationLabels();
         let penica = destinationInfo.querySelector(".ug-penica-value");
         if (!penica) {
             penica = document.createElement("strong");
-            penica.className = "ug-penica-value";
+            penica.className = "ug-penica-value hud-destination-value";
             destinationInfo.append(penica);
         }
         penica.hidden = !underground;

@@ -99,8 +99,7 @@ body:has(#undergroundPresentation.ug-underground:not([hidden])) .map-area { visi
 .ug-error { position:absolute; top:12%; left:12%; color:#ffd0c5; }
 #destinationInfo.ug-penica > :not(.ug-penica-value) { display:none; }
 .ug-penica-value[hidden] { display:none; }
-.game-hud .ug-penica-value { font:inherit; font-size:30px; white-space:nowrap; }
-@media (orientation:landscape) and (max-height:600px) { .game-hud .ug-penica-value { font-size:14px; } }
+.game-hud .ug-penica-value { color:inherit; white-space:nowrap; }
 
 .ug-menu-host,.ug-hud-host { position:fixed; inset:0; z-index:4; background:none!important; pointer-events:none; }
 .ug-menu-host > .action-menu { pointer-events:auto; }
@@ -114,6 +113,6 @@ body:has(#undergroundPresentation.ug-underground:not([hidden])) #diceMovementPan
 .ug-marker { transform:translate(var(--ug-offset, 0%),-22%); }
 .ug-marker-active { z-index:3; }
 
-/* Event scene covers the action menu while leaving the HUD and telop above it. */
-#undergroundPresentation.ug-scene-active > .ug-menu-host { z-index:3; }
+/* Keep the HUD above the map, but put its market badge behind event scenes. */
+#undergroundPresentation.ug-scene-active > :is(.ug-menu-host, .ug-hud-host) { z-index:3; }
 #undergroundPresentation.ug-scene-active > .ug-scene { z-index:4; }

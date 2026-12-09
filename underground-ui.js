@@ -119,11 +119,14 @@
         // the underground board. Its controls and layout are reused unchanged.
         const hud = document.querySelector('.game-hud');
         if (hud) {
+            const { font, letterSpacing } = getComputedStyle(hud);
             hudNode = hud;
             hudPlaceholder = document.createComment('underground hud');
             hud.replaceWith(hudPlaceholder);
             const hudHost = document.createElement('div');
             hudHost.className = 'game-screen ug-hud-host';
+            // Preserve the map HUD typography instead of inheriting the event font.
+            Object.assign(hudHost.style, { font, letterSpacing });
             hudHost.append(hud); root.append(hudHost);
         }
         const button = menu.querySelector('#diceMovementReturnButton');
