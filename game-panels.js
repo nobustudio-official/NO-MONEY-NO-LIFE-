@@ -151,7 +151,12 @@
             const action=v.body.querySelector('.gp-action .gp-button');
             const heading=v.title.parentElement.getBoundingClientRect();
             const button=action?.getBoundingClientRect();
-            v.close.style.right=(button?Math.max(0,heading.right-button.right):18)+'px';
+            // Match the purchase screen's sale navigation button. Item/magic
+            // headers keep their 18px inset independently of the list gutter.
+            const purchaseInset=v.config.kind==='sale-assets'?views.get('assetPurchasePopup')?.headerAction.style.marginRight:'';
+            v.close.style.right=purchaseInset||(v.config.kind==='sale-assets'&&button?Math.max(0,heading.right-button.right):18)+'px';
+            const title=v.title.getBoundingClientRect();
+            v.close.style.top=(title.top-heading.top+title.height/2)+'px';
         }
     }
     function buttons(v) {
