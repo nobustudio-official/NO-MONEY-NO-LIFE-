@@ -126,7 +126,7 @@
     white-space: nowrap;
 }
 .guidebook-copy p { margin: 0; }
-.guidebook-intro { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.6fr); gap: 12px; align-items: center; min-height: 0; height: 100%; }
+.guidebook-intro { display: grid; grid-template-columns: minmax(0, clamp(120px, 18vw, 200px)) minmax(0, 1fr); gap: clamp(16px, 2vw, 28px); align-items: center; justify-self: center; width: max-content; max-width: 100%; min-height: 0; height: 100%; box-sizing: border-box; }
 .guidebook-layer[data-view="intro"] .guidebook-panel { align-content: stretch; }
 .guidebook-layer:is([data-view="reading"], [data-view="intro"]) { --an02-bottom: inherit; --guidebook-an02-height: var(--an02-min-height); }
 .guidebook-layer:is([data-view="reading"], [data-view="intro"]) .guidebook-panel { border-width: 2px; }

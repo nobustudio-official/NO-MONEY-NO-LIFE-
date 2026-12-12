@@ -291,8 +291,7 @@
             const heading = make('header', 'guidebook-heading');
             heading.append(make('h2', '', '攻略本の売買イベント発生'));
             const detail = make('p');
-            detail.append('各冒険者は、自分のターン開始時に', make('br'),
-                '攻略本の購入申請を行えます。');
+            detail.textContent = '各冒険者は、自分のターン開始時に攻略本の購入申請を行えます。';
             const chances = make('p'), expiry = make('p');
             chances.append('購入申請のチャンスは、', make('span', 'guidebook-trade-nowrap', '2回（2ターン）です。'));
             expiry.append('攻略本は、今から', make('span', 'guidebook-trade-nowrap', '3ターン後'), 'に消滅します。');
