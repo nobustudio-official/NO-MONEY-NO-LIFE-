@@ -17,10 +17,31 @@ check(canvas.width*canvas.height<=1920*1080&&canvas.width<=2048&&canvas.height<=
 await capture('ocean-channel-images-852x393.png');results.push({stage:'channel',sea:pixel(x,y),land:pixel(x,y+150),size:[canvas.width,canvas.height]});
 area.scrollBy({left:80,top:0,behavior:'instant'});await delay(100);check(pixel(x,y)[3]>0,'sea did not follow scrolling');
 const coast=w.MapContinentData.coast.find(p=>p.x<2000&&p.y>3500&&p.y<6000)||w.MapContinentData.coast[0];await center(coast.x,coast.y);await capture('ocean-coast-images-852x393.png');results.push({stage:'coast'});
+// Hold drawing callbacks for one scroll frame: terrain moves natively before the sea repaints.
+const coastIndex=w.MapContinentData.coast.indexOf(coast),coastNext=w.MapContinentData.coast[(coastIndex+1)%w.MapContinentData.coast.length];
+const edgeLength=Math.hypot(coastNext.x-coast.x,coastNext.y-coast.y),nx=-(coastNext.y-coast.y)/edgeLength,ny=(coastNext.x-coast.x)/edgeLength;
+const shore={x:(coast.x+coastNext.x)/2,y:(coast.y+coastNext.y)/2};await center(shore.x,shore.y);await delay(100);
+const requestFrame=w.requestAnimationFrame,cancelFrame=w.cancelAnimationFrame,held=new Map();let heldId=1000000000;
+w.requestAnimationFrame=callback=>{held.set(++heldId,callback);return heldId};w.cancelAnimationFrame=id=>{if(!held.delete(id))cancelFrame(id)};
+try{
+ area.scrollBy({left:-nx*64,top:-ny*64,behavior:'instant'});await delay(35);
+ await capture('ocean-delayed-scroll-frame-852x393.png');
+ check(pixel(shore.x-nx*4,shore.y-ny*4)[3]>0,'delayed sea frame exposes the ground background');
+}finally{w.requestAnimationFrame=requestFrame;w.cancelAnimationFrame=cancelFrame;for(const callback of held.values())requestFrame(callback);await delay(100)}
+await center(shore.x,shore.y);
+check(pixel(shore.x+nx*64,shore.y+ny*64)[3]>0,'coast has no inland overlap');
+check(pixel(shore.x+nx*150,shore.y+ny*150)[3]===0,'coast overlap extends too far inland');
+for(const zoom of [.5,2]){
+ await center(shore.x,shore.y,zoom);await wait(()=>!board.classList.contains('map-low-detail-active')&&!canvas.hidden,'coast overlap did not restore at '+zoom);
+ check(pixel(shore.x+nx*64/zoom,shore.y+ny*64/zoom)[3]>0,'coast overlap shrank with zoom');
+ check(pixel(shore.x+nx*150/zoom,shore.y+ny*150/zoom)[3]===0,'coast overlap grew with zoom');
+}
+await center(x,y);check(pixel(x,y+64)[3]>0,'boundary channel has no inland overlap');
+results.push({stage:'coast-and-channel-overlap',delayedScrollPixels:64});
 const capital=w.MapRegionData.regions.find(r=>r.id==='capital').center;await center(capital.x,capital.y);check(canvas.hidden&&canvas.width===0,'fully inland view retains the ocean surface');results.push({stage:'land-no-ocean-surface'});
 const checkFlat=()=>{check(canvas.hidden&&canvas.width===0&&canvas.height===0,'simple mode retains ocean image surface');check(w.getComputedStyle(area).backgroundImage==='none'&&w.getComputedStyle(area).backgroundColor==='rgb(23, 139, 187)','simple sea is not the original flat color')};
 await center(x,y,w.MapScene.getMinZoom());await delay(200);checkFlat();await capture('ocean-overview-flat-852x393.png');
-for(const zoom of [.5,.49,.5]){await center(x,y,zoom);if(zoom<.5)checkFlat();else {await wait(()=>!board.classList.contains('map-low-detail-active')&&!canvas.hidden,'ocean threshold did not restore: '+JSON.stringify({zoom,actual:w.getMapZoomUI(),hidden:canvas.hidden,classes:board.className}));check(pixel(x,y)[3]>0&&pixel(x,y+150)[3]===0,'ocean threshold clip changed: '+JSON.stringify({zoom,sea:pixel(x,y),land:pixel(x,y+150)}))}}
+for(const zoom of [.5,.49,.5]){await center(x,y,zoom);if(zoom<.5)checkFlat();else {await wait(()=>!board.classList.contains('map-low-detail-active')&&!canvas.hidden,'ocean threshold did not restore: '+JSON.stringify({zoom,actual:w.getMapZoomUI(),hidden:canvas.hidden,classes:board.className}));check(pixel(x,y)[3]>0&&pixel(x,y+64/zoom)[3]>0,'ocean threshold overlap changed: '+JSON.stringify({zoom,sea:pixel(x,y)}))}}
 await center(x,y,1);const oldClass=board.className,positions=JSON.stringify(players.map(p=>p.position)),camera=[area.scrollLeft,area.scrollTop,w.getMapZoomUI()];
 for(let i=0;i<3;i++){
 board.classList.add('map-low-detail-active');await delay(100);checkFlat();w.MapOceanSurface.update(board,w.MapScene.getViewport(board));checkFlat();

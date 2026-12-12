@@ -1,8 +1,9 @@
-/* Ocean image surface: viewport-sized, clipped to sea and boundary channels. */
+/* Viewport-sized sea surface, with a bounded overlap underneath coastal terrain. */
 (function () {
     'use strict';
     const urls = ['images/map/backgrounds/world/ocean/base-repeat.svg','images/map/backgrounds/world/ocean/ripples-repeat.svg'];
     const maxPixels = 1920 * 1080, maxSide = 2048, channelWidth = 36;
+    const landOverlapPixels = 96; // CSS pixels, independent of map zoom.
     let current = null, geometry = null;
     const disabled = new WeakSet();
     function shapes() {
@@ -47,7 +48,9 @@
         }
         return true;
     }
-    function seaVisible(v,g) {
+    const expand=(v,margin)=>({left:v.left-margin,right:v.right+margin,top:v.top-margin,bottom:v.bottom+margin});
+    function seaVisible(view,g,overlap) {
+        const v=expand(view,overlap);
         if([[v.left,v.top],[v.right,v.top],[v.left,v.bottom],[v.right,v.bottom]].some(([x,y])=>!insideCoast(x,y,g.coast)))return true;
         // Detect a concave coastline crossing the view even if all corners are land.
         for(let i=0;i<g.coast.length;i++){
@@ -96,7 +99,8 @@
         const player=window.players?.[window.getCurrentPlayerIndex?.()??0];
         // Preserve the original flat sea below 0.5 zoom, including detail-mode handoffs.
         const simple=v&&(v.zoom<.5||board.classList.contains('map-low-detail-active'));
-        const show=v&&!simple&&!document.hidden&&!player?.underground&&area.getClientRects().length>0&&board.getClientRects().length>0&&seaVisible(v,shapes());
+        const overlap=v?landOverlapPixels/v.zoom:0;
+        const show=v&&!simple&&!document.hidden&&!player?.underground&&area.getClientRects().length>0&&board.getClientRects().length>0&&seaVisible(v,shapes(),overlap);
         if(!show){
             canvas.hidden=true;if(canvas.width)canvas.width=canvas.height=0;
             state.signature='';
@@ -116,11 +120,14 @@
         ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,width,height);
         ctx.setTransform(width/v.width*v.zoom,0,0,height/v.height*v.zoom,-v.left*width/v.width*v.zoom,-v.top*height/v.height*v.zoom);
         ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
-        const g=shapes();
+        const g=shapes(),coverage=expand(v,overlap);
         function draw(fill){
             ctx.save();ctx.clip(g.outside,'evenodd');ctx.fillStyle=fill;ctx.fillRect(v.left,v.top,v.right-v.left,v.bottom-v.top);ctx.restore();
-            ctx.save();ctx.clip(g.coastPath);ctx.clip(g.withoutLake,'evenodd');ctx.strokeStyle=fill;ctx.lineWidth=channelWidth;ctx.lineCap=ctx.lineJoin='round';
-            for(const channel of g.channels)if(intersects(v,channel))ctx.stroke(channel.path);
+            ctx.save();ctx.clip(g.coastPath);ctx.clip(g.withoutLake,'evenodd');ctx.strokeStyle=fill;ctx.lineCap=ctx.lineJoin='round';
+            // Terrain and sea can present on adjacent scroll frames. Cover the seam underneath land.
+            ctx.lineWidth=overlap*2;ctx.stroke(g.coastPath);
+            ctx.lineWidth=channelWidth+overlap*2;
+            for(const channel of g.channels)if(intersects(coverage,channel))ctx.stroke(channel.path);
             ctx.restore();
         }
         draw('#178bbb');
