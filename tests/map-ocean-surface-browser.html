@@ -18,8 +18,16 @@ await capture('ocean-channel-images-852x393.png');results.push({stage:'channel',
 area.scrollBy({left:80,top:0,behavior:'instant'});await delay(100);check(pixel(x,y)[3]>0,'sea did not follow scrolling');
 const coast=w.MapContinentData.coast.find(p=>p.x<2000&&p.y>3500&&p.y<6000)||w.MapContinentData.coast[0];await center(coast.x,coast.y);await capture('ocean-coast-images-852x393.png');results.push({stage:'coast'});
 const capital=w.MapRegionData.regions.find(r=>r.id==='capital').center;await center(capital.x,capital.y);check(canvas.hidden&&canvas.width===0,'fully inland view retains the ocean surface');results.push({stage:'land-no-ocean-surface'});
-await center(x,y,w.MapScene.getMinZoom());await delay(200);check(!canvas.hidden,'full map lost ocean');await capture('ocean-overview-images-852x393.png');
-await center(x,y,1);const oldClass=board.className;board.classList.add('map-low-detail-active');await delay(100);board.className=oldClass;await delay(100);check(!canvas.hidden&&pixel(x,y)[3]>0,'simple/normal switch lost ocean');
+const checkFlat=()=>{check(canvas.hidden&&canvas.width===0&&canvas.height===0,'simple mode retains ocean image surface');check(w.getComputedStyle(area).backgroundImage==='none'&&w.getComputedStyle(area).backgroundColor==='rgb(23, 139, 187)','simple sea is not the original flat color')};
+await center(x,y,w.MapScene.getMinZoom());await delay(200);checkFlat();await capture('ocean-overview-flat-852x393.png');
+for(const zoom of [.5,.49,.5]){await center(x,y,zoom);if(zoom<.5)checkFlat();else {await wait(()=>!board.classList.contains('map-low-detail-active')&&!canvas.hidden,'ocean threshold did not restore: '+JSON.stringify({zoom,actual:w.getMapZoomUI(),hidden:canvas.hidden,classes:board.className}));check(pixel(x,y)[3]>0&&pixel(x,y+150)[3]===0,'ocean threshold clip changed: '+JSON.stringify({zoom,sea:pixel(x,y),land:pixel(x,y+150)}))}}
+await center(x,y,1);const oldClass=board.className,positions=JSON.stringify(players.map(p=>p.position)),camera=[area.scrollLeft,area.scrollTop,w.getMapZoomUI()];
+for(let i=0;i<3;i++){
+board.classList.add('map-low-detail-active');await delay(100);checkFlat();w.MapOceanSurface.update(board,w.MapScene.getViewport(board));checkFlat();
+board.className=oldClass;await delay(100);check(!canvas.hidden&&pixel(x,y)[3]>0&&pixel(x,y+150)[3]===0,'simple/normal switch lost clipped ocean');
+}
+check(positions===JSON.stringify(players.map(p=>p.position))&&JSON.stringify(camera)===JSON.stringify([area.scrollLeft,area.scrollTop,w.getMapZoomUI()]),'detail switch changed gameplay or camera');
+await capture('ocean-normal-restored-852x393.png');
 players[0].underground={position:0,penica:0};w.MapOceanSurface.update(board,w.MapScene.getViewport(board));check(canvas.hidden&&canvas.width===0,'underground retains the ocean surface');delete players[0].underground;
 w.MapOceanSurface.update(board,w.MapScene.getViewport(board));check(!canvas.hidden,'ground ocean was not restored');
 frame.style.width='1280px';frame.style.height='590px';await wait(()=>!w.MapScene.isViewportResizing()&&canvas.style.width===area.clientWidth+'px','sea resize did not settle');await center(x,y,1);check(pixel(x,y)[3]>0&&pixel(x,y+150)[3]===0,'resized sea clip changed');check(canvas.width*canvas.height<=1920*1080,'resized sea exceeded pixel budget');

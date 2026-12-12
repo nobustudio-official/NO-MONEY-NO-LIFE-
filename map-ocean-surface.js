@@ -94,10 +94,17 @@
         const {board,area,screen,canvas,ctx}=state;
         if(!board.isConnected||!screen.isConnected){state.dispose();return;}
         const player=window.players?.[window.getCurrentPlayerIndex?.()??0];
-        const show=v&&!document.hidden&&!player?.underground&&area.getClientRects().length>0&&board.getClientRects().length>0&&seaVisible(v,shapes());
+        // Preserve the original flat sea below 0.5 zoom, including detail-mode handoffs.
+        const simple=v&&(v.zoom<.5||board.classList.contains('map-low-detail-active'));
+        const show=v&&!simple&&!document.hidden&&!player?.underground&&area.getClientRects().length>0&&board.getClientRects().length>0&&seaVisible(v,shapes());
         if(!show){
             canvas.hidden=true;if(canvas.width)canvas.width=canvas.height=0;
-            state.signature='';if(!area.classList.contains('map-ocean-surface-active'))area.classList.add('map-ocean-surface-active');return;
+            state.signature='';
+            if(simple){
+                if(area.classList.contains('map-ocean-surface-active'))area.classList.remove('map-ocean-surface-active');
+                if(!area.classList.contains('map-ocean-flat'))area.classList.add('map-ocean-flat');
+            }else if(!area.classList.contains('map-ocean-surface-active'))area.classList.add('map-ocean-surface-active');
+            return;
         }
         const ratio=Math.min(window.devicePixelRatio||1,1.5,maxSide/v.width,maxSide/v.height,Math.sqrt(maxPixels/(v.width*v.height)));
         const width=Math.max(1,Math.floor(v.width*ratio)),height=Math.max(1,Math.floor(v.height*ratio));
