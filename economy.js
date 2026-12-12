@@ -86,7 +86,10 @@ function marketPrice(base, exponent = currentMarketExponent()) {
 }
 
 function marketVariationLabel(exponent = currentMarketExponent()) {
-    const percentage = Math.round((2 ** Number(exponent || 0) - 1) * 1000) / 10;
+    const raw = (2 ** Number(exponent || 0) - 1) * 100;
+    const absolute = Math.abs(raw);
+    // Round both signs symmetrically; absorb floating-point error at half-percent boundaries.
+    const percentage = Math.sign(raw) * Math.round(absolute + Math.max(100, absolute) * Number.EPSILON * 16);
     if (percentage > 0) return `＋${percentage}％`;
     if (percentage < 0) return `−${Math.abs(percentage)}％`;
     return '0％';
