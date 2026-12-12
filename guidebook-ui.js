@@ -290,12 +290,15 @@
             const copy = make('div');
             const heading = make('header', 'guidebook-heading');
             heading.append(make('h2', '', '攻略本の売買イベント発生'));
-            const detail = make('p');
-            detail.textContent = '各冒険者は、自分のターン開始時に攻略本の購入申請を行えます。';
-            const chances = make('p'), expiry = make('p');
-            chances.append('購入申請のチャンスは、', make('span', 'guidebook-trade-nowrap', '2回（2ターン）です。'));
-            expiry.append('攻略本は、今から', make('span', 'guidebook-trade-nowrap', '3ターン後'), 'に消滅します。');
-            copy.append(detail, chances, expiry);
+            const detail = make('p', 'guidebook-trade-description');
+            for (const line of [
+                '各冒険者は自分のターン開始時に攻略本の',
+                '購入申請を行えます。購入申請のチャンス',
+                'は2回（2ターン）です。攻略本は、今から',
+                '3ターン後に消滅します。'
+            ]) detail.append(make('span', 'guidebook-trade-line', line));
+            const minimum = make('p', 'guidebook-trade-price', '最低価格：' + formatGold(GuidebookRules.MIN_PRICE));
+            copy.append(detail, minimum);
             layout.append(image(closedBook, '閉じた攻略本'), copy);
             panel.append(heading, layout);
             next(panel);
