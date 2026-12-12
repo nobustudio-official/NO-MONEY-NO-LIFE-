@@ -11084,7 +11084,7 @@ else window.UndergroundUI.render(getOfflineUndergroundState(), true, null);
 window.Missions?.attach({
     players: () => players, activeIndex: () => currentPlayer, turn: () => currentTurn, bossCount: () => bossDefeatedCount,
     movement: () => {
-        if (!diceMovementState.active || diceMovementState.player !== players[currentPlayer] || diceMovementState.donpiEventId) return null;
+        if (!diceMovementState.active || diceMovementState.autoMoving || diceMovementState.player !== players[currentPlayer] || diceMovementState.donpiEventId) return null;
         const action = window.GameActionInput?.get(diceMovementState.isItemMovement ? 'item-use' : 'dice');
         return action && (action.phase === 'move' || diceMovementState.isItemMovement && action.phase === 'waiting') ? action : null;
     },

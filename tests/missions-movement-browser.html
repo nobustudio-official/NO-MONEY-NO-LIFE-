@@ -36,19 +36,23 @@ d.querySelector('[data-close]').click();await wait(()=>!d.querySelector('#missio
 const arrow=d.querySelector('.dice-movement-arrow');arrow.click();entry.click();check(d.querySelector('#missionsOverlay'),'mission did not open during step animation');const position=players[0].position;await delay(800);
 check(movement.active&&players[0].position===position,'movement completed behind mission');check(!d.querySelector('.dice-movement-arrow'),'step continued while modal open');check(w.localMatchRuntime.capture().remainingSteps===steps-1,'steps changed while paused');await capture('missions-'+kind+'-moving-852x393.png');
 d.querySelector('[data-close]').click();await wait(()=>d.querySelector('.dice-movement-arrow'),'closing did not resume directions');check(action.isCurrent(),'step resume lost original action');
-// Also pause a multi-step automatic route, claim, and recover its saved position.
-const target=[...d.querySelectorAll('.reachable-stop-highlight')].find(el=>Number(el.dataset.squareId)!==Number(w.eval('currentBossSquareId')));check(target,'route target missing');target.click();entry.click();check(d.querySelector('#missionsOverlay'),'mission unavailable during automatic route');await delay(800);const pausedPosition=players[0].position,paused=w.localMatchRuntime.capture();
-check(paused.remainingSteps>=0&&paused.movement.active,'automatic route did not pause');await delay(400);check(players[0].position===pausedPosition,'automatic route kept moving behind modal');
-w.Missions.record(players[0],'power-purchased',{squareType:'magic_shop',amount:50});d.querySelector('[data-task=power]').click();d.querySelector('[data-claim=power]').click();await delay(650);
-check(players[0].money===120000,'automatic route claim failed');check(w.localMatchSession.snapshot().step.phase==='movement','automatic route claim saved wrong phase');
-const remaining=w.localMatchSession.snapshot().state.remainingSteps;await w.LocalMatchRecovery.flush();
+// Claims and recovery remain available while choosing a direction.
+w.Missions.record(players[0],'power-purchased',{squareType:'magic_shop',amount:50});entry.click();check(d.querySelector('#missionsOverlay'),'mission unavailable while choosing direction');
+d.querySelector('[data-task=power]').click();d.querySelector('[data-claim=power]').click();await delay(650);
+check(players[0].money===120000,'direction-choice claim failed');check(w.localMatchSession.snapshot().step.phase==='movement','direction-choice claim saved wrong phase');
+const pausedPosition=players[0].position,remaining=w.localMatchSession.snapshot().state.remainingSteps;await w.LocalMatchRecovery.flush();
 stage=kind+'-resume';await new Promise(resolve=>{frame.onload=resolve;frame.src='../index.html?missions-move-resume='+Math.random()});const rw=frame.contentWindow,rd=rw.document;rw.HTMLMediaElement.prototype.play=()=>Promise.resolve();rw.requestAnimationFrame=f=>rw.setTimeout(()=>f(rw.performance.now()),16);rw.cancelAnimationFrame=id=>rw.clearTimeout(id);
 const choose=setInterval(()=>rd.querySelector('.local-resume-continue')?.click(),20);await rw.localMatchRecoveryReady;clearInterval(choose);
 await wait(()=>rd.querySelector('.dice-movement-arrow')&&!rd.getElementById('missionMapButton')?.hidden,'restored movement choices missing');
 check(rw.players[0].money===120000&&rw.players[0].position===pausedPosition,'restored money or position wrong');check(rw.localMatchRuntime.capture().remainingSteps===remaining,'restored remaining steps wrong');check(rw.diceMovementState.isItemMovement===(kind==='item'),'restored movement kind wrong');
 rd.getElementById('missionMapButton').click();await delay(60);check(!rd.querySelector('[data-task=asset], [data-task=power]'),'received rewards returned after resume');rd.querySelector('[data-close]').click();await delay(60);
 const before=rw.players[0].position;rd.querySelector('.dice-movement-arrow').click();await wait(()=>rw.players[0].position!==before,'resumed direction did not move');
-results.push({kind,opening:'direction choice, step animation and automatic route',claim:'once; movement phase saved',resume:{position:pausedPosition,remaining,money:120000},movement:'continued after closing'});
+await wait(()=>rd.querySelector('.dice-movement-arrow')&&!rd.getElementById('missionMapButton').hidden,'normal step lost mission button');
+const target=[...rd.querySelectorAll('.reachable-stop-highlight')].find(el=>Number(el.dataset.squareId)!==Number(rw.eval('currentBossSquareId')));check(target,'route target missing');target.click();
+await wait(()=>rd.getElementById('missionMapButton').hidden,'mission remains visible on automatic route');
+rd.getElementById('missionMapButton').click();check(!rd.querySelector('#missionsOverlay'),'hidden mission entry opened during automatic route');
+await wait(()=>!rw.diceMovementState.active,'automatic route did not complete');check(!rd.querySelector('#missionsOverlay'),'mission interrupted automatic route');
+results.push({kind,opening:'direction choice and step animation',automaticRoute:'hidden; arrival completed',claim:'once; movement phase saved',resume:{position:pausedPosition,remaining,money:120000},movement:'continued after closing'});
 }
 stage='complete';
 }catch(error){failures.push(error.stack||String(error))}document.getElementById('report').textContent=JSON.stringify({stage,results,failures});document.body.dataset.complete='true';})();</script>
