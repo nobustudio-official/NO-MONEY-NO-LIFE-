@@ -192,14 +192,14 @@ test('intentional event silence and dividend stopping cancel retries', async () 
     assert.equal(dividend.attempts, 1);
 });
 
-test('region changes fade out for 1400ms and stop before the next track plays', async () => {
+test('region changes fade out for 500ms and stop before the next track plays', async () => {
     const f = runtime(), old=f.track('冒険'), next=f.track('草原');
     f.run('setBGMVolume(.2); transitionAreaBGM("adventure", 0)'); await flush();
     next.behavior=()=>{assert.equal(old.paused,true);assert.equal(old.gain.value,0);assert.equal(next.currentTime,0);next.paused=false;return Promise.resolve()};
-    f.run('transitionAreaBGM("grassland", 1400)'); await flush();
-    f.tick(700); assert.equal(old.gain.value,.1); assert.equal(next.attempts,0);
-    f.tick(1399); assert.equal(old.paused,false); assert.equal(next.attempts,0);
-    f.tick(1400); await flush();
+    f.run('transitionAreaBGM("grassland", 500)'); await flush();
+    f.tick(250); assert.equal(old.gain.value,.1); assert.equal(next.attempts,0);
+    f.tick(499); assert.equal(old.paused,false); assert.equal(next.attempts,0);
+    f.tick(500); await flush();
     assert.equal(old.paused,true);assert.equal(next.attempts,1);assert.equal(next.gain.value,.2);
 });
 
@@ -233,10 +233,10 @@ test('repeated turn updates neither restart the fade nor cue the incoming song m
     const incoming=f.track('冒険');let position=31,finishPlay;const seeks=[];
     Object.defineProperty(incoming,'currentTime',{get:()=>position,set:value=>{seeks.push(value);position=value}});
     incoming.behavior=()=>new Promise(resolve=>finishPlay=()=>{incoming.paused=false;resolve()});
-    f.run('MapAreaAudio.updateForPlayer(players[1])');f.tick(700);
+    f.run('MapAreaAudio.updateForPlayer(players[1])');f.tick(250);
     f.run('MapAreaAudio.updateForPlayer(players[1]);MapAreaAudio.updateForPlayer(players[1])');
-    assert.equal(incoming.attempts,0);assert.deepEqual(seeks,[]);
-    f.tick(1400);assert.equal(f.track('草原').paused,true);assert.equal(incoming.attempts,1);assert.deepEqual(seeks,[0]);
+    assert.equal(incoming.attempts,0);assert.deepEqual(seeks,[0]);
+    f.tick(500);assert.equal(f.track('草原').paused,true);assert.equal(incoming.attempts,1);assert.deepEqual(seeks,[0]);
     f.run('MapAreaAudio.updateForPlayer(players[1])');assert.equal(incoming.attempts,1);
     finishPlay();await flush();assert.equal(incoming.gain.value,.1);
     incoming.currentTime=4;f.run('MapAreaAudio.updateForPlayer(players[1])');assert.equal(incoming.currentTime,4);assert.equal(incoming.attempts,1);
@@ -247,7 +247,7 @@ test('a failed pending region request is retried by a gesture without map refres
     f.run('MapAreaAudio.updateForPlayer(players[0], {immediate:true})');
     await flush();
     const incoming = f.track('冒険'); reject(incoming);
-    f.run('MapAreaAudio.updateForPlayer(players[1])'); f.tick(1400);
+    f.run('MapAreaAudio.updateForPlayer(players[1])'); f.tick(500);
     await flush(); incoming.currentTime = 2;
     f.run('MapAreaAudio.updateForPlayer(players[1])');
     assert.equal(incoming.attempts, 1);
@@ -272,7 +272,7 @@ test('a delayed region play cannot become audible after a newer destination has 
     f.run('MapAreaAudio.updateForPlayer(players[0],{immediate:true})');await flush();
     const old=f.track('冒険');let finishOld;
     old.behavior=()=>new Promise(resolve=>finishOld=()=>{old.paused=false;resolve()});
-    f.run('MapAreaAudio.updateForPlayer(players[1])');f.tick(1400);
+    f.run('MapAreaAudio.updateForPlayer(players[1])');f.tick(500);
     f.run('MapAreaAudio.updateForPlayer(players[2])');await flush();finishOld();await flush();
     assert.equal(old.attempts,1);assert.equal(old.paused,true);assert.equal(old.gain.value,0);
     assert.equal(f.track('森').paused,false);assert.equal(f.track('森').gain.value,.1);
@@ -283,23 +283,24 @@ test('slow incoming media stays silent after the old track stops, then starts at
     f.run('MapAreaAudio.updateForPlayer(players[0],{immediate:true})');await flush();
     const incoming=f.track('冒険'),outgoing=f.track('草原');let ready;
     incoming.behavior=()=>new Promise(resolve=>ready=()=>{incoming.paused=false;resolve()});
-    f.run('MapAreaAudio.updateForPlayer(players[1])');f.tick(1400);
+    f.run('MapAreaAudio.updateForPlayer(players[1])');f.tick(500);
     assert.equal(outgoing.paused,true);assert.equal(incoming.gain.value,0);
     f.run('setBGMVolume(.2)');assert.equal(incoming.gain.value,0);
     ready();await flush();assert.equal(incoming.attempts,1);assert.equal(incoming.gain.value,.2);
 });
 
-test('an unfinished incoming seek stays silent through volume changes until seeked', async () => {
+test('an unfinished incoming seek keeps the outgoing song playing before the fade', async () => {
     const f=runtime();mapAudio(f,['grassland','capital']);
     f.run('MapAreaAudio.updateForPlayer(players[0],{immediate:true})');await flush();
     const incoming=f.track('冒険'),events=new EventTarget();
     incoming.addEventListener=events.addEventListener.bind(events);incoming.removeEventListener=events.removeEventListener.bind(events);
     incoming.readyState=4;incoming.seeking=true;
-    f.run('MapAreaAudio.updateForPlayer(players[1])');f.tick(1400);await flush();
-    assert.equal(incoming.gain.value,0);assert.equal(f.track('草原').paused,true);
-    f.run('setBGMVolume(.3)');assert.equal(incoming.gain.value,0);
+    f.run('MapAreaAudio.updateForPlayer(players[1])');f.tick(500);await flush();
+    assert.equal(incoming.attempts,0);assert.equal(f.track('草原').paused,false);
+    f.run('setBGMVolume(.3)');assert.equal(f.track('草原').gain.value,.3);
     incoming.seeking=false;events.dispatchEvent(new Event('seeked'));
-    assert.equal(incoming.gain.value,.3);assert.equal(incoming.attempts,1);
+    f.tick(750);assert.equal(f.track('草原').gain.value,.15);assert.equal(incoming.attempts,0);
+    f.tick(1000);await flush();assert.equal(incoming.gain.value,.3);assert.equal(incoming.attempts,1);
 });
 
 test('stopping during media preparation cancels playback and cannot revive a song', async () => {
@@ -307,7 +308,7 @@ test('stopping during media preparation cancels playback and cannot revive a son
     f.run('MapAreaAudio.updateForPlayer(players[0],{immediate:true})');await flush();
     const incoming=f.track('冒険');let finish;
     incoming.behavior=()=>new Promise(resolve=>finish=()=>{incoming.paused=false;resolve()});
-    f.run('MapAreaAudio.updateForPlayer(players[1])');f.tick(1400);f.run('stopAllBGM()');finish();await flush();f.tick(4000);
+    f.run('MapAreaAudio.updateForPlayer(players[1])');f.tick(500);f.run('stopAllBGM()');finish();await flush();f.tick(4000);
     assert.equal(incoming.paused,true);assert.equal(incoming.gain.value,0);assert.equal(f.track('草原').paused,true);
 });
 
@@ -383,7 +384,7 @@ test('the actual offline boss aftermath returns straight to grassland before han
 test('battle music interrupts a region fade immediately and cancels the queued region', async () => {
     const f=runtime();mapAudio(f,['grassland','capital']);
     f.run('MapAreaAudio.updateForPlayer(players[0],{immediate:true})');await flush();
-    f.run('MapAreaAudio.updateForPlayer(players[1])');f.tick(600);
+    f.run('MapAreaAudio.updateForPlayer(players[1])');f.tick(200);
     f.run('setupBossBattleBGM();MapAreaAudio.updateForPlayer(players[1])');await flush();f.tick(3000);
     assert.equal(f.track('草原').paused,true);assert.equal(f.track('冒険').attempts,0);
     assert.equal(f.track('ボス戦').paused,false);assert.equal(f.track('ボス戦').attempts,1);
@@ -391,15 +392,15 @@ test('battle music interrupts a region fade immediately and cancels the queued r
 
 test('stopping during the outgoing fade never starts its queued song', async () => {
     const f=runtime();f.run('transitionAreaBGM("grassland",0)');await flush();
-    f.run('transitionAreaBGM("adventure")');f.tick(700);f.run('stopAllBGM()');f.tick(4000);f.tap();await flush();
+    f.run('transitionAreaBGM("adventure")');f.tick(250);f.run('stopAllBGM()');f.tick(4000);f.tap();await flush();
     assert.equal(f.track('冒険').attempts,0);assert.equal(f.track('草原').paused,true);
 });
 
 test('volume changes preserve fade progress and the incoming song honors mute', async () => {
     const f=runtime();f.run('transitionAreaBGM("grassland",0)');await flush();
-    f.run('transitionAreaBGM("adventure")');f.tick(700);f.run('setBGMVolume(.4)');
+    f.run('transitionAreaBGM("adventure")');f.tick(250);f.run('setBGMVolume(.4)');
     assert.equal(f.track('草原').gain.value,.2);assert.equal(f.track('冒険').attempts,0);
-    f.run('setBGMVolume(0)');f.tick(1400);await flush();
+    f.run('setBGMVolume(0)');f.tick(500);await flush();
     assert.equal(f.track('草原').paused,true);assert.equal(f.track('冒険').gain.value,0);
     f.run('setBGMVolume(.3)');assert.equal(f.track('冒険').gain.value,.3);assert.equal(f.track('冒険').attempts,1);
 });
@@ -407,7 +408,7 @@ test('volume changes preserve fade progress and the incoming song honors mute', 
 test('pausing an area fade resumes its queued destination from the head, not its old position', async () => {
     const f=runtime();f.run('transitionAreaBGM("grassland",0)');await flush();
     f.track('冒険').currentTime=31;
-    f.run('transitionAreaBGM("adventure")');f.tick(700);f.run('window.restoreArea = pauseAreaBGM()');
+    f.run('transitionAreaBGM("adventure")');f.tick(250);f.run('window.restoreArea = pauseAreaBGM()');
     f.tick(2000);assert.equal(f.track('冒険').attempts,0);
     f.run('restoreArea()');await flush();assert.equal(f.track('冒険').attempts,1);assert.equal(f.track('冒険').currentTime,0);
 });
@@ -420,4 +421,35 @@ test('every existing event-music setup still stops the previous BGM immediately 
         assert.equal(states.filter(s=>s.enabled&&!s.audio.paused).length,1);
         assert.equal(effect.paused,false);assert.equal(effect.attempts,1);assert.equal(effect.currentTime,2);
     }
+});
+
+
+test('loading and head seeking finish while the old song stays at full volume, before a 500ms fade', async () => {
+    const f=runtime();mapAudio(f,['grassland','capital']);
+    f.run('MapAreaAudio.updateForPlayer(players[0],{immediate:true})');await flush();
+    const next=f.track('冒険'),old=f.track('草原'),events=new EventTarget();let loads=0,position=31;const seeks=[];
+    next.readyState=0;next.seeking=false;next.load=()=>loads++;
+    next.addEventListener=events.addEventListener.bind(events);next.removeEventListener=events.removeEventListener.bind(events);
+    Object.defineProperty(next,'currentTime',{get:()=>position,set:value=>{position=value;next.seeking=true;seeks.push(value)}});
+    f.run('MapAreaAudio.updateForPlayer(players[1])');f.tick(5000);
+    assert.equal(loads,1);assert.equal(next.attempts,0);assert.equal(old.paused,false);assert.equal(old.gain.value,.1);assert.deepEqual(seeks,[]);
+    f.run('setBGMVolume(.2)');assert.equal(old.gain.value,.2);
+    next.readyState=1;events.dispatchEvent(new Event('loadedmetadata'));assert.deepEqual(seeks,[0]);
+    next.readyState=3;events.dispatchEvent(new Event('canplay'));assert.equal(old.gain.value,.2);assert.equal(next.attempts,0);
+    f.run('MapAreaAudio.updateForPlayer(players[1])');assert.deepEqual(seeks,[0]);
+    next.seeking=false;events.dispatchEvent(new Event('seeked'));
+    f.tick(5250);assert.equal(old.gain.value,.1);assert.equal(next.attempts,0);
+    f.tick(5499);assert.equal(old.paused,false);assert.equal(next.attempts,0);
+    next.behavior=()=>{assert.equal(old.paused,true);assert.equal(position,0);next.paused=false;return Promise.resolve()};
+    f.tick(5500);await flush();assert.equal(next.attempts,1);assert.equal(next.gain.value,.2);assert.deepEqual(seeks,[0]);
+});
+
+test('a battle cancels paused preloading and late metadata cannot restart the queued region', async () => {
+    const f=runtime();mapAudio(f,['grassland','capital']);
+    f.run('MapAreaAudio.updateForPlayer(players[0],{immediate:true})');await flush();
+    const next=f.track('冒険'),events=new EventTarget();next.readyState=0;next.load=()=>{};
+    next.addEventListener=events.addEventListener.bind(events);next.removeEventListener=events.removeEventListener.bind(events);
+    f.run('MapAreaAudio.updateForPlayer(players[1]);setupBossBattleBGM()');await flush();
+    next.readyState=4;events.dispatchEvent(new Event('loadedmetadata'));events.dispatchEvent(new Event('canplay'));f.tick(10000);
+    assert.equal(next.attempts,0);assert.equal(f.track('草原').paused,true);assert.equal(f.track('ボス戦').paused,false);assert.equal(f.track('ボス戦').attempts,1);
 });

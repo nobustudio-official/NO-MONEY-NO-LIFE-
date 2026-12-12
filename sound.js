@@ -40,7 +40,7 @@ let maouFinalBGMGain = null;
 let maouEndBGMGain = null;
 
 let pendingBGMPlayback = null;
-const BGM_SWITCH_FADE_MS = 1400;
+const BGM_SWITCH_FADE_MS = 500;
 let requestedBGM = null, bgmSwitch = null, bgmSwitchVersion = 0;
 let applyBGMSwitchMix = null;
 
@@ -51,8 +51,9 @@ function cancelBGMSwitch() {
     applyBGMSwitchMix = null;
 }
 
-// Faded track changes finish fading and pausing before cueing the next song.
-// This queue owns audio only; callers never wait for it to advance the game.
+// Prepare the paused destination while the old song keeps playing. Only after
+// loading/seeking completes do we fade, pause the old song, and play the new one.
+// The queue owns audio only; callers never wait for it to advance the game.
 function requestBGMSwitch(audio, { gainNode = null, gainSetter, areaKey = null, resume = false, duration = BGM_SWITCH_FADE_MS } = {}) {
     resumeBGMContext();
     const state = bgmStates.get(audio);
@@ -69,33 +70,22 @@ function requestBGMSwitch(audio, { gainNode = null, gainSetter, areaKey = null, 
         return;
     }
     const version = bgmSwitchVersion;
-    const change = bgmSwitch = { audio, phase:'fading', cleanup:null };
-    // Loading may overlap the fade; actual playback may not.
-    audio.preload = 'auto';
+    const change = bgmSwitch = { audio, phase:'loading', cleanup:null };
     const current = () => bgmSwitch === change && version === bgmSwitchVersion;
-    const outgoing = [...bgmStates].filter(([track, entry]) => track !== audio && entry.enabled && !track.paused);
-    // Cancel unresolved play requests, too: they must not revive behind the new song.
-    for (const [track, entry] of bgmStates) if (track !== audio && !outgoing.some(([playing]) => playing === track) && entry.enabled) pauseBGM(track);
-    const weights = new Map(outgoing.map(([track, entry]) => {
-        const base = currentBGMVolume * (track === dividendBGM ? dividendBGMFadeMultiplier : 1);
-        return [track, base > 0 ? entry.level / base : 0];
-    }));
-    let progress = 0;
-    applyBGMSwitchMix = () => {
-        const eased = progress * progress * (3 - 2 * progress);
-        for (const [track] of outgoing) setBGMLevel(track, currentBGMVolume *
-            (track === dividendBGM ? dividendBGMFadeMultiplier : 1) * weights.get(track) * (1 - eased));
-    };
+    let cued = false, outgoing = [], weights = new Map(), progress = 0;
+    const cue = () => { if (!cued) { cued = true; if (!resume) audio.currentTime = 0; } };
+    const playing = () => [...bgmStates].filter(([track, entry]) => track !== audio && entry.enabled && !track.paused);
+    // Cancel unresolved old play requests without disturbing audible music.
+    for (const [track, entry] of bgmStates) if (track !== audio && track.paused && entry.enabled) pauseBGM(track);
     function beginIncoming() {
         if (!current()) return;
         for (const [track] of outgoing) pauseBGM(track);
         applyBGMSwitchMix = null;
         change.phase = 'preparing';
-        audio.preload = 'auto';
         const gain = setupBGMGain(audio, gainNode);
         if (gain) { gainSetter?.(gain); audio.volume = 1; }
         setBGMLevel(audio, 0);
-        if (!resume) audio.currentTime = 0;
+        cue();
         let playbackReady = false;
         const ready = () => {
             if (!current() || !state.enabled || !playbackReady || audio.paused || audio.seeking
@@ -116,16 +106,49 @@ function requestBGMSwitch(audio, { gainNode = null, gainSetter, areaKey = null, 
         audio.addEventListener?.('canplay', ready);
         playBGM(audio);
     }
-    const startedAt = performance.now();
-    const tick = now => {
+    function startFade() {
         if (!current()) return;
-        progress = Math.min(1, (now - startedAt) / duration);
-        applyBGMSwitchMix();
-        if (progress < 1) requestAnimationFrame(tick);
+        change.cleanup?.();
+        change.cleanup = null;
+        change.phase = 'fading';
+        outgoing = playing();
+        weights = new Map(outgoing.map(([track, entry]) => {
+            const base = currentBGMVolume * (track === dividendBGM ? dividendBGMFadeMultiplier : 1);
+            return [track, base > 0 ? entry.level / base : 0];
+        }));
+        applyBGMSwitchMix = () => {
+            const eased = progress * progress * (3 - 2 * progress);
+            for (const [track] of outgoing) setBGMLevel(track, currentBGMVolume *
+                (track === dividendBGM ? dividendBGMFadeMultiplier : 1) * weights.get(track) * (1 - eased));
+        };
+        const startedAt = performance.now();
+        const tick = now => {
+            if (!current()) return;
+            progress = Math.min(1, (now - startedAt) / duration);
+            applyBGMSwitchMix();
+            if (progress < 1) requestAnimationFrame(tick);
+            else beginIncoming();
+        };
+        if (duration > 0 && outgoing.some(([track, entry]) => entry.level > 0 && weights.get(track) > 0)) requestAnimationFrame(tick);
         else beginIncoming();
+    }
+    audio.preload = 'auto';
+    // Preserve immediate event returns and initial playback when no old music
+    // exists. Their gesture-recovery path can start loading through play().
+    if (duration <= 0 || !playing().length) { startFade(); return; }
+    const prepare = () => {
+        if (!current() || change.phase !== 'loading') return;
+        if (typeof audio.readyState === 'number' && audio.readyState < 1) return;
+        cue();
+        if (audio.seeking || (typeof audio.readyState === 'number' && audio.readyState < 3)) return;
+        startFade();
     };
-    if (duration > 0 && outgoing.some(([track, entry]) => entry.level > 0 && weights.get(track) > 0)) requestAnimationFrame(tick);
-    else beginIncoming();
+    const events = ['loadedmetadata','loadeddata','canplay','canplaythrough','seeked'];
+    change.cleanup = () => events.forEach(type => audio.removeEventListener?.(type, prepare));
+    events.forEach(type => audio.addEventListener?.(type, prepare));
+    // Explicitly start fetching a never-loaded track, without starting playback.
+    if (audio.readyState === 0) audio.load?.();
+    prepare();
 }
 
 function resumeBGMContext() {

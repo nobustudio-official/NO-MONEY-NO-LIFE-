@@ -36,7 +36,7 @@
     function updateForPlayer(player, options = {}) {
         if (!window.gameOpeningComplete || !player || player.underground || typeof window.transitionAreaBGM !== 'function') return;
         const region = regionForPlayer(player);
-        window.transitionAreaBGM(audioByRegion[region?.id] || 'adventure', options.immediate ? 0 : 1400);
+        window.transitionAreaBGM(audioByRegion[region?.id] || 'adventure', options.immediate ? 0 : undefined);
     }
 
     function battleBackground(player) {
