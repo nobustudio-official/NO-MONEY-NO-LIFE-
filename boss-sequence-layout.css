@@ -218,9 +218,9 @@
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr);
     gap: 0;
-    /* Offset within the .75fr column by (.9 - 1.12) / (4 * .75).
-       Match the die's 55% landing center in its canvas (at most 175px tall). */
-    transform: translate(-7.333333%, min(5%, 8.75px));
+    /* Center on the panel and roll button: (.9 - 1.12) / (2 * .75).
+       Keep the die's existing vertical landing alignment. */
+    transform: translate(-14.666667%, min(5%, 8.75px));
 }
 
 #boss-aftermath .bf-factor-card > .bf-field-label {
