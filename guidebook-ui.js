@@ -218,6 +218,7 @@
             pending = true;
             try {
                 await dispatch(action, fields);
+                if (action === 'read') window.GameSE?.play('guidebookOpen')?.catch(() => {});
                 if (action === 'apply') window.GameSE?.play('payment')?.catch(error => console.warn('[SE] 攻略本申請の支払い音を再生できません:', error));
                 if (action === 'reject') window.GameSE?.play('guidebookReject', {
                     shared: true,
