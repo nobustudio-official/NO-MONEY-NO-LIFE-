@@ -486,7 +486,7 @@
                 '<div class="br-card-slot"><button type="button" class="ug-decline" data-action="decline" data-frame-id="BT03-S"' + (!owner ? ' disabled' : '') + '><span class="br-card-front">断る</span></button></div></div>' : '') +
             (dice ? '<div class="ug-dice">' + participant('player', portrait(player), escape(player.name)) +
             participant('foreman','images/characters/npc/shops/班長アイコン1.webp','班長') + '</div>' : '') +
-            (stage === 'duel' ? button('<img src="images/ui/icons/interface/dice.webp" alt="">サイコロを振る','next','ug-roll') : '') + '</div>' : '';
+            (stage === 'duel' ? button('サイコロを振る','next','ug-roll') : '') + '</div>' : '';
         window.Plane02Layout?.release(root.querySelector('.ug-scene'));
         root.innerHTML = (underground && !scene ? map(active) : '') + stageContent + content +
             (['rolling','diceResult'].includes(stage) ? '<div class="ug-normal-dice"><canvas></canvas></div>' : '') +

@@ -43,10 +43,10 @@ body:has(#undergroundPresentation.ug-underground:not([hidden])) .map-area { visi
 #undergroundPresentation button:where(:not(.action-menu-button)) { font:inherit; color:#fcfcfc; cursor:pointer; }
 #undergroundPresentation .ug-next { position:absolute; bottom:26px; right:20px; min-width:90px; min-height:27px; padding:2px 10px; border:0; background:transparent; font-size:14px; text-shadow:0 1px 4px #000; }
 #undergroundPresentation > .ug-next { bottom:6%; right:11%; }
-.ug-roll { position:absolute; bottom:12%; left:50%; transform:translateX(-50%); border:1px solid #ccae7b; border-radius:10px; padding:8px 22px; background:linear-gradient(#47718a,#2c4e6d); }
+.ug-roll { position:absolute; bottom:12%; left:50%; transform:translateX(-50%); box-sizing:border-box; width:128px; min-width:128px; max-width:128px; height:44px; min-height:44px; max-height:44px; border:1px solid #ccae7b; border-radius:10px; padding:0 8px; white-space:nowrap; background:linear-gradient(#47718a,#2c4e6d); }
+#undergroundPresentation button.ug-roll { font-size:14px; }
 .ug-roll:disabled { background:#304658; border-color:#71849360; }
 .ug-scene .ug-roll { bottom:27%; }
-.ug-scene .ug-roll img { display:block; width:40px; height:40px; margin:auto; object-fit:contain; }
 .ug-options { position:absolute; inset:23% 7% 27%; z-index:1; display:flex; flex-direction:row; align-items:center; justify-content:space-between; gap:10px; }
 .ug-options button { box-sizing:border-box; flex:0 0 23%; width:23%; min-width:0; }
 #undergroundPresentation .ug-options button { font-size:16px; font-weight:900; }

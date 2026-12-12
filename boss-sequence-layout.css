@@ -285,8 +285,16 @@
     grid-row: 2;
     align-self: center;
     justify-self: center;
-    min-width: min(100%, 200px);
-    max-width: 100%;
+    /* Match the lucky-bag roll button, including its stop state. */
+    box-sizing: border-box;
+    width: 128px;
+    min-width: 128px;
+    max-width: 128px;
+    height: 44px;
+    min-height: 44px;
+    max-height: 44px;
+    padding: 0 8px;
+    font-size: 14px;
     margin: 0 auto;
 }
 

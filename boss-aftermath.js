@@ -180,7 +180,7 @@
                 message(`そして、一番遠い冒険者にはお仕置きです。<br>ボスを討伐した${esc(players[killerIndex].name)}さんは、サイコロを振ってください。`);
                 button.onclick = () => {
                     if (rollPhase === 'idle') {
-                        rollPhase = 'rolling'; began = performance.now(); button.textContent = 'クリックして止める';
+                        rollPhase = 'rolling'; began = performance.now(); button.textContent = 'ストップ';
                         loop = new Audio('sounds/サイコロ.wav'); loop.volume = typeof buttonSound !== 'undefined' ? buttonSound.volume : .7; loop.addEventListener('timeupdate', () => { if (loop && loop.currentTime >= .83) loop.currentTime = 0; }); (window.GameSE ? window.GameSE.playLocal(loop, Infinity, { loopEnd: .83 }) : loop.play()).catch(() => {}); frame = requestAnimationFrame(animate);
                     } else if (rollPhase === 'rolling') {
                         if (loop) { loop.pause(); loop = null; } const stop = new Audio('sounds/サイコロ停止.mp3'); stop.volume = typeof buttonSound !== 'undefined' ? buttonSound.volume : .7; (window.GameSE ? window.GameSE.playLocal(stop) : stop.play()).catch(() => {});
@@ -309,7 +309,7 @@
                 if (stage === 'loss') { const portrait=root.querySelector('.bf-banner-portrait'); portrait.src=icon(victim); portrait.hidden=false; root.querySelector('.bf-speaker').hidden=true; root.querySelector('.bf-banner').classList.add('has-portrait'); line(esc(victim.name)+'は <strong>'+fmt(c.amount)+'G</strong> を失った！'); if(changedStage)snd('punishmentLoss'); }
                 else if (stage === 'formula') line('お仕置き額は <strong>'+fmt(c.rawAmount ?? c.amount)+'G</strong> です。');
                 else if (stage === 'surcharge') line(surchargeMessage);
-                else { next.hidden=true; line('そして、一番遠い冒険者にはお仕置きです。<br>ボスを討伐した'+esc(players[snapshot.playerIndex].name)+'さんは、サイコロを振ってください。'); if(owner){ const button=document.createElement('button');button.className='bf-action bf-roll';button.textContent=stage==='rolling'?'クリックして止める':'サイコロを振る';button.onclick=()=>sendOnce(stage==='rolling'?'stop':'roll');content.append(button); } }
+                else { next.hidden=true; line('そして、一番遠い冒険者にはお仕置きです。<br>ボスを討伐した'+esc(players[snapshot.playerIndex].name)+'さんは、サイコロを振ってください。'); if(owner){ const button=document.createElement('button');button.className='bf-action bf-roll';button.textContent=stage==='rolling'?'ストップ':'サイコロを振る';button.onclick=()=>sendOnce(stage==='rolling'?'stop':'roll');content.append(button); } }
                 const canvas=content.querySelector('canvas'); const renderer=DiceAnimation.createRenderer(canvas,{theme:'black',stopMotion:window.DiceStopMotion.sample}); const start=performance.now(); const diceState={phase:stage==='rolling'?'rolling':stage==='formula'?'stopping':'result',count:1,results:[c.die||1],began:start,stopped:start,showIndividualResults:false,diceScale:window.DiceAnimation.gameplayScale,cornerLaunch:true,centerLanding:true,canvasLanding:true,launchHeight:.22};
                 const draw=t=>{const done=renderer.draw(diceState,t);if(stage==='rolling'||stage==='formula'&&!done)onlineFrame=requestAnimationFrame(draw)};onlineFrame=requestAnimationFrame(draw);
             }
