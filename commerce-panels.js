@@ -3,6 +3,8 @@
     'use strict';
     let runtime;
     const pendingSales=new Map();let saleActionBusy=false;
+    // Inventory-only hint; item effects and turn handling remain owned by their existing handlers.
+    const continuingItemEffects=new Set(['nextRollAllSix','guidebook','disadvantageImmunity','duplicateItem','specialRewardBook']);
     const f=n=>Number(n).toLocaleString('ja-JP');
     function context(player,screenType) {
         return {player,playerIndex:runtime.players().indexOf(player),screenType,canAct:()=>runtime.canAct(player),
@@ -164,7 +166,7 @@
                     if(button)button.className='gp-button';
                     const transferUnavailable=Number(itemId)===19&&window.MoneyTransferUI&&!runtime.players().some(other=>other!==player&&(MoneyTransferUI.limit(player)>0||MoneyTransferUI.limit(other)>0));
                     if(button&&transferUnavailable)button.title='送金・強奪できる相手がいません';
-                    return {key:'inventory:'+index,name:item.name,description:item.effect,id:Number(itemId),group:passive?timed?2:1:0,remaining,disabled:transferUnavailable || (!passive && Boolean(player.itemSealedThisTurn)) || (Number(itemId)===27&&Boolean(window.bridgeCollapseState)) || (window.GuidebookRules?.isBook(entry) && Boolean(player.underground)),
+                    return {key:'inventory:'+index,name:item.name,description:item.effect+(!passive&&continuingItemEffects.has(item.effectType)?' ◎':''),id:Number(itemId),group:passive?timed?2:1:0,remaining,disabled:transferUnavailable || (!passive && Boolean(player.itemSealedThisTurn)) || (Number(itemId)===27&&Boolean(window.bridgeCollapseState)) || (window.GuidebookRules?.isBook(entry) && Boolean(player.underground)),
                         values:[passive?timed?'残り '+remaining+'ターン':'所持で効果発動':''],classes:['gp-status'],useButton:button};
                 }).filter(Boolean).sort((a,b)=>a.group-b.group||(a.group===2?b.remaining-a.remaining:0)||a.id-b.id);
                 if(player.underground?.memo){
