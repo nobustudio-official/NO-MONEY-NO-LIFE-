@@ -27,6 +27,12 @@
   if(!state?.players?.[state.activePlayerIndex]?.underground||!pending(state))return null;
   return {choices:'decline',thanks:'acknowledge',refunded:'acknowledge',payout:'continue',ending:'finish',departed:'finish'}[state.ponzi.phase]||null;
  }
+ // Keep the cancellation receipt, then silently skip all later visits.
+ function skipAction(state){
+  const underground=undergroundAction(state);if(underground)return underground;
+  if(!state?.ponzi?.cancelled?.[state.activePlayerIndex]||!pending(state))return null;
+  return {choices:'decline',payout:'continue',ending:'finish',departed:'finish'}[state.ponzi.phase]||null;
+ }
  function advanceChoice(state){const p=state.ponzi;p.nextIndex++;if(p.nextIndex>=state.players.length){p.nextIndex=0;p.phase='waiting';p.nextPayoutTurn=Number(state.currentTurn)+config.payoutInterval;}else p.phase='choices';}
  function act(state,action,amount){
   const p=state?.ponzi;if(!pending(state))return 'イベント操作の順番が違います。';
@@ -50,5 +56,5 @@
   else return '選択内容が不正です。';
   return null;
  }
- return Object.freeze({config,prepare,pending,undergroundAction,act});
+ return Object.freeze({config,prepare,pending,undergroundAction,skipAction,act});
 });

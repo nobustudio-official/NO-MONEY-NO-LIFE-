@@ -9908,11 +9908,10 @@ window.startPonziTurn = function (player, done) {
         rules.prepare(state, calculateTotalAssetValue);
         offlinePonzi = state.ponzi;
     }
-    if (player.underground) {
-        if (!rules.undergroundAction(state)) return false;
+    if (rules.skipAction(state)) {
         if (!sync) {
             let action;
-            while ((action = rules.undergroundAction(state))) {
+            while ((action = rules.skipAction(state))) {
                 const error = rules.act(state, action);
                 if (error) throw new Error(error);
             }
@@ -9926,7 +9925,7 @@ window.startPonziTurn = function (player, done) {
             && skip.turnKey === `${sync.state?.currentTurn}:${sync.state?.activePlayerIndex}` && isLocalOnlineTurn();
         (async () => {
             let latest = sync.state, action;
-            while (isCurrent() && (action = rules.undergroundAction(latest))) {
+            while (isCurrent() && (action = rules.skipAction(latest))) {
                 const response = await sync.actPonzi(action, undefined, createOnlineSyncEventId('ponzi-underground-skip'));
                 if (!isCurrent()) return;
                 if (!response?.ok || !response.state) throw new Error(response?.error || 'イベントをスキップできませんでした。');
@@ -9940,7 +9939,7 @@ window.startPonziTurn = function (player, done) {
         })().catch(error => {
             if (!isCurrent()) return;
             ponziUndergroundSkip = null;
-            console.error('[ponzi] 地下中のスキップに失敗:', error);
+            console.error('[ponzi] 非表示イベントのスキップに失敗:', error);
             showEventPopup('通信エラー', 'イベントのスキップを確定できませんでした。次へで再試行します。', () => {
                 if (!window.startPonziTurn(player, done)) done?.();
             }, { sync:false });

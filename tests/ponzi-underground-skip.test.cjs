@@ -212,3 +212,61 @@ test('underground skips with no invested principal lead to natural departure on 
     skip(s); assert.equal(s.ponzi.phase, 'finished');
     assert.ok(s.players.every(p => p.money === 100000));
 });
+
+
+function cancelledState(phase='choices') {
+    const s=state(phase);s.players.forEach(p=>{p.underground=null});
+    s.ponzi.cancelled=[true,false,false,false];s.ponzi.investments=[0,20000,0,30000];
+    if(phase==='payout')s.ponzi.payout={investments:s.ponzi.investments.slice(),amounts:[0,6000,0,9000],failed:false,settled:false};
+    return s;
+}
+
+test('a cancellation receipt is retained, but later choices silently decline without a second refund',()=>{
+    const s=cancelledState();s.ponzi.cancelled[0]=false;s.ponzi.investments[0]=40000;
+    assert.equal(rules.act(s,'cancel'),null);assert.equal(s.players[0].money,140000);
+    assert.equal(s.ponzi.phase,'refunded');assert.equal(rules.skipAction(s),null);
+    assert.equal(rules.act(s,'acknowledge'),null);s.ponzi.phase='choices';s.ponzi.nextIndex=0;
+    const restored=copy(s);assert.equal(rules.skipAction(restored),'decline');assert.equal(rules.act(restored,'decline'),null);
+    assert.equal(restored.ponzi.nextIndex,1);assert.equal(restored.players[0].money,140000);
+    assert.equal(rules.skipAction(restored),null);assert.equal(rules.act(restored,'invest',10000),'イベント操作の順番が違います。');
+});
+
+test('cancelled offline turn entry has no scene or camera, while other players still see Ponzi',()=>{
+    const f=runtime(cancelledState());
+    assert.equal(f.c.startPonziTurn(f.c.players[0]),false);assert.equal(f.opens.length,0);assert.equal(f.cameras.length,0);
+    assert.equal(f.state.ponzi.nextIndex,1);assert.deepEqual(f.state.ponzi.investments,[0,20000,0,30000]);
+    f.c.currentPlayer=1;assert.equal(f.c.startPonziTurn(f.c.players[1]),true);assert.equal(f.opens.length,1);assert.equal(f.cameras.length,1);
+    assert.ok(f.c.players.every(p=>p.money===100000));
+});
+
+for(const online of [false,true])test(`cancelled payout owner silently pays other players once (${online?'online':'offline'})`,async()=>{
+    const f=runtime(cancelledState('payout'),online);let resumed=0;
+    assert.equal(f.c.startPonziTurn(f.c.players[0],()=>resumed++),online);
+    if(online){assert.equal(f.c.startPonziTurn(f.c.players[0],()=>resumed++),true);await flush();assert.deepEqual(f.calls,['continue','decline']);assert.equal(resumed,1)}
+    assert.equal(f.opens.length,0);assert.equal(f.cameras.length,0);assert.equal(f.state.ponzi.nextIndex,1);
+    assert.deepEqual(f.state.players.map(p=>p.money),[100000,106000,100000,109000]);
+    assert.equal(f.c.startPonziTurn(f.c.players[0]),false);await flush();
+    assert.deepEqual(f.state.players.map(p=>p.money),[100000,106000,100000,109000]);
+});
+
+test('cancelled online skip retries a lost payout reply without duplicate payment',async()=>{
+    const f=runtime(cancelledState('payout'),true),sync=f.c.onlineGame.sync,act=sync.actPonzi.bind(sync);let resumed=0,lose=true;
+    sync.actPonzi=async(...args)=>{const response=await act(...args);if(lose){lose=false;throw Error('reply lost')}return response};
+    f.c.startPonziTurn(f.c.players[0],()=>resumed++);await flush();assert.equal(f.errors.length,1);assert.equal(resumed,0);
+    f.errors[0][2]();await flush();assert.equal(resumed,1);assert.equal(f.opens.length,0);assert.equal(f.cameras.length,0);
+    assert.deepEqual(f.state.players.map(p=>p.money),[100000,106000,100000,109000]);
+});
+
+for(const phase of ['choices','payout','ending','departed'])test(`cancelled ${phase} never mounts a local or observer scene`,()=>{
+    let mounts=0;const c={PonziRules:rules,document:{createElement(){mounts++;throw Error('unexpected scene')}}};c.window=c;
+    vm.runInNewContext(fs.readFileSync(require.resolve('../ponzi-presentation.js'),'utf8'),c);
+    const s=cancelledState(phase);c.PonziPresentation.open(s,{});c.PonziPresentation.observe(s,{stage:phase});
+    assert.equal(c.PonziPresentation.isOpen(),false);assert.equal(mounts,0);
+});
+
+test('all cancelled players reach natural departure without scenes or changing gold',()=>{
+    const s=cancelledState('waiting');s.ponzi.cancelled.fill(true);s.ponzi.investments.fill(0);
+    const f=runtime(s);assert.equal(f.c.startPonziTurn(f.c.players[0]),false);assert.equal(f.state.ponzi.phase,'finished');
+    for(let i=0;i<f.c.players.length;i++){f.c.currentPlayer=i;assert.equal(f.c.startPonziTurn(f.c.players[i]),false)}
+    assert.equal(f.opens.length,0);assert.equal(f.cameras.length,0);assert.ok(f.c.players.every(p=>p.money===100000));
+});
