@@ -5,12 +5,12 @@
  const colors = {1:'#bf8b60',2:'#514749',3:'#74bdf0',4:'#c75e47',5:'#e1c66f',6:'#9173be',7:'#665954',8:'#ea8caa',9:'#cb9b65',10:'#64966b',11:'#64966b',12:'#655b61'};
  const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  window.DividendPresentation = { mount, close() { if (active) { active(); active = null; } } };
+ const receiptTiming = Object.freeze({ leadIn:120, interval:620, duration:620, scrollDuration:400 });
  // Receipt-only viewport control. Ending charts never enter this path.
  function createReceiptScroll(root, body, table, rows) {
   if (!root.closest('#dividendPresentationOverlay')
       || getComputedStyle(table).getPropertyValue('--dp-receipt-viewport').trim() !== 'three-rows') return null;
-  const scrollDuration = 400, hold = 350;
-  const delay = index => Math.max(0, index - 2) * (scrollDuration + hold);
+  const { leadIn, interval, scrollDuration } = receiptTiming;
   const target = index => {
     if (index < 3) return 0;
     const padding = parseFloat(getComputedStyle(body).paddingBottom) || 0;
@@ -27,17 +27,18 @@
     delete body.dataset.receiptScroll;
     for (const type of ['wheel','touchmove','keydown']) body.removeEventListener(type, block);
   }
+  // Scroll ahead of the next reveal without adding a pause to the common cadence.
   return {
-    delay, cancel,
+    cancel,
     update(elapsed) {
       let index = 2;
       for (let i = 3; i < rows.length; i++) {
-        const start = 120 + i * 620 + delay(i) - scrollDuration;
+        const start = leadIn + i * interval - scrollDuration;
         if (elapsed < start) break;
         index = i;
       }
       if (index < 3) { body.scrollTop = 0; return; }
-      const start = 120 + index * 620 + delay(index) - scrollDuration;
+      const start = leadIn + index * interval - scrollDuration;
       const progress = Math.max(0, Math.min(1, (elapsed - start) / scrollDuration));
       const eased = progress * progress * (3 - 2 * progress);
       const from = target(index - 1), to = target(index);
@@ -100,14 +101,15 @@
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) { receiptScroll?.finish(true); table.dataset.revealState = 'complete'; return; }
     table.dataset.revealState = 'playing';
     rows.forEach(row => { row.style.opacity = '0'; });
-    const start = performance.now() - Math.max(0, Date.now() - (options.startedAt || Date.now())), duration = 620, interval = 620, leadIn = 120;
+    const { duration, interval, leadIn } = receiptTiming;
+    const start = performance.now() - Math.max(0, Date.now() - (options.startedAt || Date.now()));
     const begun = new Set();
     function frame(now) {
       if (!root.isConnected || !table.isConnected) { cancelReveal(); return; }
       receiptScroll?.update(now - start);
       let complete = true;
       rows.forEach((row, index) => {
-        const elapsed = now - start - leadIn - index * interval - (receiptScroll?.delay(index) || 0);
+        const elapsed = now - start - leadIn - index * interval;
         if (elapsed < 0) { complete = false; return; }
         if (elapsed >= duration) { row.style.opacity = '1'; row.classList.remove('is-paying'); return; }
         if (!begun.has(row)) {
