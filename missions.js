@@ -88,6 +88,7 @@
         function releaseFrame() { root?.querySelectorAll('.ms-panel').forEach(el => window.Plane02Layout?.release(el)); }
         function close(force = false) {
             if (!root || busy && !force) return;
+            if (!force) window.GameSE?.play?.('confirm', {shared:false})?.catch(() => {});
             clearTimeout(fade); releaseFrame(); root.remove(); root = null;
             screen.inert = priorInert; owner = null; busy = false; pendingGrant = null;
             if (ownsAction) action?.finish();
