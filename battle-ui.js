@@ -2768,6 +2768,8 @@ function enableBattleActions() {
         return;
     }
 
+    if (activeBattle.isBoss && activeBattle.monsterHP <= 0) window.Missions?.record(activeBattle.player, 'boss-defeated', {boss:true,hp:0});
+
 // =========================
 // ボス戦BGM停止
 // =========================

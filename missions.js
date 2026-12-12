@@ -43,7 +43,7 @@
         function ready() {
             const movement = context.movement?.();
             return !disposed && offline() && screen.isConnected && visible(screen) && !screen.closest('[inert]') && !screen.inert
-                && window.gameOpeningComplete !== false && !active()?.underground && rules.state(active())
+                && window.gameOpeningComplete !== false && !active()?.underground && rules.state(active()) && rules.list(active()).length > 0
                 && (movement?.isCurrent() || context.isReady() && !dice.disabled && dice.getAttribute('aria-disabled') !== 'true')
                 && !popupIds.some(id => visible(document.getElementById(id)))
                 && !document.querySelector('#boss-aftermath, .boss-opening, .guidebook-layer, .fukubukuro-layer, #dividendPresentationOverlay, #endingPresentationOverlay');
@@ -104,13 +104,13 @@
         }
         function detail(task) {
             if (!task) return '<section class="ms-detail"><p class="ms-empty">すべての報酬を受け取りました。</p><div class="ms-detail-footer"><button type="button" class="ms-button" disabled>報酬を受け取る</button></div></section>';
-            return `<section class="ms-detail"><h3>${esc(task.title)}</h3><p class="ms-objective">${esc(task.objective)}</p><div><div class="ms-progress-label"><span>進捗</span><strong>${task.progress} / 1</strong></div><div class="ms-track" role="progressbar" aria-label="進捗" aria-valuemin="0" aria-valuemax="1" aria-valuenow="${task.progress}"><i style="width:${task.progress*100}%"></i></div></div><div class="ms-reward"><span>達成報酬</span><strong><img src="images/map/space-icons/optimized/gold-70pct.webp" alt="">${fmt(task.reward)}G</strong></div><div class="ms-detail-footer"><button type="button" class="ms-button" data-claim="${esc(task.id)}" ${task.ready?'':'disabled'}>報酬を受け取る</button></div></section>`;
+            return `<section class="ms-detail"><h3>${esc(task.title)}</h3><p class="ms-objective">${esc(task.objective)}</p><div><div class="ms-progress-label"><span>進捗</span><strong>${task.progress} / ${task.target}</strong></div><div class="ms-track" role="progressbar" aria-label="進捗" aria-valuemin="0" aria-valuemax="${task.target}" aria-valuenow="${task.progress}"><i style="width:${task.progress/task.target*100}%"></i></div></div><div class="ms-reward"><span>達成報酬</span><strong><img src="images/map/space-icons/optimized/gold-70pct.webp" alt="">${fmt(task.reward)}G</strong></div><div class="ms-detail-footer"><button type="button" class="ms-button" data-claim="${esc(task.id)}" ${task.ready?'':'disabled'}>報酬を受け取る</button></div></section>`;
         }
         function list(scroll = 0) {
             const tasks = rules.list(owner);
             tasks.sort((a,b) => rules.definitions.findIndex(t => t.id === a.id)-rules.definitions.findIndex(t => t.id === b.id));
             if (!tasks.some(task => task.id === selected)) selected = tasks[0]?.id;
-            paint(`<section class="ms-panel" aria-label="ミッション"><header class="ms-heading"><h2>ミッション</h2><button type="button" class="ms-button ms-close" data-close>閉じる</button></header><div class="ms-content"><ol class="ms-list" aria-label="ミッション一覧">${tasks.map(task => `<li><button type="button" class="ms-row" data-task="${esc(task.id)}" aria-current="${task.id === selected}"><img class="ms-icon" src="${esc(task.icon)}" alt=""><strong class="ms-row-title">${esc(task.title)}</strong><span class="ms-count">${task.progress} / 1<small><i style="width:${task.progress*100}%"></i></small></span><span class="ms-state ${task.ready?'ready':''}">${task.ready?'受取可能':'未達成'}</span></button></li>`).join('')}</ol>${detail(tasks.find(task => task.id === selected))}</div></section>`);
+            paint(`<section class="ms-panel" aria-label="ミッション"><header class="ms-heading"><h2>ミッション</h2><button type="button" class="ms-button ms-close" data-close>閉じる</button></header><div class="ms-content"><ol class="ms-list" aria-label="ミッション一覧">${tasks.map(task => `<li><button type="button" class="ms-row" data-task="${esc(task.id)}" aria-current="${task.id === selected}"><img class="ms-icon" src="${esc(task.icon)}" alt=""><strong class="ms-row-title">${esc(task.title)}</strong><span class="ms-count">${task.progress} / ${task.target}<small><i style="width:${task.progress/task.target*100}%"></i></small></span><span class="ms-state ${task.ready?'ready':''}">${task.ready?'受取可能':'未達成'}</span></button></li>`).join('')}</ol>${detail(tasks.find(task => task.id === selected))}</div></section>`);
             root.querySelector('.ms-list').scrollTop = scroll;
         }
         async function claim(id, button) {

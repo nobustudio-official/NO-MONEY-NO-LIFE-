@@ -13,11 +13,11 @@ function extract(file,signature) {
 }
 
 test('approved order and title apply without resetting a seven-mission save',()=>{
- assert.deepEqual(rules.definitions.map(t=>t.id),['detail','job','item','asset','magic','power','monster','income']);
+ assert.deepEqual(rules.definitions.map(t=>t.id),['detail','job','item','asset','magic','power','monster','income','boss','all']);
  assert.equal(rules.definitions.find(t=>t.id==='monster').title,'モンスターを1体討伐する');
  const legacy={money:120000,missions:{version:1,unlocked:true,progress:{asset:1,monster:1,item:1},claimed:{asset:true,monster:true}}};
  const before=JSON.stringify(legacy);
- assert.deepEqual(rules.list(legacy).map(t=>t.id),['detail','job','item','magic','power','income']);
+ assert.deepEqual(rules.list(legacy).map(t=>t.id),['detail','job','item','magic','power','income','boss','all']);
  assert.equal(rules.list(legacy).find(t=>t.id==='job').ready,false);
  assert.equal(rules.list(legacy).find(t=>t.id==='item').ready,true);
  assert.equal(JSON.stringify(legacy),before);
@@ -77,7 +77,7 @@ test('corrupt records and unsafe balances cannot clear a marker or grant rewards
  p.missions.progress.asset=999;assert.equal(rules.state(p),null);assert.equal(rules.unlock(p),false);assert.equal(rules.claim(p,'asset'),null);
 });
 test('eight missions pay 10000G each and old claimed records cannot be claimed at the new rate',()=>{
- assert.equal(rules.definitions.length,8);assert.ok(rules.definitions.every(t=>t.reward===10000));
+ assert.equal(rules.definitions.length,10);assert.ok(rules.definitions.slice(0,8).every(t=>t.reward===10000));
  const legacy={money:105000,missions:{version:1,unlocked:true,progress:{asset:1,power:1},claimed:{asset:true}}};
  assert.ok(rules.state(legacy));assert.equal(rules.unlock(legacy),false);assert.equal(rules.claim(legacy,'asset'),null);
  assert.equal(legacy.money,105000);assert.ok(rules.list(legacy).filter(t=>['job','item','magic','detail'].includes(t.id)).every(t=>!t.ready));
@@ -166,5 +166,43 @@ test('real first-boss ceremony unlocks everyone after receipts, while later boss
  BossAftermath:{async show(){if(!defeated)assert.equal(rules.state(p[0]),null)}},BossOpening:{async show(){}},selectBossSquare:async()=>({id:8}),renderMap(){},renderPlayers(){},updatePlayerStatusUI(){},hideLayer(){},resumeMapBGM(){},finishTurn(){},showEventPopup(){throw Error('boss ceremony failed')},Missions:{unlock(all){unlocks++;all.forEach(rules.unlock)}}};ctx.window=ctx;
  const run=vm.runInNewContext('('+extract('battle-ui.js','async function showOfflineBossAftermath(player, boss)')+')',ctx);await run(p[2],ctx.BOSS_CONTENTS[ctx.currentBossId]);
  assert.equal(unlocks,defeated?0:1);assert.ok(p.every(player=>rules.state(player)));if(defeated)assert.equal(p[0].missions.claimed.asset,true);
+ }
+});
+
+
+test('all-clear counts exactly nine individual missions, including boss, independently of reward claims',()=>{
+ const p=players();p.forEach(rules.unlock);
+ const individual=rules.definitions.filter(t=>!t.requires),all=rules.definitions.find(t=>t.id==='all');
+ assert.equal(individual.length,9);assert.equal(all.reward,100000);assert.equal(rules.definitions.find(t=>t.id==='boss').reward,50000);
+ assert.equal(all.title,'ミッションをクリアする');assert.equal(all.objective,'9つのミッション全てをクリアする');assert.equal(all.icon,'images/ui/icons/interface/gold.webp');
+ const legacy=p[0];for(const task of individual.filter(t=>t.id!=='boss')){legacy.missions.progress[task.id]=1;rules.claim(legacy,task.id)}
+ let total=rules.list(legacy).find(t=>t.id==='all');assert.equal(total.progress,8);assert.equal(total.target,9);assert.equal(total.ready,false);assert.equal(rules.claim(legacy,'all'),null);
+ assert.equal(rules.record(legacy,'boss-defeated',{boss:true,hp:0}),true);assert.equal(rules.record(legacy,'boss-defeated',{boss:true,hp:0}),false);
+ total=rules.list(legacy).find(t=>t.id==='all');assert.equal(total.progress,9);assert.equal(total.ready,true);
+ assert.equal(rules.list(p[1]).find(t=>t.id==='all').progress,0);assert.equal(legacy.money,180000);
+ assert.deepEqual(rules.claim(legacy,'all'),{id:'all',amount:100000});assert.equal(legacy.money,280000);
+ assert.deepEqual(rules.list(legacy).map(t=>t.id),['boss']);assert.ok(rules.state(copy(legacy)));assert.equal(rules.claim(copy(legacy),'all'),null);
+ assert.deepEqual(rules.claim(legacy,'boss'),{id:'boss',amount:50000});assert.equal(legacy.money,330000);assert.deepEqual(rules.list(legacy),[]);
+ for(let i=0;i<20;i++){assert.equal(rules.claim(legacy,'all'),null);assert.equal(rules.claim(legacy,'boss'),null)}
+ assert.equal(legacy.money,330000);assert.deepEqual(p.slice(1).map(t=>t.money),[100000,100000,100000]);
+});
+
+test('old eight-mission records gain only the two new tasks without reconstructing boss victories',()=>{
+ const p=players()[0];rules.unlock(p);
+ for(const task of rules.definitions.slice(0,8)){p.missions.progress[task.id]=1;p.missions.claimed[task.id]=true}
+ const saved=JSON.stringify(p);assert.deepEqual(rules.list(p).map(t=>t.id),['boss','all']);assert.equal(rules.list(p)[1].progress,8);assert.equal(JSON.stringify(p),saved);
+ assert.equal(rules.claim(p,'all'),null);assert.equal(rules.record(p,'boss-defeated',{boss:false,hp:0}),false);assert.equal(rules.record(p,'boss-defeated',{boss:true,hp:1}),false);
+ const locked=players()[1];assert.equal(rules.record(locked,'boss-defeated',{boss:true,hp:0}),false);rules.unlock(locked);assert.equal(rules.list(locked).find(t=>t.id==='boss').ready,false);
+ p.missions.claimed.all=true;assert.equal(rules.state(p),null);assert.equal(rules.claim(p,'all'),null);assert.equal(p.money,100000);
+});
+
+test('real boss victory records only the killer after unlock and leaves battle messages and special-boss dispatch unchanged',()=>{
+ for(const [unlocked,enabled,hp,isBoss,special]of [[true,true,0,true,false],[false,true,0,true,false],[true,false,0,true,false],[true,true,1,true,false],[true,true,0,false,false],[true,true,0,true,true]]){
+ const p=players();if(unlocked)p.forEach(rules.unlock);let messages=0,disabled=0,specialCalls=0;
+ const ctx={activeBattle:{player:p[2],monsterHP:hp,isBoss,monster:{specialBoss:special},selectedMagic:{name:'ファイア'},lastDamage:1000},bossCounterEnabled:true,bossBattleBGM:{currentTime:10},pauseBGM(){},formatBattleNumber:String,showBattleMessage(){messages++},disableBattleActions(){disabled++},window:{Missions:enabled?{record:rules.record}:undefined,handleSpecialBossDefeat(){specialCalls++}}};
+ const finish=vm.runInNewContext('('+extract('battle-ui.js','function finishBossBattle()')+')',ctx);finish();finish();
+ const ready=rules.list(p[2]).find(t=>t.id==='boss')?.ready||false;assert.equal(ready,unlocked&&enabled&&hp<=0&&isBoss);
+ assert.equal(rules.list(p[0]).find(t=>t.id==='boss')?.ready||false,false);assert.equal(p[2].money,100000);assert.equal(ctx.bossCounterEnabled,false);
+ assert.equal(messages,special?0:2);assert.equal(disabled,special?0:2);assert.equal(specialCalls,special?2:0);
  }
 });
