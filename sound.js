@@ -91,30 +91,46 @@ function requestBGMSwitch(audio, { gainNode = null, gainSetter, areaKey = null, 
         for (const [track] of outgoing) pauseBGM(track);
         applyBGMSwitchMix = null;
         change.phase = 'preparing';
-        audio.preload = 'auto';
+        // Gate both native output and Web Audio BEFORE load(), seeking or play().
+        // Reset the decoder after the old song stops, rather than reusing its
+        // buffered playback position on Safari.
+        const startPosition = resume ? audio.currentTime : 0;
+        audio.muted = true;
+        silenceBGM(audio);
+        audio.pause();
         const gain = setupBGMGain(audio, gainNode);
-        if (gain) { gainSetter?.(gain); audio.volume = 1; }
+        if (gain) { gainSetter?.(gain); gain.gain.value = 0; audio.volume = 1; }
         setBGMLevel(audio, 0);
-        if (!resume) audio.currentTime = 0;
-        let playbackReady = false;
+        let cued = false, playbackRequested = false, playbackReady = false;
+        const atStart = () => !audio.seeking && Math.abs(audio.currentTime - startPosition) < .25;
         const ready = () => {
-            if (!current() || !state.enabled || !playbackReady || audio.paused || audio.seeking
-                || (typeof audio.readyState === 'number' && audio.readyState < 3)) return;
+            if (!current()) return;
+            if (typeof audio.readyState === 'number' && audio.readyState < 1) return;
+            if (!cued) { cued = true; audio.currentTime = startPosition; }
+            if (!atStart() || (typeof audio.readyState === 'number' && audio.readyState < 3)) return;
+            if (!playbackRequested) {
+                playbackRequested = true;
+                playBGM(audio);
+                return;
+            }
+            if (!state.enabled || !playbackReady || audio.paused) return;
             change.cleanup();
             bgmSwitch = null;
             activeAreaBGMKey = areaKey;
             setBGMLevel(audio, currentBGMVolume * (audio === dividendBGM ? dividendBGMFadeMultiplier : 1));
+            audio.muted = false;
         };
         const onStarted = () => { playbackReady = true; ready(); };
+        const events = ['loadedmetadata', 'loadeddata', 'seeked', 'canplay'];
         change.cleanup = () => {
-            audio.removeEventListener?.('seeked', ready);
-            audio.removeEventListener?.('canplay', ready);
+            events.forEach(type => audio.removeEventListener?.(type, ready));
             if (state.onStarted === onStarted) state.onStarted = null;
         };
         state.onStarted = onStarted;
-        audio.addEventListener?.('seeked', ready);
-        audio.addEventListener?.('canplay', ready);
-        playBGM(audio);
+        events.forEach(type => audio.addEventListener?.(type, ready));
+        audio.preload = 'auto';
+        audio.load?.();
+        ready();
     }
     const startedAt = performance.now();
     const tick = now => {
@@ -173,7 +189,7 @@ function playBGM(bgm) {
     const state = bgmStates.get(bgm);
     state.enabled = true;
     pendingBGMPlayback = { audio: bgm, inFlight: false, version: ++state.version };
-    bgm.muted = false;
+    bgm.muted = bgmSwitch?.audio === bgm && bgmSwitch.phase === 'preparing';
     retryBGMPlayback();
 }
 

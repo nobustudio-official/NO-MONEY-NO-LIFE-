@@ -11098,6 +11098,16 @@ window.Missions?.attach({
 });
 
 
+window.MapBossDistances?.attach({
+    players: () => players, activeIndex: () => currentPlayer, bossId: () => currentBossSquareId,
+    icon: getPlayerCharacterIcon, distance: getShortestDistanceToBoss,
+    isNormalMap: () => !localEnding && !window.TurnHandoff?.isActive() && !activeHatatakiFlow && !localMugging && !offlineFukubukuroEvent
+        && !window.PonziPresentation?.isOpen() && !window.PonziRules?.pending({players,currentTurn,activePlayerIndex:currentPlayer,ponzi:offlinePonzi})
+        && !(offlineUndergroundFlow && offlineUndergroundFlow.stage !== 'done') && !offlineImmunityExpiry
+        && !offlineGuidebook?.view && !window.SpecialRewardRules.pending(offlineSpecialReward)
+});
+
+
 // =========================
 // ゲーム開始時
 // プレイヤー1をマップ中央へ

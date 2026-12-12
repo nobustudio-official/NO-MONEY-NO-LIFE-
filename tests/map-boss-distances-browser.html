@@ -1,0 +1,39 @@
+<!doctype html><meta charset="utf-8"><style>html,body{margin:0}iframe{display:block;border:0}#report{display:none}</style><pre id="report"></pre><iframe id="game" style="width:852px;height:393px"></iframe><script>
+(async()=>{const frame=document.getElementById('game'),results=[],failures=[],delay=ms=>new Promise(r=>setTimeout(r,ms)),check=(v,m)=>{if(!v)throw Error(m)},capture=async name=>{window.__captureRequest={name};await new Promise(r=>window.__continueCapture=r)},wait=async(test,message)=>{for(let i=0;i<300;i++){if(test())return;await delay(20)}throw Error(message)};let stage='load';try{
+async function load(){await new Promise(r=>{frame.onload=r;frame.src='../index.html?movement-dice-preview='+Math.random()});const w=frame.contentWindow,d=w.document;w.HTMLMediaElement.prototype.play=()=>Promise.resolve();w.requestAnimationFrame=f=>w.setTimeout(()=>f(w.performance.now()),16);w.cancelAnimationFrame=id=>w.clearTimeout(id);const resumeChoice=setInterval(()=>d.querySelector('.local-resume-overlay .title-screen__setup-back')?.click(),20);await w.localMatchRecoveryReady;clearInterval(resumeChoice);w.GameSE={...w.GameSE,play:()=>Promise.resolve(),playLocal:()=>Promise.resolve(),stop:()=>{}};await w.loadMapData();const start=w.mapData.find(s=>w.MapAreaAudio.regionAt(s.x,s.y)?.id==='capital')||w.mapData[0];const boss=w.mapData.find(s=>s.type==='monster');if(boss)w.eval('currentBossSquareId='+Number(boss.id));const players=w.players=[3,1,2,4,5,6].map((id,i)=>({id:'preview-player-'+i,name:'プレイヤー'+(i+1),characterId:id,money:100000,magicPower:1000,inventory:i?[]:[1],assets:[],magic:[1],position:start.id,direction:'down',jobTurnsRemaining:0,skipTurn:false,bossDamage:0}));w.gameOpeningComplete=false;await w.showGameScreen(players,30);await delay(450);w.cancelMapCameraScroll?.();return {w,d,players};}
+
+
+
+
+
+
+const {w,d,players}=await load();w.gameOpeningComplete=true;players.forEach((p,i)=>p.position=w.mapData[(i*37)%w.mapData.length].id);w.renderMap({preserveCamera:true});w.renderTurn();await delay(150);w.cancelMapCameraScroll?.();
+const root=d.getElementById('mapBossDistances');check(root,'distance HUD not attached');
+w.setMapZoomUI(1);await delay(120);check(root.hidden,'HUD visible at normal zoom');results.push({stage:'normal-hidden'});
+w.setMapZoomUI(w.MapScene.getMinZoom());await wait(()=>!root.hidden,'HUD did not appear at full map');await delay(1200);
+check(root.children.length===6,'six players missing');
+const rect=el=>el.getBoundingClientRect().toJSON(),rows=[...root.children].map(rect);
+check(rows.every(r=>Math.abs(r.height-28)<.1),'rows are not evenly spaced');
+const bossId=w.eval('currentBossSquareId'),adjacency=new Map(w.mapData.map(s=>[s.id,new Set()]));
+for(const square of w.mapData)for(const next of square.next){adjacency.get(square.id).add(next);adjacency.get(next)?.add(square.id)}
+const distance=start=>{const queue=[[start,0]],seen=new Set([start]);for(const [id,n]of queue){if(id===bossId)return n;for(const next of adjacency.get(id)||[])if(!seen.has(next)){seen.add(next);queue.push([next,n+1])}}return 0};
+const nums=[...root.querySelectorAll('.mbd-number')];check(nums.every((el,i)=>el.textContent===String(distance(players[i].position))),'distances differ from existing boss path calculation');
+check(nums.every(el=>w.getComputedStyle(el).textAlign==='right'),'numbers not right aligned');
+check(w.getComputedStyle(root).backgroundColor==='rgba(0, 0, 0, 0)','HUD has a background');
+check(w.getComputedStyle(root).pointerEvents==='none','HUD intercepts map controls');
+const diceBefore=rect(d.getElementById('rouletteButton')),hudBefore=rect(d.querySelector('.game-hud'));
+await capture('overview-boss-distances-implemented-852x393.png');results.push({stage:'six-ground-players',rows});
+players[5].underground={position:0,penica:0};w.MapBossDistances.refresh();await delay(80);check(root.children[5].textContent==='地下','underground player distance leaked');await capture('overview-boss-distances-underground-player-852x393.png');delete players[5].underground;w.MapBossDistances.refresh();
+for(const id of ['eventPopup','jobPopup','battlePopup','inventoryPopup','assetPurchasePopup','otherMenuPopup']){
+ const el=d.getElementById(id);check(el,'missing popup '+id);const style=el.getAttribute('style');el.style.display='block';w.setMapZoomUI(w.MapScene.getMinZoom());await delay(80);check(root.hidden,'HUD visible during '+id);
+ if(style===null)el.removeAttribute('style');else el.setAttribute('style',style);await wait(()=>!root.hidden,'HUD not restored after '+id);results.push({stage:id+'-hidden'});
+}
+for(const type of ['guidebook-layer','boss-opening','dividendPresentationOverlay','endingPresentationOverlay','custom-event-dialog']){
+ const panel=d.createElement('div');panel.style.cssText='position:fixed;inset:0;';if(type.endsWith('Overlay'))panel.id=type;else if(type==='custom-event-dialog')panel.setAttribute('role','dialog');else panel.className=type;d.body.append(panel);await delay(80);check(root.hidden,'HUD visible during '+type);panel.remove();await wait(()=>!root.hidden,'HUD not restored after '+type);results.push({stage:type+'-hidden'});
+}
+players[0].underground={position:0,penica:0};w.MapBossDistances.refresh();await delay(80);check(root.hidden,'underground active player can see distance HUD');delete players[0].underground;w.MapBossDistances.refresh();await wait(()=>!root.hidden,'HUD not restored after underground');
+const screen=d.querySelector('.game-screen');screen.inert=true;await delay(80);check(root.hidden,'inert scene shows HUD');screen.inert=false;await wait(()=>!root.hidden,'HUD not restored after inert');
+check(JSON.stringify(rect(d.getElementById('rouletteButton')))===JSON.stringify(diceBefore),'dice button layout changed');check(JSON.stringify(rect(d.querySelector('.game-hud')))===JSON.stringify(hudBefore),'HUD layout changed');
+w.setMapZoomUI(w.MapScene.getMinZoom()*1.2);await delay(80);check(root.hidden,'partially zoomed map shows full-map HUD');
+results.push({stage:'underground-inert-partial-zoom-hidden',existingLayout:'unchanged'});stage='complete';
+}catch(error){failures.push(error.stack||String(error))}document.getElementById('report').textContent=JSON.stringify({stage,results,failures});document.body.dataset.complete='true';})();</script>

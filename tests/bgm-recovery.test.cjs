@@ -298,7 +298,7 @@ test('an unfinished incoming seek stays silent through volume changes until seek
     f.run('MapAreaAudio.updateForPlayer(players[1])');f.tick(500);await flush();
     assert.equal(incoming.gain.value,0);assert.equal(f.track('草原').paused,true);
     f.run('setBGMVolume(.3)');assert.equal(incoming.gain.value,0);
-    incoming.seeking=false;events.dispatchEvent(new Event('seeked'));
+    incoming.seeking=false;events.dispatchEvent(new Event('seeked'));await flush();
     assert.equal(incoming.gain.value,.3);assert.equal(incoming.attempts,1);
 });
 
@@ -435,6 +435,34 @@ test('grassland at ten seconds stops before any preparation of the capital song'
     next.behavior=()=>{record('play');assert.equal(position,0);next.paused=false;return Promise.resolve()};
     f.run('MapAreaAudio.updateForPlayer(players[1])');f.tick(250);f.tick(499);
     assert.deepEqual(operations,[]);assert.equal(old.currentTime,10);assert.equal(old.paused,false);
-    f.tick(500);await flush();assert.deepEqual(operations,['preload','seek','play']);
+    f.tick(500);await flush();assert.deepEqual(operations,['preload','load','seek','play']);
     assert.equal(next.currentTime,0);assert.equal(next.attempts,1);assert.equal(next.gain.value,.1);
+});
+
+
+for (const protocol of ['https:', 'file:']) test(`${protocol} incoming audio stays muted from load until head seeking and play complete`, async () => {
+    const f=runtime(protocol);f.run('transitionAreaBGM("grassland",0)');await flush();
+    const old=f.track('草原'),next=f.track('冒険'),events=new EventTarget();let position=10,finish;
+    next.addEventListener=events.addEventListener.bind(events);next.removeEventListener=events.removeEventListener.bind(events);
+    next.readyState=4;
+    const silent=()=>{assert.equal(next.muted,true);assert.equal(next.gain?.value??next.volume,0)};
+    next.load=()=>{assert.equal(old.paused,true);silent();next.readyState=0;position=10};
+    Object.defineProperty(next,'currentTime',{get:()=>position,set:value=>{silent();next.seeking=true;position=value}});
+    next.behavior=()=>{silent();assert.equal(position,0);assert.equal(next.seeking,false);next.paused=false;return new Promise(resolve=>finish=resolve)};
+    f.run('transitionAreaBGM("adventure")');f.tick(500);silent();assert.equal(next.attempts,0);
+    next.readyState=1;events.dispatchEvent(new Event('loadedmetadata'));assert.equal(position,0);assert.equal(next.attempts,0);silent();
+    f.run('setBGMVolume(.3)');silent();next.readyState=4;events.dispatchEvent(new Event('canplay'));assert.equal(next.attempts,0);
+    next.seeking=false;events.dispatchEvent(new Event('seeked'));assert.equal(next.attempts,1);silent();
+    f.tap();assert.equal(next.attempts,1);silent();finish();await flush();
+    assert.equal(next.muted,false);assert.equal(next.gain?.value??next.volume,.3);
+});
+
+test('a battle cancels deferred metadata preparation without starting the queued area song', async () => {
+    const f=runtime();f.run('transitionAreaBGM("grassland",0)');await flush();
+    const next=f.track('冒険'),events=new EventTarget();next.readyState=0;next.load=()=>{};
+    next.addEventListener=events.addEventListener.bind(events);next.removeEventListener=events.removeEventListener.bind(events);
+    f.run('transitionAreaBGM("adventure")');f.tick(500);f.run('setupBossBattleBGM()');await flush();
+    next.readyState=4;events.dispatchEvent(new Event('loadedmetadata'));events.dispatchEvent(new Event('canplay'));f.tap();await flush();
+    assert.equal(next.attempts,0);assert.equal(next.paused,true);assert.equal(next.muted,true);
+    assert.equal(f.track('ボス戦').paused,false);assert.equal(f.track('ボス戦').muted,false);
 });

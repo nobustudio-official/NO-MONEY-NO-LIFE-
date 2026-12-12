@@ -1,0 +1,11 @@
+/* Full-map HUD only; never styles existing map, popup or player elements. */
+#mapBossDistances {
+ position:absolute;right:10px;bottom:14px;width:226px;height:168px;
+ display:grid;grid-template-rows:repeat(6,minmax(0,1fr));z-index:1000;
+ pointer-events:none;font-family:"Yu Gothic","Meiryo",sans-serif;color:#fff;
+}
+#mapBossDistances[hidden]{display:none}
+#mapBossDistances .mbd-row{display:flex;align-items:center;gap:10px;padding:0 13px;font-size:14px;font-weight:700;line-height:1;box-sizing:border-box}
+#mapBossDistances .mbd-icon{width:25px;height:25px;object-fit:contain;flex:none}
+#mapBossDistances .mbd-label{display:grid;grid-template-columns:28px 22px auto;column-gap:4px;align-items:center;text-align:left}
+#mapBossDistances .mbd-number{font-size:16px;color:#ffe099;margin:0;text-align:right;font-variant-numeric:tabular-nums}
