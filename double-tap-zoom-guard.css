@@ -21,3 +21,9 @@ html[data-game-zoom-lock] :is(#inventoryPopup, #shopPopup, #squareDetailPanel),
 html[data-game-zoom-lock] :is(#inventoryPopup, #shopPopup, #squareDetailPanel) * {
     touch-action: pan-x pan-y;
 }
+
+/* Mission rows scroll vertically; the overlay never starts browser zoom or horizontal panning. */
+html[data-game-zoom-lock] #missionsOverlay,
+html[data-game-zoom-lock] #missionsOverlay * {
+    touch-action: pan-y;
+}

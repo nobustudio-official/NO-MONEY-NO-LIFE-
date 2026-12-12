@@ -5,7 +5,9 @@
     'use strict';
 
     const MAP_SELECTOR = '.game-screen .map-area';
-    const DETAIL_SELECTOR = '#inventoryPopup, #shopPopup, #squareDetailPanel';
+    const DETAIL_SELECTOR = '#inventoryPopup, #shopPopup, #squareDetailPanel, #missionsOverlay';
+    const MISSION_SELECTOR = '#missionsOverlay';
+    const MISSION_LIST_SELECTOR = '#missionsOverlay .ms-list';
     const root = document.documentElement;
 
     function syncGameZoomLock() {
@@ -40,10 +42,31 @@
         passive: false
     });
 
-    // Fallback for browsers where touch-action alone does not suppress the
-    // native multi-touch zoom. Single-finger scrolling is left untouched.
+    function canScrollMissionList(list, delta) {
+        if (!list || list.scrollHeight <= list.clientHeight + 1) return false;
+        if (delta > 0) return list.scrollTop + list.clientHeight < list.scrollHeight - 1;
+        if (delta < 0) return list.scrollTop > 0;
+        return false;
+    }
+
+    let missionTouch = null;
+    // Keep mission scrolling inside its list, including Safari's edge gestures.
+    // Other screens retain their existing single-finger behavior.
     function preventOutsideMapMultiTouch(event) {
-        if (!root.hasAttribute('data-game-zoom-lock')) return;
+        if (!root.hasAttribute('data-game-zoom-lock')) { missionTouch = null; return; }
+        const element = event.target instanceof Element ? event.target : event.target?.parentElement;
+        if (event.touches.length === 1 && element?.closest(MISSION_SELECTOR)) {
+            const touch = event.touches[0], previous = missionTouch;
+            missionTouch = { id: touch.identifier, x: touch.clientX, y: touch.clientY };
+            if (event.type === 'touchmove') {
+                const deltaX = previous?.id === touch.identifier ? previous.x - touch.clientX : 0;
+                const deltaY = previous?.id === touch.identifier ? previous.y - touch.clientY : 0;
+                const list = element.closest(MISSION_LIST_SELECTOR);
+                if ((Math.abs(deltaX) > Math.abs(deltaY) || !canScrollMissionList(list, deltaY)) && event.cancelable) event.preventDefault();
+            }
+            return;
+        }
+        missionTouch = null;
         if (event.touches.length < 2 || isMapGestureTarget(event.target)) return;
         if (event.cancelable) event.preventDefault();
     }
@@ -53,11 +76,19 @@
             passive: false
         });
     }
+    for (const type of ['touchend', 'touchcancel']) {
+        document.addEventListener(type, () => { missionTouch = null; }, { capture: true, passive: true });
+    }
 
     // Trackpad pinches are reported as Ctrl+wheel in Chromium browsers.
     document.addEventListener('wheel', event => {
-        if (!root.hasAttribute('data-game-zoom-lock') || !event.ctrlKey) return;
+        if (!root.hasAttribute('data-game-zoom-lock')) return;
         const element = event.target instanceof Element ? event.target : event.target?.parentElement;
-        if (element?.closest(DETAIL_SELECTOR) && event.cancelable) event.preventDefault();
+        if (element?.closest(MISSION_SELECTOR) && !event.ctrlKey) {
+            const list = element.closest(MISSION_LIST_SELECTOR);
+            if ((Math.abs(event.deltaX) > Math.abs(event.deltaY) || !canScrollMissionList(list, event.deltaY)) && event.cancelable) event.preventDefault();
+            return;
+        }
+        if (event.ctrlKey && element?.closest(DETAIL_SELECTOR) && event.cancelable) event.preventDefault();
     }, { capture: true, passive: false });
 })();
