@@ -139,3 +139,8 @@
 #mapBoard.map-viewport-active .map-node:not(.boss-node):not(.map-viewport-icon-fallback) img.map-space-icon { display:none; }
 #mapBoard.map-viewport-active:not(.map-low-detail-active) > .map-background > .map-continent,
 #mapBoard.map-viewport-active:not(.map-low-detail-active) > .map-lines { display:none; }
+
+/* One bounded sea-image surface, underneath the existing scroll/hit-test layer. */
+.game-screen > .map-ocean-surface{position:absolute;z-index:9;max-width:none;pointer-events:none;contain:strict}
+.game-screen > .map-ocean-surface[hidden]{display:none}
+.game-screen > .map-area.map-ocean.map-ocean-surface-active{background-color:transparent;background-image:none}

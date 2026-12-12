@@ -213,6 +213,7 @@
   if(isViewportResizing()||document.getElementById('mapBoard')?.classList.contains('map-zoom-interacting'))return;
   clampScroll();
   const area=document.querySelector('.game-screen .map-area');if(!area)return;
+  if(window.MapOceanSurface){const board=document.getElementById('mapBoard');window.MapOceanSurface.update(board,getViewport(board));return;}
   const useTexture=activeScale>=.5&&viewportShowsOcean();
   if(oceanTextureStates.get(area)===useTexture)return;
   oceanTextureStates.set(area,useTexture);

@@ -1,0 +1,32 @@
+<!doctype html><meta charset="utf-8"><style>html,body{margin:0}iframe{display:block;border:0}#report{display:none}</style><pre id="report"></pre><iframe id="game" style="width:852px;height:393px"></iframe><script>
+(async()=>{const frame=document.getElementById('game'),results=[],failures=[],delay=ms=>new Promise(r=>setTimeout(r,ms)),check=(v,m)=>{if(!v)throw Error(m)},capture=async name=>{window.__captureRequest={name};await new Promise(r=>window.__continueCapture=r)},wait=async(test,message)=>{for(let i=0;i<300;i++){if(test())return;await delay(20)}throw Error(message)};let stage='load';try{
+async function load(){await new Promise(r=>{frame.onload=r;frame.src='../index.html?movement-dice-preview='+Math.random()});const w=frame.contentWindow,d=w.document;w.HTMLMediaElement.prototype.play=()=>Promise.resolve();w.requestAnimationFrame=f=>w.setTimeout(()=>f(w.performance.now()),16);w.cancelAnimationFrame=id=>w.clearTimeout(id);const resumeChoice=setInterval(()=>d.querySelector('.local-resume-overlay .title-screen__setup-back')?.click(),20);await w.localMatchRecoveryReady;clearInterval(resumeChoice);w.GameSE={...w.GameSE,play:()=>Promise.resolve(),playLocal:()=>Promise.resolve(),stop:()=>{}};await w.loadMapData();const start=w.mapData.find(s=>w.MapAreaAudio.regionAt(s.x,s.y)?.id==='capital')||w.mapData[0];const boss=w.mapData.find(s=>s.type==='monster');if(boss)w.eval('currentBossSquareId='+Number(boss.id));const players=w.players=[1,2,3,4].map((id,i)=>({id:'preview-player-'+i,name:'プレイヤー'+(i+1),characterId:id,money:100000,magicPower:1000,inventory:i?[]:[1],assets:[],magic:[1],position:start.id,direction:'down',jobTurnsRemaining:0,skipTurn:false,bossDamage:0}));w.gameOpeningComplete=false;await w.showGameScreen(players,30);await delay(450);w.cancelMapCameraScroll?.();return {w,d,players};}
+
+
+const {w,d,players}=await load();w.gameOpeningComplete=true;w.renderTurn();w.cancelMapCameraScroll?.();
+const board=d.getElementById('mapBoard'),area=board.closest('.map-area');
+const center=async(x,y,zoom=1)=>{w.setMapZoomUI(zoom);await delay(100);const v=w.MapScene.getViewport(board);area.scrollBy({left:(x-(v.left+v.right)/2)*v.zoom,top:(y-(v.top+v.bottom)/2)*v.zoom,behavior:'instant'});w.MapScene.clampScroll();await delay(180);};
+const boundary=w.MapRegionData.boundaryLinks.find(x=>x.id==='capital--desert'),numbers=boundary.path.match(/-?\d+(?:\.\d+)?/g).map(Number);
+const x=(numbers[0]+3*numbers[2]+3*numbers[4]+numbers[6])/8,y=(numbers[1]+3*numbers[3]+3*numbers[5]+numbers[7])/8;
+await center(x,y);await wait(()=>d.querySelector('.map-ocean-surface')?.dataset.imagesReady==='true','ocean image did not load');
+const canvas=d.querySelector('.map-ocean-surface');await delay(1400);
+const pixel=(wx,wy)=>{const v=w.MapScene.getViewport(board),px=Math.round((wx-v.left)*v.zoom*canvas.width/v.width),py=Math.round((wy-v.top)*v.zoom*canvas.height/v.height);return [...canvas.getContext('2d').getImageData(px,py,1,1).data]};
+check(pixel(x,y)[3]>0,'channel has no ocean image');check(pixel(x,y+150)[3]===0,'ocean image painted underneath land');
+check(w.getComputedStyle(area).backgroundImage==='none','full viewport CSS ocean image remains');check(w.getComputedStyle(canvas).pointerEvents==='none','sea intercepts map input');
+check(canvas.width*canvas.height<=1920*1080&&canvas.width<=2048&&canvas.height<=2048,'sea allocated a world-sized surface');
+await capture('ocean-channel-images-852x393.png');results.push({stage:'channel',sea:pixel(x,y),land:pixel(x,y+150),size:[canvas.width,canvas.height]});
+area.scrollBy({left:80,top:0,behavior:'instant'});await delay(100);check(pixel(x,y)[3]>0,'sea did not follow scrolling');
+const coast=w.MapContinentData.coast.find(p=>p.x<2000&&p.y>3500&&p.y<6000)||w.MapContinentData.coast[0];await center(coast.x,coast.y);await capture('ocean-coast-images-852x393.png');results.push({stage:'coast'});
+const capital=w.MapRegionData.regions.find(r=>r.id==='capital').center;await center(capital.x,capital.y);check(canvas.hidden&&canvas.width===0,'fully inland view retains the ocean surface');results.push({stage:'land-no-ocean-surface'});
+await center(x,y,w.MapScene.getMinZoom());await delay(200);check(!canvas.hidden,'full map lost ocean');await capture('ocean-overview-images-852x393.png');
+await center(x,y,1);const oldClass=board.className;board.classList.add('map-low-detail-active');await delay(100);board.className=oldClass;await delay(100);check(!canvas.hidden&&pixel(x,y)[3]>0,'simple/normal switch lost ocean');
+players[0].underground={position:0,penica:0};w.MapOceanSurface.update(board,w.MapScene.getViewport(board));check(canvas.hidden&&canvas.width===0,'underground retains the ocean surface');delete players[0].underground;
+w.MapOceanSurface.update(board,w.MapScene.getViewport(board));check(!canvas.hidden,'ground ocean was not restored');
+frame.style.width='1280px';frame.style.height='590px';await wait(()=>!w.MapScene.isViewportResizing()&&canvas.style.width===area.clientWidth+'px','sea resize did not settle');await center(x,y,1);check(pixel(x,y)[3]>0&&pixel(x,y+150)[3]===0,'resized sea clip changed');check(canvas.width*canvas.height<=1920*1080,'resized sea exceeded pixel budget');
+frame.style.width='852px';frame.style.height='393px';await wait(()=>!w.MapScene.isViewportResizing()&&canvas.style.width===area.clientWidth+'px','sea restore did not settle');await center(x,y,1);
+const before=[area.scrollLeft,area.scrollTop,w.getMapZoomUI(),players[0].position];await delay(100);check(JSON.stringify(before)===JSON.stringify([area.scrollLeft,area.scrollTop,w.getMapZoomUI(),players[0].position]),'sea changed camera or gameplay');
+results.push({stage:'overview-simple-underground',input:'unchanged'});
+w.MapOceanSurface.dispose();check(!canvas.isConnected&&canvas.width===0,'sea surface not released');
+const getContext=w.HTMLCanvasElement.prototype.getContext;w.HTMLCanvasElement.prototype.getContext=function(...args){return this.classList.contains('map-ocean-surface')?null:getContext.apply(this,args)};
+w.MapOceanSurface.update(board,w.MapScene.getViewport(board));check(!d.querySelector('.map-ocean-surface'),'unavailable sea canvas left a surface');w.HTMLCanvasElement.prototype.getContext=getContext;stage='complete';
+}catch(error){failures.push(error.stack||String(error))}document.getElementById('report').textContent=JSON.stringify({stage,results,failures});document.body.dataset.complete='true';})();</script>
