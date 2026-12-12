@@ -260,3 +260,7 @@ body.boss-flow-active .demo-controls>label,body.boss-flow-active .demo-controls>
         height: 24px;
     }
 }
+
+/* Only the punishment dice control uses the shop action palette. */
+#boss-aftermath .bf-action.bf-roll { background:linear-gradient(#47718a,#2c4e6d); border-color:#ccae7b; }
+#boss-aftermath .bf-action.bf-roll:disabled { background:#304658; border-color:#71849360; }

@@ -6,8 +6,8 @@
 .fukubukuro-finish{grid-column:3}
 .fukubukuro-dice-stage{position:relative;display:flex;min-height:72px;flex:1 1 0;align-items:center;justify-content:center}
 .fukubukuro-dice{display:block;width:min(740px,calc(100% - 160px));height:100%;min-height:0;flex:none}
-.fukubukuro-roll{position:absolute;right:0;top:50%;width:128px;height:44px;transform:translateY(-50%);border:1px solid #ccae7b;border-radius:8px;background:#294b68;color:#fcfcfc;font-size:14px;white-space:nowrap;cursor:pointer}
-.fukubukuro-roll:disabled{opacity:.6;cursor:wait}
+.fukubukuro-roll{position:absolute;right:0;top:50%;width:128px;height:44px;transform:translateY(-50%);border:1px solid #ccae7b;border-radius:8px;background:linear-gradient(#47718a,#2c4e6d);color:#fcfcfc;font-size:14px;white-space:nowrap;cursor:pointer}
+.fukubukuro-roll:disabled{background:#304658;border-color:#71849360;opacity:.6;cursor:wait}
 .fukubukuro-card-row{--fuku-card-gap:clamp(4px,.65vw,10px);display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:var(--fuku-card-gap);width:100%;flex:none}
 .fukubukuro-card-slot{min-width:0}
 .fukubukuro-card{--fuku-accent:#c4ccd4;position:relative;box-sizing:border-box;display:flex;min-width:0;height:clamp(112px,16vh,160px);flex-direction:column;align-items:center;justify-content:center;gap:9px;padding:25px 5px;overflow:hidden;border:2px solid var(--fuku-accent);border-radius:13px;background:rgba(16,25,35,.95);box-shadow:0 8px 16px #071c344d,inset 0 0 0 4px #101923,inset 0 0 0 5px color-mix(in srgb,var(--fuku-accent) 20%,transparent);text-align:center}
