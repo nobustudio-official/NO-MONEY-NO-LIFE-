@@ -4,7 +4,7 @@
     const views=new Map(), format=n=>Number(n).toLocaleString('ja-JP');
     const persistentDescriptionPanels=new Set(['inventoryPopup','magicPopup','shopPopup','magicShopPopup']);
     const shopNavigationPanels=new Set(['shopPopup','magicShopPopup','powerShopPopup','assetPurchasePopup','salePopup']);
-    function playNavigationSound(v){if(shopNavigationPanels.has(v.id))window.GameSE?.play?.('confirm',{shared:true})?.catch(()=>{});}
+    function playNavigationSound(v){if(shopNavigationPanels.has(v.id))window.GameSE?.play?.('shopTap',{shared:false})?.catch(()=>{});}
     const clock=()=>window.onlineGame?.sync?.serverNow?.() ?? Date.now();
     const node=(tag,cls,text)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=text;return el;};
     const anchorCleanups=new WeakMap();
@@ -207,6 +207,7 @@
             if(r.owner!==undefined){const cell=node('td','gp-owner');if(r.owner){const img=node('img');img.src=r.owner;img.alt='所有者';cell.append(img);}else cell.textContent='ー';tr.append(cell);}
             if(r.action||r.useButton){const cell=node('td','gp-action'),button=r.useButton||node('button','gp-button');button.type='button';button.classList.add('gp-button');
                 if(!r.useButton)button.onclick=()=>{if(!c.canAct()||button.disabled||v.busy.has(r.key)||(v.waits.get(r.key)||0)>clock())return;
+                    if(v.id==='salePopup'&&String(c.kind||'').startsWith('sale-'))playNavigationSound(v);
                     v.busy.add(r.key);buttons(v);
                     Promise.resolve().then(()=>r.action(button)).then(ok=>{v.busy.delete(r.key);if(ok!==false&&c.fadeOnSuccess){fade(v,r.key,r);publish(v);}else if(ok!==false&&c.feedback!==false)purchased(v,r.key);else{if(ok!==false&&c.purchaseThanks)v.notice=r.key;draw(v);publish(v);}}).catch(error=>{v.busy.delete(r.key);draw(v);console.error('[panel] 操作に失敗:',error);});};
                 cell.append(button);tr.append(cell);

@@ -8,6 +8,7 @@
             hatatakiEvade:createDeferredSE('sounds/瞬間移動.mp3'),
             playerSwitch:switchingSound,
             textAdvance:createDeferredSE('sounds/決定ボタン.mp3'),
+            shopTap:createDeferredSE('sounds/決定ボタン.mp3'),
             magicPowerUp:createDeferredSE('sounds/魔力向上.mp3'),
             moneyDisplay:createDeferredSE('sounds/金額表示.mp3'),
             rewardDisplay:createDeferredSE('sounds/報酬表示.mp3'),
@@ -39,7 +40,7 @@
     }
 })(typeof window === 'undefined' ? globalThis : window, function () {
     'use strict';
-    const soundIds = Object.freeze(['confirm', 'loss', 'dispatch', 'hatatakiEvade', 'moneyTransfer', 'transfer','playerSwitch','textAdvance','magicPowerUp','moneyDisplay','rewardDisplay','squarePass','squareArrival','itemUse','itemObtain','immunity','marketChange','marketBoom','marketCrash','marketStable','marketStableVoice','payment','assetMonopoly','moneyLoss','mugging','ponziScam','bridgeCollapse','punishment','punishmentLoss','guidebookOpen','guidebookAnnouncement','guidebookReject','jobStart','multipleItems']);
+    const soundIds = Object.freeze(['confirm', 'loss', 'dispatch', 'hatatakiEvade', 'moneyTransfer', 'transfer','playerSwitch','textAdvance','shopTap','magicPowerUp','moneyDisplay','rewardDisplay','squarePass','squareArrival','itemUse','itemObtain','immunity','marketChange','marketBoom','marketCrash','marketStable','marketStableVoice','payment','assetMonopoly','moneyLoss','mugging','ponziScam','bridgeCollapse','punishment','punishmentLoss','guidebookOpen','guidebookAnnouncement','guidebookReject','jobStart','multipleItems']);
 
     function create(root, sounds, defaultVolume = .5) {
         let context = null, sequence = 0, attached = null;
@@ -50,6 +51,8 @@
         const buffers = new Map(), nodes = new Map(), generations = new WeakMap(), seen = new Set(), presentationSeen = new Set();
         const activeSE = new Set(), watchedSE = new WeakSet(), externalGains = new Set();
         const isConfirmSound = audio => audio === sounds.confirm || audio === sounds.textAdvance;
+        // Shop taps remain audible during shop voices/rewards without blocking other UI taps.
+        const isInterfaceSound = audio => isConfirmSound(audio) || audio === sounds.shopTap;
         function watchSE(audio) {
             if (!audio || typeof audio.addEventListener !== 'function') return;
             activeSE.add(audio);
@@ -62,12 +65,12 @@
         }
         function hasOtherSEPlaying(audio) {
             for (const candidate of [...activeSE]) {
-                if (candidate === audio || isConfirmSound(candidate)) continue;
+                if (candidate === audio || isInterfaceSound(candidate)) continue;
                 if (nodes.has(candidate) || candidate.paused === false && candidate.ended !== true) return true;
                 activeSE.delete(candidate);
             }
             for (const candidate of nodes.keys()) {
-                if (candidate !== audio && !isConfirmSound(candidate)) return true;
+                if (candidate !== audio && !isInterfaceSound(candidate)) return true;
             }
             return false;
         }

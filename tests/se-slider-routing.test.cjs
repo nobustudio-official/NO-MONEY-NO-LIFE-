@@ -2,7 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { create } = require('../se-sync.js');
 
-function setup({ decode, ignoreVolume = true } = {}) {
+function setup({ decode, ignoreVolume = true, soundNames = [] } = {}) {
     class Audio extends EventTarget {
         constructor(src) { super(); this.src = src; this.paused = true; this.currentTime = 0; this.nativePlays = 0; this.level = 1; }
         set volume(value) { if (!ignoreVolume) this.level = value; }
@@ -29,10 +29,11 @@ function setup({ decode, ignoreVolume = true } = {}) {
     document.getElementById = id => id === 'seVolumeSlider' ? slider : label;
     const root = { HTMLMediaElement: Audio, AudioContext, Event, document, mobileRuntimeTuning: true,
         fetch: async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(0) }) };
-    const se = create(root, {});
+    const sounds = Object.fromEntries(soundNames.map(name => [name, new Audio("sounds/" + name + ".mp3")]));
+    const se = create(root, sounds);
     se.unlock();
     const setSlider = value => { slider.value = String(value); slider.dispatchEvent(new Event('input')); };
-    return { Audio, se, sources, setSlider };
+    return { Audio, se, sources, sounds, setSlider };
 }
 
 test('routed SE follows the existing slider when native audio volume is ignored', async () => {
@@ -99,4 +100,23 @@ test('restarting a loop stops the previous source before creating another', asyn
     assert.equal(f.sources[1].starts, 1);
     f.se.stop(audio);
     assert.equal(f.sources[1].stops, 1);
+});
+
+// Navigation feedback must coexist with voices/rewards while the existing
+// suppression rule for other confirmation sounds stays intact.
+test('shop taps play during another SE without changing ordinary confirmation priority', async () => {
+    const f = setup({ soundNames: ['confirm', 'textAdvance', 'shopTap', 'moneyDisplay'] });
+    await f.se.play('moneyDisplay');
+    assert.equal(f.sources.length, 1);
+    await f.se.play('confirm');
+    await f.se.play('textAdvance');
+    assert.equal(f.sources.length, 1);
+    await f.se.play('shopTap', { shared: false });
+    assert.equal(f.sources.length, 2);
+    assert.equal(f.sources[0].stops, 0);
+    assert.equal(f.sources[1].target.gain.value, .2);
+    f.se.stop(f.sounds.moneyDisplay);
+    await f.se.play('confirm');
+    assert.equal(f.sources.length, 3);
+    assert.equal(f.sources[1].stops, 0);
 });
