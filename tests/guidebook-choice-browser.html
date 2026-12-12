@@ -135,8 +135,21 @@
                 check(!d.querySelector('.guidebook-an02'),'trade intro AN02 remains');
                 check(Boolean(d.querySelector('.guidebook-next'))===control,'intro next control incorrect');
                 const detail=d.querySelector('.guidebook-intro');
-                check(detail.textContent.includes('攻略本の売買イベント発生')&&detail.textContent.includes('2回（2ターン）'),'trade details missing');
-                if(control){const next=d.querySelector('.guidebook-next').getBoundingClientRect();check(next.bottom<=panel.getBoundingClientRect().bottom&&next.top>=detail.getBoundingClientRect().bottom-1,'intro next overlaps details')}
+                check(panel.querySelector('.guidebook-heading h2')?.textContent==='攻略本の売買イベント発生'&&detail.textContent.includes('2回（2ターン）'),'trade details missing');
+                const heading=panel.querySelector('.guidebook-heading'),title=heading.querySelector('h2');
+                check(w.getComputedStyle(heading).borderBottomStyle==='solid'&&parseFloat(w.getComputedStyle(heading).borderBottomWidth)>0,'intro heading underline missing');
+                check(Math.abs(title.getBoundingClientRect().left-panel.getBoundingClientRect().left-20)<1,'intro heading not at left inset');
+                if(control){
+                    const next=d.querySelector('.guidebook-next').getBoundingClientRect();
+                    check(next.bottom<=panel.getBoundingClientRect().bottom,'intro next outside panel');
+                    for(const content of detail.children){const r=content.getBoundingClientRect();check(r.right<=next.left||r.left>=next.right||r.bottom<=next.top||r.top>=next.bottom,'intro next overlaps visible content')}
+                }
+                if(width>=852&&width<=1280){
+                    const copy=detail.lastElementChild;
+                    check(copy.scrollWidth<=copy.clientWidth,'intro text overflows');
+                    const range=d.createRange();range.selectNodeContents(copy);
+                    check([...range.getClientRects()].every(r=>r.top>=heading.getBoundingClientRect().bottom&&r.bottom<=panel.getBoundingClientRect().bottom-12),'intro text clipped or overlaps heading');
+                }
                 if(width===852&&!online&&control)await capture('guidebook-trade-intro-852x393.png');
                 if(width===640&&!online&&control)await capture('guidebook-trade-intro-640x320.png');
                 frame.style.width=(width-24)+'px';await capture(null);await delay(100);

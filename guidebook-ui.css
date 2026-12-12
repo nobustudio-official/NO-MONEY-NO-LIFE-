@@ -126,7 +126,7 @@
     white-space: nowrap;
 }
 .guidebook-copy p { margin: 0; }
-.guidebook-intro { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 12px; align-items: center; min-height: 100%; }
+.guidebook-intro { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.6fr); gap: 12px; align-items: center; min-height: 0; height: 100%; }
 .guidebook-layer[data-view="intro"] .guidebook-panel { align-content: stretch; }
 .guidebook-layer:is([data-view="reading"], [data-view="intro"]) { --an02-bottom: inherit; --guidebook-an02-height: var(--an02-min-height); }
 .guidebook-layer:is([data-view="reading"], [data-view="intro"]) .guidebook-panel { border-width: 2px; }
@@ -137,13 +137,13 @@
 /* Scale the artwork alone; the text background retains its size and position. */
 .guidebook-layer[data-view="reading"] .guidebook-spread > img { position: absolute; left: 51.25%; top: 45%; height: auto; max-width: none; transform: translate(-51.25%, -45%); }
 .guidebook-layer[data-view="reading"] .guidebook-copy { left: 51.25%; width: max-content; max-width: calc(77.5% - 16px); padding-inline: .9cqi; font-size: clamp(12px, 2.3cqi, 30px); text-align: center; white-space: normal; overflow-wrap: anywhere; }
-.guidebook-layer[data-view="intro"] .guidebook-panel { grid-template-rows: minmax(0, 1fr) auto auto; }
+.guidebook-layer[data-view="intro"] .guidebook-panel { grid-template-rows: auto minmax(0, 1fr) auto auto; padding: 18px; }
+.guidebook-layer[data-view="intro"] .guidebook-heading { color: #fcfcfc; font-size: clamp(24px, 1.7vw, 31px); font-weight: 700; line-height: 1.35; padding-bottom: clamp(8px, 1.7vh, 18px); border-bottom-color: #ccae7b90; }
 .guidebook-layer[data-view="intro"] .guidebook-next { justify-self: end; margin: 0; padding: 4px 12px; font-size: clamp(12px, 1.5vw, 18px); }
 .guidebook-layer[data-view="intro"] .guidebook-notice { margin: 0; color: #ffd0c5; }
 .guidebook-layer[data-view="intro"] .guidebook-notice:empty { display: none; }
 .guidebook-intro > img { width: 100%; height: min(38dvh, 380px); object-fit: contain; }
 .guidebook-layer[data-view="intro"] .guidebook-intro > div { --guidebook-trade-base-size: clamp(12px, 1.4vw, 25px); font-size: calc((var(--guidebook-trade-base-size) + 8pt) * .82); line-height: 1.65; transform: translateY(-20px); }
-.guidebook-trade-title { margin: 0 0 .65em; color: #ffdc83; font-size: calc(var(--guidebook-trade-base-size) * 1.15 + 8pt); }
 .guidebook-intro p { margin: 0; }
 .guidebook-layer[data-view="intro"] .guidebook-intro p + p { margin-top: 0; }
 .guidebook-layer[data-view="intro"] .guidebook-trade-nowrap { white-space: nowrap; }
