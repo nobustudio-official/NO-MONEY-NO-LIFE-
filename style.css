@@ -11077,6 +11077,15 @@ canvas {
 }
 
 
+/* Block only native image callouts. Pointer/touch events still reach the game. */
+img,
+svg,
+canvas,
+input[type="image"],
+.player-character-button {
+    -webkit-touch-callout: none;
+}
+
 /* 固定インラインスタイルから移行した戦闘中の魔法詳細レイアウト */
 .battle-selected-magic.battle-selected-magic-layout {
     grid-area: detail;
