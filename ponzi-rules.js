@@ -1,17 +1,29 @@
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;if(root)root.PonziRules=api;})(typeof window==='undefined'?null:window,function(){
  'use strict';
- const config=Object.freeze({minimumTotalAssetToAppear:500000,maximumInvestmentPerPlayer:200000,investmentUnit:10000,payoutInterval:3,payoutRate:0.3});
- function prepare(state,totalAssetValue=player=>Number(player?.money)||0){
+ const config=Object.freeze({minimumTotalAssetToAppear:500000,maximumInvestmentPerPlayer:200000,minimumCollapseRatio:0.25,maximumCollapseRatio:0.35,investmentUnit:10000,payoutInterval:3,payoutRate:0.3});
+ function prepare(state,totalAssetValue=player=>Number(player?.money)||0,random=Math.random){
   if(!state||!Array.isArray(state.players)||!state.players.length)return;
   const inflationStart=Number(state.marketStartedTurn);
   const appearanceTurn=state.marketKind==='boom'&&['normal','boom'].includes(state.marketPreviousKind)&&inflationStart>0&&Number(state.currentTurn)===inflationStart+1;
-  if(!state.ponzi&&state.activePlayerIndex===0&&appearanceTurn&&state.players.every(p=>Number(totalAssetValue(p))>config.minimumTotalAssetToAppear))state.ponzi={phase:'choices',round:0,investments:state.players.map(()=>0),declinedThisRound:state.players.map(()=>false),nextIndex:0,nextPayoutTurn:null,payout:null};
+  if(!state.ponzi&&state.activePlayerIndex===0&&appearanceTurn){
+   const assets=state.players.map(player=>Number(totalAssetValue(player)));
+   if(assets.every(value=>Number.isFinite(value)&&value>config.minimumTotalAssetToAppear)){
+    const appearanceTotalAssets=assets.reduce((sum,value)=>sum+value,0);
+    // Draw once, in investment units, entirely within 25-35% of the appearance snapshot.
+    const minimumUnits=Math.ceil(appearanceTotalAssets*config.minimumCollapseRatio/config.investmentUnit);
+    const maximumUnits=Math.floor(appearanceTotalAssets*config.maximumCollapseRatio/config.investmentUnit);
+    const collapseThreshold=(minimumUnits+Math.floor(random()*(maximumUnits-minimumUnits+1)))*config.investmentUnit;
+    state.ponzi={phase:'choices',round:0,appearanceTotalAssets,collapseThreshold,investments:state.players.map(()=>0),declinedThisRound:state.players.map(()=>false),nextIndex:0,nextPayoutTurn:null,payout:null};
+   }
+  }
   const p=state.ponzi;if(!p||p.phase!=='waiting'||state.activePlayerIndex!==0||state.currentTurn<p.nextPayoutTurn)return;
-  const collapseThreshold=config.maximumInvestmentPerPlayer*state.players.length;
+  // Existing saves have no appearance snapshot: keep their original amount rule.
+  const fixedThreshold=Number.isSafeInteger(p.collapseThreshold)&&p.collapseThreshold>0;
+  const collapseThreshold=fixedThreshold?p.collapseThreshold:config.maximumInvestmentPerPlayer*state.players.length;
   const totalInvestment=p.investments.reduce((sum,n)=>sum+Number(n||0),0);
   if(totalInvestment===0){p.phase='departed';p.payout=null;return;}
   const everyoneStopped=state.players.every((_,i)=>p.cancelled?.[i]||p.declinedThisRound?.[i]);
-  const failed=totalInvestment>collapseThreshold||everyoneStopped;
+  const failed=(fixedThreshold?totalInvestment>=collapseThreshold:totalInvestment>collapseThreshold)||everyoneStopped;
   const amounts=p.investments.map((n,i)=>failed||state.players[i]?.underground?0:Math.floor(n*config.payoutRate));
   p.payout={investments:p.investments.slice(),amounts,failed,settled:failed};p.phase='payout';
  }

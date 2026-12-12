@@ -78,7 +78,7 @@ function waiting(count, over = false) {
     };
 }
 
-test('the scam threshold is strictly greater than player count times 200,000G', () => {
+test('legacy events retain the strictly-greater-than player-count-times-200,000G rule', () => {
     for (const count of [2, 3, 6]) for (const over of [false, true]) {
         const state = waiting(count, over);
         rules.prepare(state);
@@ -155,6 +155,8 @@ test('the real offline market flow passes the appearance timing through the game
         r.context.currentTurn = 20;
         assert.equal(r.context.startPonziTurn(r.context.players[0]), true);
         assert.equal(r.opened.ponzi.phase, 'choices');
+        assert.equal(r.opened.ponzi.appearanceTotalAssets, 1000002);
+        assert.ok(r.opened.ponzi.collapseThreshold >= 260000 && r.opened.ponzi.collapseThreshold <= 350000);
         assert.equal(r.opened.marketStartedTurn, 19);
     }
 });
