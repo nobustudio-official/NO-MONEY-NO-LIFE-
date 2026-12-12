@@ -14,12 +14,13 @@ const flush = () => new Promise(resolve => setImmediate(resolve));
 function runtime(protocol = 'https:') {
     const tracks = [], contexts = [], warnings = [], frames = [];
     let now = 0;
-    class Audio {
+    class Audio extends EventTarget {
         constructor(src) {
+            super();
             Object.assign(this, { src, paused: true, currentTime: 0, volume: 1, attempts: 0, behavior: null });
             tracks.push(this);
         }
-        pause() { this.paused = true; }
+        pause() { const playing=!this.paused;this.paused = true;if(playing)this.dispatchEvent(new Event('pause')); }
         play() {
             this.attempts++;
             if (this.behavior) return this.behavior();
@@ -27,15 +28,15 @@ function runtime(protocol = 'https:') {
             return Promise.resolve();
         }
     }
-    class AudioContext {
-        constructor() { this.state = 'running'; this.currentTime = 0; this.destination = {}; this.resumes = 0; contexts.push(this); }
+    class AudioContext extends EventTarget {
+        constructor() { super();this.state = 'running'; this.currentTime = 0; this.destination = {}; this.resumes = 0; contexts.push(this); }
         createGain() { return { connect() {}, gain: { value: 1, cancelScheduledValues() {} } }; }
         createMediaElementSource(audio) {
             assert.equal(audio.routed, undefined, 'reuse the original media source and gain');
             audio.routed = true;
             return { connect(gain) { audio.gain = gain.gain; } };
         }
-        resume() { this.resumes++; this.state = 'running'; return Promise.resolve(); }
+        resume() { this.resumes++; this.state = 'running';this.dispatchEvent(new Event('statechange'));return Promise.resolve(); }
     }
     const document = new EventTarget();
     document.hidden = false;
@@ -530,4 +531,56 @@ test('a map refresh or gesture can recheck readiness if the media readiness even
         if(recover==='map')f.run('transitionAreaBGM("adventure")');else f.tap();
         assert.equal(next.gain.value,.1);assert.equal(next.attempts,1);
     }
+});
+
+
+test('an unexpected media pause resumes the current BGM at its existing position', async () => {
+    const f=runtime();f.run('setupAdventureBGM()');await flush();const audio=f.track('冒険');audio.currentTime=10;audio.pause();await flush();
+    assert.equal(audio.paused,false);assert.equal(audio.attempts,2);assert.equal(audio.currentTime,10);assert.equal(audio.gain.value,.1);
+});
+
+test('an interrupted running BGM context can recover without another tap or rewind', async () => {
+    const f=runtime();f.run('setupAdventureBGM()');await flush();const audio=f.track('冒険');audio.currentTime=10;
+    const context=f.contexts[0];context.state='interrupted';context.dispatchEvent(new Event('statechange'));await flush();
+    assert.equal(context.state,'running');assert.equal(audio.currentTime,10);assert.equal(audio.attempts,1);
+});
+
+
+test('repeated immediate browser pauses are bounded until SE completion allows another recovery', async () => {
+    const f=runtime();f.run('setupAdventureBGM()');await flush();const audio=f.track('冒険');audio.currentTime=10;
+    audio.pause();await flush();assert.equal(audio.attempts,2);
+    audio.pause();await flush();assert.equal(audio.attempts,2);assert.equal(audio.paused,true);
+    f.run('requestBGMRecovery("se-ended")');await flush();assert.equal(audio.attempts,3);assert.equal(audio.paused,false);assert.equal(audio.currentTime,10);
+});
+
+test('SE completion cannot revive an intentional stop or a replaced track', async () => {
+    const f=runtime();f.run('setupAdventureBGM()');await flush();const old=f.track('冒険');
+    f.run('pauseAreaBGM();requestBGMRecovery("se-ended")');await flush();assert.equal(old.paused,true);assert.equal(old.attempts,1);
+    f.run('pausedAreaBGM=null;setupAdventureBGM()');await flush();old.pause();f.run('setupBossBattleBGM();requestBGMRecovery("se-ended")');await flush();
+    assert.equal(old.paused,true);assert.equal(old.attempts,2);assert.equal(f.track('ボス戦').attempts,1);
+});
+
+test('an inactive page waits for foreground recovery and preserves its music position', async () => {
+    const f=runtime();f.run('setupAdventureBGM()');await flush();const audio=f.track('冒険');audio.currentTime=14;f.document.hidden=true;audio.pause();await flush();
+    assert.equal(audio.attempts,1);f.document.hidden=false;f.tap('visibilitychange');await flush();assert.equal(audio.paused,false);assert.equal(audio.currentTime,14);
+});
+
+
+test('a stalled automatic context resume does not prevent a later real gesture retry', async () => {
+    const f=runtime();f.run('setupAdventureBGM()');await flush();const audio=f.track('冒険'),context=f.contexts[0];audio.currentTime=12;
+    context.resume=()=>{context.resumes++;if(context.resumes===1)return new Promise(()=>{});context.state='running';return Promise.resolve()};
+    context.state='interrupted';context.dispatchEvent(new Event('statechange'));await flush();assert.equal(context.resumes,1);
+    f.tap();await flush();assert.equal(context.resumes,2);assert.equal(context.state,'running');assert.equal(audio.currentTime,12);assert.equal(audio.attempts,1);
+});
+
+test('interruption recovery retains the BGM slider mute while SE finishes', async () => {
+    const f=runtime();f.run('setupAdventureBGM();setBGMVolume(0)');await flush();const audio=f.track('冒険');audio.currentTime=12;audio.pause();f.run('requestBGMRecovery("se-ended")');await flush();
+    assert.equal(audio.paused,false);assert.equal(audio.currentTime,12);assert.equal(audio.gain.value,0);f.run('setBGMVolume(.3)');assert.equal(audio.gain.value,.3);
+});
+
+
+test('the ending final fade can intentionally pause the shared dividend track without recovery', async () => {
+    const f=runtime();f.run('startDividendBGM()');await flush();const audio=f.track('配当');audio.currentTime=25;
+    f.run('setDividendBGMFade(0)');audio.pause();f.run('requestBGMRecovery("se-ended")');await flush();f.tap();await flush();
+    assert.equal(audio.paused,true);assert.equal(audio.attempts,1);assert.equal(audio.currentTime,25);assert.equal(audio.gain.value,0);
 });

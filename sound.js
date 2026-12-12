@@ -13,6 +13,9 @@ function createBGM(path) {
     audio.preload = "none";
     audio.src = path;
     bgmStates.set(audio, { gain: null, enabled: false, version: 0, level: BGM_VOLUME, onStarted: null });
+    audio.addEventListener?.('pause', () => {
+        if (requestedBGM === audio && bgmStates.get(audio).enabled) requestBGMRecovery();
+    });
     return audio;
 }
 
@@ -40,11 +43,13 @@ let maouFinalBGMGain = null;
 let maouEndBGMGain = null;
 
 let pendingBGMPlayback = null;
+let bgmRecoveryQueued = false, bgmAutoResume = null;
 const BGM_SWITCH_FADE_MS = 500;
 let requestedBGM = null, bgmSwitch = null, bgmSwitchVersion = 0;
 let applyBGMSwitchMix = null;
 
 function cancelBGMSwitch() {
+    bgmAutoResume = null;
     bgmSwitchVersion++;
     bgmSwitch?.cleanup?.();
     bgmSwitch = null;
@@ -240,10 +245,28 @@ function setBGMLevel(bgm, volume) {
     } else bgm.volume = level;
 }
 
-function recoverBGM() {
-    if (document.hidden) return;
+// Recovery is event-driven. Never restart intentionally stopped music or seek
+// a playing song when SE overlap or the browser interrupts the audio device.
+function requestBGMRecovery(reason) {
+    if (reason === 'se-ended') bgmAutoResume = null;
+    if (document.hidden || !requestedBGM || !bgmStates.get(requestedBGM)?.enabled || bgmRecoveryQueued
+        || requestedBGM === dividendBGM && dividendBGMFadeMultiplier === 0) return;
+    bgmRecoveryQueued = true;
+    Promise.resolve().then(() => { bgmRecoveryQueued = false; recoverBGM(true); });
+}
+function recoverBGM(automatic = false) {
+    if (document.hidden || requestedBGM === dividendBGM && dividendBGMFadeMultiplier === 0) return;
+    if (automatic !== true) bgmAutoResume = null;
     bgmSwitch?.advance?.();
-    retryBGMPlayback();
+    const audio = requestedBGM, state = bgmStates.get(audio);
+    if (state?.enabled && audio.paused && !pendingBGMPlayback && (!bgmSwitch || bgmSwitch.phase === 'preparing')) {
+        // Do not fight a browser that immediately pauses audio again. A new
+        // SE-end signal or real user gesture permits the next attempt.
+        if (automatic === true && bgmAutoResume?.audio === audio && Math.abs(audio.currentTime - bgmAutoResume.time) < .25) return;
+        if (automatic === true) bgmAutoResume = {audio,time:audio.currentTime};
+        // Keep currentTime and the decoder: this is a resume, not a song change.
+        playBGM(audio);
+    } else retryBGMPlayback();
 }
 
 for (const event of ["pointerdown", "touchend", "keydown"]) {
@@ -414,6 +437,7 @@ function setupBGMGain(
 
         bgmAudioContext =
             new AudioContext();
+        bgmAudioContext.addEventListener?.('statechange', requestBGMRecovery);
 
     }
 

@@ -58,7 +58,7 @@
             activeSE.add(audio);
             if (watchedSE.has(audio)) return;
             watchedSE.add(audio);
-            const clear = () => activeSE.delete(audio);
+            const clear = () => { activeSE.delete(audio); root.requestBGMRecovery?.('se-ended'); };
             audio.addEventListener('ended', clear);
             audio.addEventListener('pause', () => { if (audio.paused) clear(); });
             audio.addEventListener('error', clear);
@@ -145,6 +145,7 @@
             if (entry) {
                 nodes.delete(audio); entry.source.onended = null; entry.source.stop();
                 entry.source.disconnect(); entry.gain.disconnect();
+                root.requestBGMRecovery?.('se-ended');
             }
         }
         function stop(audio) {
@@ -193,6 +194,7 @@
                 nodes.delete(audio);
                 activeSE.delete(audio);
                 source.disconnect(); gain.disconnect();
+                root.requestBGMRecovery?.('se-ended');
                 if (typeof audio.dispatchEvent === 'function' && root.Event) audio.dispatchEvent(new root.Event('ended'));
             };
             source.start();

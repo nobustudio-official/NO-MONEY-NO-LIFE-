@@ -33,7 +33,7 @@ function setup({ decode, ignoreVolume = true, soundNames = [] } = {}) {
     const se = create(root, sounds);
     se.unlock();
     const setSlider = value => { slider.value = String(value); slider.dispatchEvent(new Event('input')); };
-    return { Audio, se, sources, sounds, setSlider };
+    return { Audio, se, sources, sounds, setSlider, root };
 }
 
 test('routed SE follows the existing slider when native audio volume is ignored', async () => {
@@ -119,4 +119,15 @@ test('shop taps play during another SE without changing ordinary confirmation pr
     await f.se.play('confirm');
     assert.equal(f.sources.length, 3);
     assert.equal(f.sources[1].stops, 0);
+});
+
+
+test('SE completion and stopping a loop notify BGM recovery without changing SE callbacks', async () => {
+    const f=setup();const notifications=[];f.root.requestBGMRecovery=reason=>notifications.push(reason);
+    const sound=new f.Audio('sounds/money.mp3');let ended=0;sound.onended=()=>ended++;
+    await f.se.playLocal(sound);f.sources[0].onended();assert.equal(ended,1);assert.deepEqual(notifications,['se-ended']);
+    const loop=new f.Audio('sounds/loop.wav');await f.se.playLocal(loop,Infinity,{loopEnd:2});f.se.stop(loop);
+    assert.equal(f.sources[1].stops,1);assert.deepEqual(notifications,['se-ended','se-ended']);
+    const native=new f.Audio('sounds/native.mp3');await native.play();native.dispatchEvent(new Event('ended'));
+    assert.deepEqual(notifications,['se-ended','se-ended','se-ended']);
 });
