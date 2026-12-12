@@ -12,7 +12,9 @@
 
 #assetPurchasePopup *,#assetPurchasePopup *::before,#assetPurchasePopup *::after{box-sizing:border-box}
 
-#assetPurchasePopup button,#assetPurchasePopup table{font:inherit;color:inherit}
+#assetPurchasePopup button,#assetPurchasePopup table{color:inherit}
+/* GamePanels buttons use the same typography as the sale screen. */
+#assetPurchasePopup:not(.gp-root) button,#assetPurchasePopup table{font:inherit}
 
 #assetPurchasePopup .shop-purchase-layout{display:grid;height:100%;min-height:0;grid-template-columns:minmax(0,1fr) minmax(250px,27%);gap:26px}
 
