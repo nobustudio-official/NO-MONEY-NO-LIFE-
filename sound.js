@@ -58,7 +58,10 @@ function cancelBGMSwitch() {
 function requestBGMSwitch(audio, { gainNode = null, gainSetter, areaKey = null, resume = false, duration = BGM_SWITCH_FADE_MS } = {}) {
     resumeBGMContext();
     const state = bgmStates.get(audio);
-    if (requestedBGM === audio && (bgmSwitch || state.enabled && (!audio.paused || pendingBGMPlayback?.audio === audio))) return;
+    if (requestedBGM === audio && (bgmSwitch || state.enabled && (!audio.paused || pendingBGMPlayback?.audio === audio))) {
+        bgmSwitch?.advance?.();
+        return;
+    }
     const previous = bgmSwitch;
     cancelBGMSwitch();
     if (previous?.phase === 'preparing' && previous.audio !== audio) pauseBGM(previous.audio);
@@ -101,36 +104,45 @@ function requestBGMSwitch(audio, { gainNode = null, gainSetter, areaKey = null, 
         const gain = setupBGMGain(audio, gainNode);
         if (gain) { gainSetter?.(gain); gain.gain.value = 0; audio.volume = 1; }
         setBGMLevel(audio, 0);
-        let cued = false, playbackRequested = false, playbackReady = false;
-        const atStart = () => !audio.seeking && Math.abs(audio.currentTime - startPosition) < .25;
-        const ready = () => {
+        let cued = false, headReady = false, playbackReady = false;
+        const ready = event => {
             if (!current()) return;
-            if (typeof audio.readyState === 'number' && audio.readyState < 1) return;
-            if (!cued) { cued = true; audio.currentTime = startPosition; }
-            if (!atStart() || (typeof audio.readyState === 'number' && audio.readyState < 3)) return;
-            if (!playbackRequested) {
-                playbackRequested = true;
-                playBGM(audio);
-                return;
+            const metadataReady = typeof audio.readyState !== 'number' || audio.readyState >= 1;
+            if (metadataReady && !cued) {
+                try { audio.currentTime = startPosition; } catch { return; }
+                cued = true;
             }
-            if (!state.enabled || !playbackReady || audio.paused) return;
+            // Latch seek completion. Playback naturally advances beyond zero;
+            // a delayed playing notification must not keep the song silent.
+            if (cued && !audio.seeking && (event?.type === 'seeked' || Math.abs(audio.currentTime - startPosition) < .25)) headReady = true;
+            if (event?.type === 'playing') playbackReady = true;
+            if (!headReady || !state.enabled || !playbackReady || audio.paused || audio.seeking
+                || (typeof audio.readyState === 'number' && audio.readyState < 2)) return;
             change.cleanup();
             bgmSwitch = null;
             activeAreaBGMKey = areaKey;
-            setBGMLevel(audio, currentBGMVolume * (audio === dividendBGM ? dividendBGMFadeMultiplier : 1));
+            // With Web Audio the native element is already unmuted before
+            // play(); only the zero-gain output gate is opened here.
             audio.muted = false;
+            setBGMLevel(audio, currentBGMVolume * (audio === dividendBGM ? dividendBGMFadeMultiplier : 1));
         };
         const onStarted = () => { playbackReady = true; ready(); };
-        const events = ['loadedmetadata', 'loadeddata', 'seeked', 'canplay'];
+        const events = ['loadedmetadata', 'loadeddata', 'seeked', 'canplay', 'playing', 'timeupdate'];
         change.cleanup = () => {
             events.forEach(type => audio.removeEventListener?.(type, ready));
             if (state.onStarted === onStarted) state.onStarted = null;
         };
+        change.advance = () => ready();
         state.onStarted = onStarted;
         events.forEach(type => audio.addEventListener?.(type, ready));
         audio.preload = 'auto';
         audio.load?.();
         ready();
+        // Mobile preload may stop at metadata (or not start at all). A silent
+        // play request drives loading and is immediately eligible for the
+        // existing gesture retry path if autoplay permission is rejected.
+        if (!cued) { try { audio.currentTime = startPosition; } catch {} }
+        playBGM(audio);
     }
     const startedAt = performance.now();
     const tick = now => {
@@ -189,7 +201,7 @@ function playBGM(bgm) {
     const state = bgmStates.get(bgm);
     state.enabled = true;
     pendingBGMPlayback = { audio: bgm, inFlight: false, version: ++state.version };
-    bgm.muted = bgmSwitch?.audio === bgm && bgmSwitch.phase === 'preparing';
+    bgm.muted = !state.gain && bgmSwitch?.audio === bgm && bgmSwitch.phase === 'preparing';
     retryBGMPlayback();
 }
 
@@ -229,7 +241,9 @@ function setBGMLevel(bgm, volume) {
 }
 
 function recoverBGM() {
-    if (!document.hidden) retryBGMPlayback();
+    if (document.hidden) return;
+    bgmSwitch?.advance?.();
+    retryBGMPlayback();
 }
 
 for (const event of ["pointerdown", "touchend", "keydown"]) {

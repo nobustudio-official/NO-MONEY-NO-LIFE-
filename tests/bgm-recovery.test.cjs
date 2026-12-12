@@ -440,29 +440,94 @@ test('grassland at ten seconds stops before any preparation of the capital song'
 });
 
 
-for (const protocol of ['https:', 'file:']) test(`${protocol} incoming audio stays muted from load until head seeking and play complete`, async () => {
+for (const protocol of ['https:', 'file:']) test(`${protocol} incoming output stays silent from load through head seeking and play completion`, async () => {
     const f=runtime(protocol);f.run('transitionAreaBGM("grassland",0)');await flush();
     const old=f.track('草原'),next=f.track('冒険'),events=new EventTarget();let position=10,finish;
     next.addEventListener=events.addEventListener.bind(events);next.removeEventListener=events.removeEventListener.bind(events);
     next.readyState=4;
-    const silent=()=>{assert.equal(next.muted,true);assert.equal(next.gain?.value??next.volume,0)};
-    next.load=()=>{assert.equal(old.paused,true);silent();next.readyState=0;position=10};
+    const silent=()=>{assert.equal(next.gain?.value??next.volume,0);if(!next.gain)assert.equal(next.muted,true)};
+    next.load=()=>{assert.equal(old.paused,true);assert.equal(next.muted,true);silent();next.readyState=0;position=10};
     Object.defineProperty(next,'currentTime',{get:()=>position,set:value=>{silent();next.seeking=true;position=value}});
-    next.behavior=()=>{silent();assert.equal(position,0);assert.equal(next.seeking,false);next.paused=false;return new Promise(resolve=>finish=resolve)};
-    f.run('transitionAreaBGM("adventure")');f.tick(500);silent();assert.equal(next.attempts,0);
-    next.readyState=1;events.dispatchEvent(new Event('loadedmetadata'));assert.equal(position,0);assert.equal(next.attempts,0);silent();
-    f.run('setBGMVolume(.3)');silent();next.readyState=4;events.dispatchEvent(new Event('canplay'));assert.equal(next.attempts,0);
+    next.behavior=()=>{silent();assert.equal(position,0);next.paused=false;return new Promise(resolve=>finish=resolve)};
+    f.run('transitionAreaBGM("adventure")');f.tick(500);silent();assert.equal(next.attempts,1);
+    next.readyState=1;events.dispatchEvent(new Event('loadedmetadata'));assert.equal(position,0);assert.equal(next.attempts,1);silent();
+    f.run('setBGMVolume(.3)');silent();next.readyState=4;events.dispatchEvent(new Event('canplay'));assert.equal(next.attempts,1);
     next.seeking=false;events.dispatchEvent(new Event('seeked'));assert.equal(next.attempts,1);silent();
     f.tap();assert.equal(next.attempts,1);silent();finish();await flush();
     assert.equal(next.muted,false);assert.equal(next.gain?.value??next.volume,.3);
 });
 
-test('a battle cancels deferred metadata preparation without starting the queued area song', async () => {
+test('a battle cancels silent loading and late metadata cannot revive the area song', async () => {
     const f=runtime();f.run('transitionAreaBGM("grassland",0)');await flush();
     const next=f.track('冒険'),events=new EventTarget();next.readyState=0;next.load=()=>{};
     next.addEventListener=events.addEventListener.bind(events);next.removeEventListener=events.removeEventListener.bind(events);
     f.run('transitionAreaBGM("adventure")');f.tick(500);f.run('setupBossBattleBGM()');await flush();
     next.readyState=4;events.dispatchEvent(new Event('loadedmetadata'));events.dispatchEvent(new Event('canplay'));f.tap();await flush();
-    assert.equal(next.attempts,0);assert.equal(next.paused,true);assert.equal(next.muted,true);
+    assert.equal(next.attempts,1);assert.equal(next.paused,true);assert.equal(next.gain.value,0);
     assert.equal(f.track('ボス戦').paused,false);assert.equal(f.track('ボス戦').muted,false);
+});
+
+test('metadata-only preload can advance because play drives the remaining load', async () => {
+    const f=runtime();f.run('transitionAreaBGM("grassland",0)');await flush();
+    const next=f.track('冒険');next.readyState=1;next.load=()=>{next.readyState=1};
+    next.behavior=()=>{next.readyState=3;next.paused=false;return Promise.resolve()};
+    f.run('transitionAreaBGM("adventure")');f.tick(500);await flush();
+    assert.equal(next.attempts,1);assert.equal(next.paused,false);assert.equal(next.gain.value,.1);
+});
+
+test('a delayed play fulfillment does not require the advancing song to remain within 250ms of zero', async () => {
+    const f=runtime();f.run('transitionAreaBGM("grassland",0)');await flush();
+    const next=f.track('冒険');let finish;next.readyState=4;
+    next.behavior=()=>{next.paused=false;return new Promise(resolve=>finish=resolve)};
+    f.run('transitionAreaBGM("adventure")');f.tick(500);next.currentTime=.8;finish();await flush();
+    assert.equal(next.gain.value,.1);assert.equal(next.muted,false);
+});
+
+test('current media data can finish preparation without waiting for future-data readiness', async () => {
+    const f=runtime();f.run('transitionAreaBGM("grassland",0)');await flush();
+    const next=f.track('冒険');next.readyState=2;
+    next.behavior=()=>{next.paused=false;return Promise.resolve()};
+    f.run('transitionAreaBGM("adventure")');f.tick(500);await flush();
+    assert.equal(next.attempts,1);assert.equal(next.gain.value,.1);
+});
+
+test('Web Audio preparation does not unmute a running native media element', async () => {
+    const f=runtime();f.run('transitionAreaBGM("grassland",0)');await flush();
+    const next=f.track('冒険');next.readyState=4;let muted=false,pausedByUnmute=false;
+    Object.defineProperty(next,'muted',{get:()=>muted,set:value=>{
+        if(muted&&!value&&!next.paused){pausedByUnmute=true;next.paused=true}muted=value;
+    }});
+    f.run('transitionAreaBGM("adventure")');f.tick(500);await flush();
+    assert.equal(pausedByUnmute,false);assert.equal(next.paused,false);assert.equal(next.gain.value,.1);
+});
+
+
+test('a gesture retries rejected playback even when preload never provided metadata', async () => {
+    const f=runtime();f.run('transitionAreaBGM("grassland",0)');await flush();
+    const next=f.track('冒険'),events=new EventTarget();next.readyState=0;next.load=()=>{};
+    next.addEventListener=events.addEventListener.bind(events);next.removeEventListener=events.removeEventListener.bind(events);reject(next);
+    f.run('transitionAreaBGM("adventure")');f.tick(500);await flush();assert.equal(next.attempts,1);assert.equal(next.gain.value,0);
+    next.behavior=()=>{next.readyState=2;events.dispatchEvent(new Event('loadedmetadata'));next.paused=false;return Promise.resolve()};
+    f.tap();await flush();assert.equal(next.attempts,2);assert.equal(next.gain.value,.1);assert.equal(next.paused,false);
+});
+
+test('seek completion delayed beyond 250ms releases the silent gate without rewinding again', async () => {
+    const f=runtime();f.run('transitionAreaBGM("grassland",0)');await flush();
+    const next=f.track('冒険'),events=new EventTarget();let position=10,seeks=0;next.readyState=4;
+    next.addEventListener=events.addEventListener.bind(events);next.removeEventListener=events.removeEventListener.bind(events);
+    Object.defineProperty(next,'currentTime',{get:()=>position,set:value=>{seeks++;position=value;next.seeking=true}});
+    f.run('transitionAreaBGM("adventure")');f.tick(500);await flush();assert.equal(next.gain.value,0);
+    position=.8;next.seeking=false;events.dispatchEvent(new Event('seeked'));
+    assert.equal(next.gain.value,.1);assert.equal(seeks,1);assert.equal(next.currentTime,.8);assert.equal(next.attempts,1);
+});
+
+test('a map refresh or gesture can recheck readiness if the media readiness event was missed', async () => {
+    for(const recover of ['map','gesture']){
+        const f=runtime();f.run('transitionAreaBGM("grassland",0)');await flush();
+        const next=f.track('冒険');next.readyState=0;next.load=()=>{};
+        f.run('transitionAreaBGM("adventure")');f.tick(500);await flush();assert.equal(next.gain.value,0);
+        next.readyState=2;
+        if(recover==='map')f.run('transitionAreaBGM("adventure")');else f.tap();
+        assert.equal(next.gain.value,.1);assert.equal(next.attempts,1);
+    }
 });
