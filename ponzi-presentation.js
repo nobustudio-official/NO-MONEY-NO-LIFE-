@@ -6,6 +6,7 @@
  let resumeRevealBGM=null;
  let stopPageAdvance=null;
  let stopChoiceLayout=null;
+ let stopPayoutLayout=null;
  function placeChoiceCards(){
   const frame=el('.ponzi-frame'),cards=el(session.stage==='report'?'.ponzi-report-choice':'.ponzi-actions'),caption=el('.ponzi-panel'),amount=el('.ponzi-amount-panel');
   if(cards.hidden)return;
@@ -28,9 +29,26 @@
   stopChoiceLayout=()=>{observer.disconnect();cancelAnimationFrame(pending);window.removeEventListener('resize',schedule);window.visualViewport?.removeEventListener('resize',schedule);window.visualViewport?.removeEventListener('scroll',schedule);stopChoiceLayout=null;};
   update();
  }
+ // Share the widest yield label/value so payout and investment anchors match every row.
+ function placePayoutColumns(){
+  const panel=el('.ponzi-sp04');
+  const update=()=>{
+   if(!session||root.hidden||session.stage!=='payout')return;
+   const range=document.createRange();let width=0;
+   for(const cell of panel.querySelectorAll('.ponzi-payout-head>:last-child,.ponzi-payout-row>:last-child')){
+    range.selectNodeContents(cell);width=Math.max(width,range.getBoundingClientRect().width);
+   }
+   const value=Math.ceil(width)+'px';
+   if(width&&panel.style.getPropertyValue('--ponzi-yield-width')!==value)panel.style.setProperty('--ponzi-yield-width',value);
+  };
+  let pending=0;const schedule=()=>{if(!pending)pending=requestAnimationFrame(()=>{pending=0;update();});};
+  const observer=new ResizeObserver(schedule);observer.observe(panel);
+  stopPayoutLayout=()=>{observer.disconnect();cancelAnimationFrame(pending);stopPayoutLayout=null;};
+  update();
+ }
  function mount(){if(root)return;root=document.createElement('section');root.id='ponzi-preview';root.hidden=true;root.innerHTML=`<div class="ponzi-outer"></div><div class="ponzi-shade"></div><header class="ponzi-hud"><strong>Magic Kids Project</strong><span data-player></span><span>所持ゴールド <b data-gold></b>G</span><span>出資額 <b data-invest></b>G</span></header><div class="ponzi-frame"><div class="ponzi-bg"></div><img class="ponzi-character" src="images/characters/npc/shops/エリート不動産屋.webp" alt="エリート不動産屋"><div class="ponzi-panel" role="button" tabindex="0"><div class="ponzi-speaker">エリート不動産屋</div><p class="ponzi-text"></p><span class="ponzi-next">次へ ▶</span></div><div class="ponzi-actions br-choices" hidden></div><button class="ponzi-choice-back" type="button" hidden>戻る</button><div class="ponzi-amount-panel" hidden><div class="ponzi-amount-row"><button type="button" data-step="-1" aria-label="出資額を減らす">−</button><input type="text" inputmode="numeric" aria-label="出資額"><button type="button" data-step="1" aria-label="出資額を増やす">＋</button></div><input class="ponzi-amount-slider" type="range" aria-label="出資額を調整"></div><section class="ponzi-sp04" hidden><h2>Magic Kids Project　配当結果</h2><div class="ponzi-payout-head"><span>名前</span><span>出資金</span><span>配当</span><span>利回り</span></div><div class="ponzi-payout-rows"></div></section><div class="ponzi-payout-footer" hidden><button class="ponzi-payout-next" type="button">次へ▶︎</button></div></div>`;root.querySelector('.ponzi-frame').insertAdjacentHTML('beforeend','<section class="ponzi-report" aria-label="事業成果レポート" hidden><div class="ponzi-report-choice br-choices"><div class="br-card-slot"><button type="button" data-frame-id="BT03-G" class="ponzi-report-view"><span class="br-card-front">レポートを見る</span></button></div></div></section>');root.querySelector('.ponzi-bg').style.backgroundImage='url("images/characters/npc/shops/資産店.webp")';root.querySelector('.ponzi-outer').style.backgroundImage='url("images/characters/npc/shops/資産店.webp")';document.body.append(root);}
  const el=selector=>root.querySelector(selector);
- function close(notify=true){if(!session)return;stopChoiceLayout?.();stopPageAdvance?.();stopPageAdvance=null;const old=session;session=null;root.hidden=true;window.Plane02Layout?.release(el('.ponzi-frame'));const game=document.querySelector('.game-container');if(game&&previousInert!==null)game.inert=previousInert;previousInert=null;resumeRevealBGM?.();resumeRevealBGM=null;if(notify)old.sync?.('close');}
+ function close(notify=true){if(!session)return;stopChoiceLayout?.();stopPayoutLayout?.();stopPageAdvance?.();stopPageAdvance=null;const old=session;session=null;root.hidden=true;window.Plane02Layout?.release(el('.ponzi-frame'));const game=document.querySelector('.game-container');if(game&&previousInert!==null)game.inert=previousInert;previousInert=null;resumeRevealBGM?.();resumeRevealBGM=null;if(notify)old.sync?.('close');}
  function stageForPhase(ponzi, stage) {
   if (ponzi.phase === 'thanks') {
    return ponzi.investmentNotice && stage !== 'thanks' ? 'invested' : 'thanks';
@@ -52,7 +70,7 @@
  function buttons(list){const box=el('.ponzi-actions');box.replaceChildren();box.hidden=false;list.forEach(([label,handler],i)=>{const slot=document.createElement('div'),button=document.createElement('button'),front=document.createElement('span');slot.className='br-card-slot';button.type='button';button.dataset.frameId=i?'BT03-S':'BT03-G';button.dataset.choice=i?'decline':'work';front.className='br-card-front';front.textContent=label;button.append(front);button.disabled=session.observer||session.busy;button.onclick=handler;slot.append(button);box.append(slot);});}
  function render(notify=true){
   const s=session;if(!s)return;const state=s.state,p=state.ponzi,player=state.players[state.activePlayerIndex];if(!p||!player||player.underground){close(false);return;}
-  stopChoiceLayout?.();stopPageAdvance?.();stopPageAdvance=null;
+  stopChoiceLayout?.();stopPayoutLayout?.();stopPageAdvance?.();stopPageAdvance=null;
   if (!resumeRevealBGM && (s.stage === 'ending' || (s.stage === 'payout' && p.payout.failed))) {
    resumeRevealBGM = window.pauseAreaBGM();
   }
@@ -110,6 +128,7 @@
    if(panel.parentElement!==root)root.append(panel);
    window.TelopStandard?.apply(panel,{message:text,portrait,next:el('.ponzi-next'),speaker});
    placeChoiceCards();
+   if(s.stage==='payout')placePayoutColumns();
    if(notify&&!s.observer)s.sync?.('open',{stage:s.stage,line:s.line});
  }
  async function submit(action,amount){
