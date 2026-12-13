@@ -1,6 +1,6 @@
 /* Scoped camera controls; no shared button or event-card selectors. */
 #overviewMapButton {
-    position:absolute;right:8px;bottom:8px;z-index:1100;box-sizing:border-box;
+    position:absolute;right:8px;bottom:28px;z-index:1100;box-sizing:border-box;
     display:flex;align-items:center;justify-content:center;margin:0;white-space:nowrap;cursor:pointer;
 }
 #overviewMapButton[hidden],#detailMapGuidance[hidden] {display:none;}

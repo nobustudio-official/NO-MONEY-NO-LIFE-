@@ -39,6 +39,8 @@
         function setStyle(el, name, value) { if (el.style.getPropertyValue(name) !== value) el.style.setProperty(name, value); }
         function layout() {
             const style = getComputedStyle(dice);
+            const hudBounds = screen.querySelector('.game-hud')?.getBoundingClientRect();
+            if (hudBounds?.width) setStyle(button, 'right', Math.max(0,screen.getBoundingClientRect().right-hudBounds.right)+'px');
             setStyle(probe, 'font-size', style.fontSize);
             const size = probe.getBoundingClientRect();
             setStyle(button, 'width', size.width + 'px'); setStyle(button, 'height', size.height + 'px');
@@ -108,7 +110,7 @@
         observer.observe(board,{attributes:true,attributeFilter:['style','class']});
         const hud = screen.querySelector('.game-hud'); if (hud) observer.observe(hud,{childList:true,subtree:true,characterData:true});
         collect(document.body);
-        const resize = new ResizeObserver(refresh); resize.observe(screen); resize.observe(dice);
+        const resize = new ResizeObserver(refresh); resize.observe(screen); resize.observe(dice); if (hud) resize.observe(hud);
         button.addEventListener('click',overview); screen.addEventListener('click',iconClick,true);
         window.addEventListener('resize',refresh); window.addEventListener('local-action-finished',refresh);
         document.addEventListener('visibilitychange',refresh);

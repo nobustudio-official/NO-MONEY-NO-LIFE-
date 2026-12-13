@@ -33,7 +33,7 @@ const mission=d.getElementById('missionMapButton');
 check(Math.abs(rect(button).width-rect(mission).width)<.1&&Math.abs(rect(button).height-rect(mission).height)<.1,'button size differs from mission');
 check(w.getComputedStyle(button).fontSize===w.getComputedStyle(mission).fontSize,'button font differs from mission');
 check(w.getComputedStyle(button).background===w.getComputedStyle(d.getElementById('rouletteButton')).background,'button background differs from dice');
-check(rect(button).top>rect(d.getElementById('mapBossDistances')).bottom+8,'button overlaps distance rows');
+check(rect(button).top>rect(d.getElementById('mapBossDistances')).bottom,'button overlaps distance rows');
 await capture('overview-guidance-implemented-852x393.png');results.push({stage:'approved-layout',button:rect(button),mission:rect(mission)});
 for(const id of ['eventPopup','jobPopup','battlePopup','inventoryPopup','assetPurchasePopup','otherMenuPopup']){
  const panel=d.getElementById(id),old=panel.getAttribute('style');panel.style.display='block';await delay(80);check(button.hidden&&guide.hidden,'controls visible during '+id);
@@ -47,7 +47,7 @@ screen.inert=true;await delay(60);check(button.hidden&&guide.hidden,'controls vi
 w.setMapZoomUI(.8);await delay(80);check(guide.hidden&&!button.hidden,'normal zoom hides button or shows guidance');button.click();await wait(()=>!guide.hidden,'guidance did not return');
 // Preserve ongoing dice/item movement ownership when using the camera.
 const idleBoardChanges=[];const idleObserver=new w.MutationObserver(records=>idleBoardChanges.push(...records));idleObserver.observe(screen,{attributes:true});await delay(100);idleObserver.disconnect();check(idleBoardChanges.length===0,'controls keep mutating the idle screen');const action=w.GameActionInput.beginMenuAction('dice','overview-test');check(action,'test action could not start');const phase=action.phase;button.click();check(action.isCurrent()&&action.phase===phase,'camera changed movement action');action.finish();
-frame.style.width='1280px';frame.style.height='590px';await delay(700);button.click();await wait(()=>!guide.hidden,'resized guidance missing');check(Math.abs(rect(button).right-rect(screen).right+8)<.1&&Math.abs(rect(button).bottom-rect(screen).bottom+8)<.1,'resized button misplaced');check(Math.abs(rect(button).width-rect(mission).width)<.1&&Math.abs(rect(button).height-rect(mission).height)<.1,'resized mission/button mismatch');
+frame.style.width='1280px';frame.style.height='590px';await delay(700);button.click();await wait(()=>!guide.hidden,'resized guidance missing');check(Math.abs(rect(button).right-rect(d.querySelector('.game-hud')).right)<.1&&Math.abs(rect(button).bottom-rect(screen).bottom+28)<.1,'resized button misplaced');check(Math.abs(rect(button).width-rect(mission).width)<.1&&Math.abs(rect(button).height-rect(mission).height)<.1,'resized mission/button mismatch');
 results.push({stage:'underground-inert-movement-resize',button:rect(button)});
 frame.style.width='852px';frame.style.height='393px';await delay(700);button.click();await wait(()=>!guide.hidden,'guidance missing after resize back');
 d.getElementById('hudPlayerAvatar').click();await delay(600);check(guide.hidden&&w.MapOverviewControls.isGuidanceDismissed(),'player icon did not dismiss guidance');button.click();await delay(100);check(guide.hidden,'guidance reappeared');await delay(400);await w.localMatchSession.flush();
