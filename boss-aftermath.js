@@ -85,7 +85,20 @@
             let stage = 'reward', frame = 0, timer = 0, dice = null, rollPhase = 'idle', began = 0, stopped = 0, value = 1, loop = null, guide = null;
             let penalty = null;
             const sound = (id, options) => { if (window.GameSE) Promise.resolve(window.GameSE.play(id, options)).catch(() => {}); };
-            function stopGuide() { if (!guide) return; if (window.GameSE) window.GameSE.stop(guide); else { guide.pause(); guide.currentTime = 0; } guide = null; }
+            function stopGuide() {
+                if (!guide) return;
+                const audio = guide;
+                guide = null;
+                try {
+                    if (window.GameSE) window.GameSE.stop(audio);
+                    else { audio.pause(); audio.currentTime = 0; }
+                } catch (error) {
+                    console.warn('[ボス討伐] 音声を停止できません:', error);
+                    // Audio cleanup must not retain an already-claimed reward screen.
+                    try { audio.pause(); }
+                    catch (pauseError) { console.warn('[ボス討伐] 音声の停止を再試行できません:', pauseError); }
+                }
+            }
             function playGuide(name) { stopGuide(); guide = new Audio(`sounds/ガイド/${name}.mp3`); const slider = document.getElementById('seVolumeSlider'); guide.volume = slider ? Number(slider.value) / 100 : .7; const playback = window.GameSE ? window.GameSE.playLocal(guide) : guide.play(); Promise.resolve(playback).catch(error => console.warn(`[ボス討伐] 音声を再生できません: ${name}`, error)); }
             function header(title) { window.PlayerCardSize?.release(root); root.classList.remove('bf-reward-announcement'); main.className = 'bf-main'; main.replaceChildren(); const h = document.createElement('h1'); h.textContent = title; main.append(h); }
             function message(text) { copy.innerHTML = text; }
@@ -109,8 +122,11 @@
                     card.innerHTML = `<img src="${esc(icon(player))}" alt=""><strong class="bf-receipt-name">${esc(player.name)}</strong><strong class="bf-total">＋${fmt(claim.amount)}G</strong><button type="button" class="bf-action bf-receive">受け取る</button>`;
                     card.querySelector('button').onclick = () => {
                         if (!BossCeremonyRules.claimReward(players, claims, claim.playerIndex)) return;
-                        sound('moneyDisplay'); options.onClaim(player); card.classList.add('is-claimed'); card.querySelector('button').disabled = true;
+                        // The claim is committed; schedule progress before updating presentation.
+                        card.classList.add('is-claimed'); card.querySelector('button').disabled = true;
                         if (claims.every(row => row.claimed)) timer = setTimeout(afterGoldReceipt, 1000);
+                        try { sound('moneyDisplay'); options.onClaim(player); }
+                        catch (error) { console.warn('[ボス討伐] 報酬受取後の表示を更新できません:', error); }
                     }; list.append(card);
                 }
                 main.append(list); message('それでは報酬を受け取ってください！');
