@@ -57,8 +57,12 @@
         const element = event.target instanceof Element ? event.target : event.target?.parentElement;
         if (event.touches.length === 1 && element?.closest(MISSION_SELECTOR)) {
             const touch = event.touches[0], previous = missionTouch;
-            missionTouch = { id: touch.identifier, x: touch.clientX, y: touch.clientY };
+            const start = previous?.id === touch.identifier ? previous : { startX: touch.clientX, startY: touch.clientY };
+            missionTouch = { id: touch.identifier, x: touch.clientX, y: touch.clientY, startX: start.startX, startY: start.startY };
             if (event.type === 'touchmove') {
+                // Preserve a close-button tap with slight finger movement. Larger drags remain blocked.
+                if (element.closest('#missionsOverlay [data-close]')
+                    && Math.hypot(touch.clientX-start.startX, touch.clientY-start.startY) <= 8) return;
                 const deltaX = previous?.id === touch.identifier ? previous.x - touch.clientX : 0;
                 const deltaY = previous?.id === touch.identifier ? previous.y - touch.clientY : 0;
                 const list = element.closest(MISSION_LIST_SELECTOR);

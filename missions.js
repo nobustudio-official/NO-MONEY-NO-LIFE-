@@ -33,7 +33,7 @@
         const countBadge = document.createElement('span'); countBadge.className = 'mission-map-count'; countBadge.hidden = true; countBadge.setAttribute('aria-hidden','true');
         entry.append(label, countBadge);
         screen.append(entry);
-        let root = null, action = null, owner = null, selected = null, busy = false, pendingGrant = null;
+        let root = null, action = null, owner = null, selected = null, busy = false, pendingGrant = null, saving = false, closeRequested = false;
         let ownsAction = false;
         const movementWaiters = [];
         let raf = 0, disposed = false, priorInert = false, priorFocus = null, fade = 0;
@@ -87,10 +87,19 @@
         }
         function releaseFrame() { root?.querySelectorAll('.ms-panel').forEach(el => window.Plane02Layout?.release(el)); }
         function close(force = false) {
-            if (!root || busy && !force) return;
-            if (!force) window.GameSE?.play?.('confirm', {shared:false})?.catch(() => {});
+            if (!root) return;
+            if (!force && !closeRequested) window.GameSE?.play?.('confirm', {shared:false})?.catch(() => {});
+            // A tap during an atomic reward save is acknowledged and completed as soon as it succeeds.
+            // A purely visual fade never prevents closing.
+            if (!force && saving) {
+                closeRequested = true;
+                const button = root.querySelector('[data-close]');
+                button.textContent = '保存中…'; button.setAttribute('aria-busy', 'true');
+                return;
+            }
             clearTimeout(fade); releaseFrame(); root.remove(); root = null;
             screen.inert = priorInert; owner = null; busy = false; pendingGrant = null;
+            saving = false; closeRequested = false;
             if (ownsAction) action?.finish();
             action = null; ownsAction = false;
             movementWaiters.splice(0).forEach(resolve => resolve());
@@ -124,10 +133,16 @@
                 refresh();
                 window.GameSE?.play?.('moneyDisplay', {shared:false})?.catch(() => {});
             }
-            let saved = false;
+            const claimRoot = root;
+            let saved = false; saving = true;
             try { saved = await context.save() === true; } catch (error) { console.warn('[missions] 保存を再試行できます:', error); }
-            if (disposed || !root) return;
+            if (disposed || root !== claimRoot) return;
+            saving = false;
             if (!saved) {
+                // Keep the existing retry visible instead of hiding an unconfirmed save.
+                closeRequested = false;
+                const closeButton = root.querySelector('[data-close]');
+                closeButton.textContent = '閉じる'; closeButton.removeAttribute('aria-busy');
                 busy = false; button.disabled = false; button.textContent = '保存を再試行';
                 let line = root.querySelector('.ms-save-error');
                 if (!line) {
@@ -138,6 +153,7 @@
                 return;
             }
             const granted = pendingGrant; pendingGrant = null;
+            if (closeRequested) { close(); return; }
             const scroll = root.querySelector('.ms-list').scrollTop;
             root.querySelector('.ms-save-error')?.remove();
             button.textContent = '受取済み';
