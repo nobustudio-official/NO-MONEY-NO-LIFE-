@@ -1,0 +1,61 @@
+<!doctype html><meta charset="utf-8"><style>html,body{margin:0}iframe{display:block;border:0}#report{display:none}</style><pre id="report"></pre><iframe id="game" style="width:852px;height:393px"></iframe><script>
+(async()=>{const frame=document.getElementById('game'),results=[],failures=[],delay=ms=>new Promise(r=>setTimeout(r,ms)),check=(v,m)=>{if(!v)throw Error(m)},capture=async name=>{window.__captureRequest={name};await new Promise(r=>window.__continueCapture=r)},wait=async(test,message)=>{for(let i=0;i<300;i++){if(test())return;await delay(20)}throw Error(message)};let stage='load';try{
+async function load(){await new Promise(r=>{frame.onload=r;frame.src='../index.html?movement-dice-preview='+Math.random()});const w=frame.contentWindow,d=w.document;w.HTMLMediaElement.prototype.play=()=>Promise.resolve();w.requestAnimationFrame=f=>w.setTimeout(()=>f(w.performance.now()),16);w.cancelAnimationFrame=id=>w.clearTimeout(id);const resumeChoice=setInterval(()=>d.querySelector('.local-resume-overlay .title-screen__setup-back')?.click(),20);await w.localMatchRecoveryReady;clearInterval(resumeChoice);w.GameSE={...w.GameSE,play:()=>Promise.resolve(),playLocal:()=>Promise.resolve(),stop:()=>{}};await w.loadMapData();const start=w.mapData.find(s=>w.MapAreaAudio.regionAt(s.x,s.y)?.id==='capital')||w.mapData[0];const boss=w.mapData.find(s=>s.type==='monster');if(boss)w.eval('currentBossSquareId='+Number(boss.id));const players=w.players=[3,1,2,4,5,6].map((id,i)=>({id:'preview-player-'+i,name:'プレイヤー'+(i+1),characterId:id,money:100000,magicPower:1000,inventory:i?[]:[1],assets:[],magic:[1],position:start.id,direction:'down',jobTurnsRemaining:0,skipTurn:false,bossDamage:0}));w.gameOpeningComplete=false;await w.showGameScreen(players,30);await delay(450);w.cancelMapCameraScroll?.();return {w,d,players};}
+
+
+
+
+
+
+const {w,d,players}=await load();w.gameOpeningComplete=true;players.forEach((p,i)=>p.position=w.mapData[(i*37)%w.mapData.length].id);w.renderMap({preserveCamera:true});w.renderTurn();await delay(150);w.cancelMapCameraScroll?.();
+const screen=d.querySelector('.game-screen'),button=d.getElementById('overviewMapButton'),guide=d.getElementById('detailMapGuidance'),board=d.getElementById('mapBoard'),area=board.closest('.map-area');
+const rect=el=>el.getBoundingClientRect().toJSON();
+await wait(()=>!button.hidden,'button hidden on ordinary map');
+let taps=0;w.GameSE.play=(name)=>{if(name==='confirm')taps++;return Promise.resolve()};
+const original={players:JSON.stringify(players),runtime:JSON.stringify(w.localMatchRuntime.capture())};
+const diceBefore=rect(d.getElementById('rouletteButton')),hudBefore=rect(d.querySelector('.game-hud'));
+check(guide.hidden,'guidance shown before full map');
+button.click();await wait(()=>!guide.hidden,'guidance missing at full map');await delay(200);
+check(Math.abs(w.getMapZoomUI()-w.MapScene.getMinZoom())<.00001,'not maximum zoom out');
+const viewport=w.MapScene.getViewport(board),bounds=w.MapScene.cameraFrame;
+check(Math.abs((viewport.left+viewport.right)/2-(bounds.left+bounds.width/2))<25,'map not horizontally centered');
+check(Math.abs((viewport.top+viewport.bottom)/2-(bounds.top+bounds.height/2))<25,'map not vertically centered');
+check(guide.querySelectorAll('span').length===2&&[...guide.querySelectorAll('span')].every(e=>e.textContent==='詳細マップ'),'guidance labels wrong');
+for(const line of guide.querySelectorAll('polyline')){const points=line.getAttribute('points').split(' ').map(s=>s.split(',').map(Number));check(Math.abs(points[1][0]-points[0][0]-(points[1][1]-points[0][1]))<.001,'leader angle is not 45 degrees')}
+check(w.getComputedStyle(guide).pointerEvents==='none','guidance intercepts taps');
+check(JSON.stringify(players)===original.players&&JSON.stringify(w.localMatchRuntime.capture())===original.runtime,'camera button changed game state');
+button.click();button.click();await delay(60);check(taps===3,'button sound missing or duplicated');
+check(JSON.stringify(rect(d.getElementById('rouletteButton')))===JSON.stringify(diceBefore),'dice UI moved');check(JSON.stringify(rect(d.querySelector('.game-hud')))===JSON.stringify(hudBefore),'top banner moved');
+results.push({stage:'zoom-centering-guidance-and-game-state',button:rect(button)});
+// Unlock only for measuring the real mission button; the overview must already work before unlock.
+w.eval('bossDefeatedCount=1');w.Missions.unlock(players);w.renderTurn();await wait(()=>d.getElementById('missionMapButton').getBoundingClientRect().width>0,'mission reference missing');await delay(80);
+const mission=d.getElementById('missionMapButton');
+check(Math.abs(rect(button).width-rect(mission).width)<.1&&Math.abs(rect(button).height-rect(mission).height)<.1,'button size differs from mission');
+check(w.getComputedStyle(button).fontSize===w.getComputedStyle(mission).fontSize,'button font differs from mission');
+check(w.getComputedStyle(button).background===w.getComputedStyle(d.getElementById('rouletteButton')).background,'button background differs from dice');
+check(rect(button).top>rect(d.getElementById('mapBossDistances')).bottom+8,'button overlaps distance rows');
+await capture('overview-guidance-implemented-852x393.png');results.push({stage:'approved-layout',button:rect(button),mission:rect(mission)});
+for(const id of ['eventPopup','jobPopup','battlePopup','inventoryPopup','assetPurchasePopup','otherMenuPopup']){
+ const panel=d.getElementById(id),old=panel.getAttribute('style');panel.style.display='block';await delay(80);check(button.hidden&&guide.hidden,'controls visible during '+id);
+ const zoom=w.getMapZoomUI();button.click();check(w.getMapZoomUI()===zoom,'hidden control changed camera');if(old===null)panel.removeAttribute('style');else panel.setAttribute('style',old);await wait(()=>!button.hidden&&!guide.hidden,'controls not restored after '+id);results.push({stage:id+'-hidden'});
+}
+for(const type of ['guidebook-layer','boss-opening','dividendPresentationOverlay','endingPresentationOverlay','missionsOverlay']){
+ const panel=d.createElement('div');panel.style.cssText='position:fixed;inset:0';if(type.endsWith('Overlay'))panel.id=type;else panel.className=type;d.body.append(panel);await delay(80);check(button.hidden&&guide.hidden,'controls visible during '+type);panel.remove();await wait(()=>!button.hidden&&!guide.hidden,'controls not restored');results.push({stage:type+'-hidden'});
+}
+players[0].underground={position:0,penica:0};w.MapOverviewControls.refresh();await delay(60);check(button.hidden&&guide.hidden,'controls visible underground');delete players[0].underground;w.MapOverviewControls.refresh();await wait(()=>!button.hidden,'controls not restored after underground');
+screen.inert=true;await delay(60);check(button.hidden&&guide.hidden,'controls visible in inert screen');screen.inert=false;await wait(()=>!button.hidden,'controls not restored after inert');
+w.setMapZoomUI(.8);await delay(80);check(guide.hidden&&!button.hidden,'normal zoom hides button or shows guidance');button.click();await wait(()=>!guide.hidden,'guidance did not return');
+// Preserve ongoing dice/item movement ownership when using the camera.
+const idleBoardChanges=[];const idleObserver=new w.MutationObserver(records=>idleBoardChanges.push(...records));idleObserver.observe(screen,{attributes:true});await delay(100);idleObserver.disconnect();check(idleBoardChanges.length===0,'controls keep mutating the idle screen');const action=w.GameActionInput.beginMenuAction('dice','overview-test');check(action,'test action could not start');const phase=action.phase;button.click();check(action.isCurrent()&&action.phase===phase,'camera changed movement action');action.finish();
+frame.style.width='1280px';frame.style.height='590px';await delay(700);button.click();await wait(()=>!guide.hidden,'resized guidance missing');check(Math.abs(rect(button).right-rect(screen).right+8)<.1&&Math.abs(rect(button).bottom-rect(screen).bottom+8)<.1,'resized button misplaced');check(Math.abs(rect(button).width-rect(mission).width)<.1&&Math.abs(rect(button).height-rect(mission).height)<.1,'resized mission/button mismatch');
+results.push({stage:'underground-inert-movement-resize',button:rect(button)});
+frame.style.width='852px';frame.style.height='393px';await delay(700);button.click();await wait(()=>!guide.hidden,'guidance missing after resize back');
+d.getElementById('hudPlayerAvatar').click();await delay(600);check(guide.hidden&&w.MapOverviewControls.isGuidanceDismissed(),'player icon did not dismiss guidance');button.click();await delay(100);check(guide.hidden,'guidance reappeared');await delay(400);await w.localMatchSession.flush();
+const saved=w.localMatchSession.snapshot();check(saved.camera.detailMapGuidanceDismissed===true,'dismissal not persisted');check(saved.step.phase!=='pending','camera altered save step');
+await capture('overview-guidance-dismissed-implemented-852x393.png');
+// Real resume and fresh-match paths: hidden once for the match, visible again for a new game.
+await w.showGameScreen(saved.state.players,saved.state.maxTurns,saved);await delay(400);w.gameOpeningComplete=true;w.MapOverviewControls.refresh();d.getElementById('overviewMapButton').click();await delay(100);check(d.getElementById('detailMapGuidance').hidden&&w.MapOverviewControls.isGuidanceDismissed(),'resume showed dismissed guidance');
+const fresh=players.map(p=>({...p,missions:undefined}));await w.showGameScreen(fresh,30);w.gameOpeningComplete=true;w.renderTurn();await delay(500);const newButton=d.getElementById('overviewMapButton'),newGuide=d.getElementById('detailMapGuidance');newButton.click();await wait(()=>!newGuide.hidden,'new game retained old dismissal');check(!button.isConnected&&d.querySelectorAll('#overviewMapButton').length===1,'old controls not disposed');
+d.querySelector('.hud-destination-icon').click();await delay(600);check(Math.abs(w.getMapZoomUI()-.8)<.00001,'boss icon did not restore normal zoom');const bossNode=d.querySelector('.map-node[data-square-id="'+w.eval('currentBossSquareId')+'"]');const bossRect=rect(bossNode),areaRect=rect(area.isConnected?area:d.querySelector('.map-area'));check(Math.abs(bossRect.x+bossRect.width/2-areaRect.x-areaRect.width/2)<2&&Math.abs(bossRect.y+bossRect.height/2-areaRect.y-areaRect.height/2)<2,'boss icon did not center boss');w.setMapZoomUI(.6);d.querySelector('.hud-destination-icon').click();await delay(100);check(Math.abs(w.getMapZoomUI()-.6)<.00001,'normal boss tap unexpectedly changed zoom');check(newGuide.hidden&&w.MapOverviewControls.isGuidanceDismissed(),'boss icon did not dismiss guidance');newButton.click();await delay(100);check(newGuide.hidden,'boss dismissal not retained');
+results.push({stage:'both-icons-dismiss-resume-new-match-cleanup'});stage='complete';
+}catch(error){failures.push(error.stack||String(error))}document.getElementById('report').textContent=JSON.stringify({stage,results,failures});document.body.dataset.complete='true';})();</script>

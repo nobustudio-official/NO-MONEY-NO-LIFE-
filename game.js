@@ -10883,6 +10883,17 @@ if (destinationButton) {
                 return;
             }
 
+            // Only the new full-map shortcut restores detail zoom. Other boss taps keep their existing pan.
+            if (window.MapOverviewControls?.isOverviewActive()) {
+                window.cancelMapCameraScroll?.();
+                window.settleMapZoomUI?.();
+                const focus = new AbortController();
+                avatarCameraFocus = focus;
+                for (const event of ['wheel', 'pointerdown']) mapArea.addEventListener(event, () => focus.abort(), {signal:focus.signal});
+                if (window.animateMapZoomResetUI?.(bossNode, focus)) return;
+                focus.abort();
+            }
+
             const mapRect =
                 mapArea.getBoundingClientRect();
 
@@ -11097,14 +11108,16 @@ window.Missions?.attach({
 });
 
 
-window.MapBossDistances?.attach({
+const mapViewContext = {
     players: () => players, activeIndex: () => currentPlayer, bossId: () => currentBossSquareId,
     icon: getPlayerCharacterIcon, distance: getShortestDistanceToBoss,
     isNormalMap: () => !localEnding && !window.TurnHandoff?.isActive() && !activeHatatakiFlow && !localMugging && !offlineFukubukuroEvent
         && !window.PonziPresentation?.isOpen() && !window.PonziRules?.pending({players,currentTurn,activePlayerIndex:currentPlayer,ponzi:offlinePonzi})
         && !(offlineUndergroundFlow && offlineUndergroundFlow.stage !== 'done') && !offlineImmunityExpiry
         && !offlineGuidebook?.view && !window.SpecialRewardRules.pending(offlineSpecialReward)
-});
+};
+window.MapBossDistances?.attach(mapViewContext);
+window.MapOverviewControls?.attach({ ...mapViewContext, guidanceDismissed: localResume?.camera?.detailMapGuidanceDismissed === true });
 
 
 // =========================

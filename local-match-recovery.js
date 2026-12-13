@@ -19,7 +19,8 @@
         // The empty board's temporary coordinates must not replace the saved camera.
         if (document.querySelector('.game-container')?.inert) return null;
         const area = document.querySelector('.game-screen .map-area');
-        return area ? { zoom: window.getMapZoomUI?.() ?? 0.8, left: area.scrollLeft, top: area.scrollTop } : null;
+        return area ? { zoom: window.getMapZoomUI?.() ?? 0.8, left: area.scrollLeft, top: area.scrollTop,
+            detailMapGuidanceDismissed: window.MapOverviewControls?.isGuidanceDismissed() === true } : null;
     }
     function choose(title, message, canResume) {
         const overlay = document.createElement('div'); overlay.className = 'local-resume-overlay';
