@@ -1822,6 +1822,15 @@ function showTurnSelectScreen(
         updateSetupPlayTimeEstimate(players.length, turns);
     };
     turnCountInput.addEventListener("input", refreshSetupTime);
+    gameContainer.querySelectorAll("[data-turn-step]").forEach(button => {
+        button.addEventListener("click", () => {
+            const current = Number(turnCountInput.value);
+            const base = Number.isFinite(current) ? Math.trunc(current) : Number(turnCountInput.defaultValue);
+            turnCountInput.value = String(Math.max(Number(turnCountInput.min),
+                Math.min(Number(turnCountInput.max), base + Number(button.dataset.turnStep))));
+            turnCountInput.dispatchEvent(new Event("input", { bubbles: true }));
+        });
+    });
     refreshSetupTime();
 
 

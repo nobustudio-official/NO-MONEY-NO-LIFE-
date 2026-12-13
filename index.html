@@ -18,7 +18,7 @@
         rel="stylesheet"
         href="style.css?v=image-callout-guard-20261212-1"
     >
-    <link rel="stylesheet" href="title-screen.css?v=pregame-portrait-layout-20261128-1">
+    <link rel="stylesheet" href="title-screen.css?v=turn-step-buttons-20261213-1">
     <link rel="stylesheet" href="shop-presentation.css?v=asset-purchase-button-font-20261212-1">
     <link rel="stylesheet" href="game-panels.css?v=asset-summary-two-lines-20261207-3">
     <link rel="stylesheet" href="common-announcements.css?v=landscape-852-baseline-20261127-1">
@@ -793,20 +793,19 @@
 
 
         <div class="turn-input-area">
-
-            <input
-                type="number"
-                id="turnCountInput"
-                min="1"
-                max="300"
-                step="1"
-                value="30"
-            >
-
-            <span class="turn-input-label">
-                ターン
-            </span>
-
+            <button type="button" class="turn-step-button" data-turn-step="-5" aria-label="5ターン減らす">−5</button>
+            <div class="turn-input-value">
+                <input
+                    type="number"
+                    id="turnCountInput"
+                    min="1"
+                    max="300"
+                    step="1"
+                    value="30"
+                >
+                <label class="turn-input-label" for="turnCountInput">ターン</label>
+            </div>
+            <button type="button" class="turn-step-button" data-turn-step="5" aria-label="5ターン増やす">＋5</button>
         </div>
 
         <div class="orientation-guide">
@@ -1888,7 +1887,7 @@
 <script src="map-boss-distances.js?v=1"></script>
 <link rel="stylesheet" href="map-overview-controls.css?v=20261213-1">
 <script src="map-overview-controls.js?v=20261213-1"></script>
-<script src="game.js?v=map-overview-controls-20261213-1"></script>
+<script src="game.js?v=turn-step-buttons-20261213-1"></script>
 <script src="map-front-name-override.js?v=1"></script>
 <script src="battle-effects.js?v=mobile-global-image-budget-1"></script>
 <script src="battle-effects/common.js"></script>
