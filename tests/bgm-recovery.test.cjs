@@ -67,6 +67,7 @@ test('boss arrival retries rejected playback on the next tap at the current slid
     await flush();
     reject(boss);
     f.run(bossArrival);
+    f.tick(500);
     await flush();
     assert.equal(f.context.gateShown, true);
     assert.equal(f.track('冒険').paused, true);
@@ -381,11 +382,11 @@ test('the actual offline boss aftermath returns straight to grassland before han
 });
 
 
-test('battle music interrupts a region fade immediately and cancels the queued region', async () => {
+test('battle music replaces a queued region using its own fade without letting the queued region play', async () => {
     const f=runtime();mapAudio(f,['grassland','capital']);
     f.run('MapAreaAudio.updateForPlayer(players[0],{immediate:true})');await flush();
     f.run('MapAreaAudio.updateForPlayer(players[1])');f.tick(200);
-    f.run('setupBossBattleBGM();MapAreaAudio.updateForPlayer(players[1])');await flush();f.tick(3000);
+    f.run('setupBossBattleBGM();MapAreaAudio.updateForPlayer(players[1])');await flush();f.tick(700);await flush();
     assert.equal(f.track('草原').paused,true);assert.equal(f.track('冒険').attempts,0);
     assert.equal(f.track('ボス戦').paused,false);assert.equal(f.track('ボス戦').attempts,1);
 });
@@ -413,10 +414,14 @@ test('pausing an area fade resumes its queued destination from the head, not its
     f.run('restoreArea()');await flush();assert.equal(f.track('冒険').attempts,1);assert.equal(f.track('冒険').currentTime,0);
 });
 
-test('every existing event-music setup still stops the previous BGM immediately and leaves SE alone', async () => {
+test('every existing event-music setup uses a 500ms fade, stops the previous track and leaves SE alone', async () => {
     const f=runtime(),effect=new f.context.Audio('sounds/keep-playing.mp3');await effect.play();effect.currentTime=2;
+    let clock=0,previous=null;
     for(const name of ['adventureBGM','townBGM','dividendBGM','grasslandBGM','desertBGM','volcanoBGM','forestBGM','snowBGM','ancientRuinsBGM','undergroundBGM','bossVictoryBGM','bossBattleBGM','maouFastBGM','maouFinalBGM','maouEndBGM']){
         f.run(`setupBGM(${name},null,()=>{})`);await flush();
+        const target=f.run(name);
+        if(previous){assert.equal(target.attempts,0,'event track started before the outgoing fade');f.tick(clock+250);assert.ok(previous.gain.value>0&&previous.gain.value<.1);f.tick(clock+=500);await flush();assert.equal(previous.paused,true);}
+        assert.equal(target.paused,false);assert.equal(target.gain.value,.1);previous=target;
         const states=f.run('Array.from(bgmStates,([audio,state])=>({audio,enabled:state.enabled}))');
         assert.equal(states.filter(s=>s.enabled&&!s.audio.paused).length,1);
         assert.equal(effect.paused,false);assert.equal(effect.attempts,1);assert.equal(effect.currentTime,2);
@@ -583,4 +588,104 @@ test('the ending final fade can intentionally pause the shared dividend track wi
     const f=runtime();f.run('startDividendBGM()');await flush();const audio=f.track('配当');audio.currentTime=25;
     f.run('setDividendBGMFade(0)');audio.pause();f.run('requestBGMRecovery("se-ended")');await flush();f.tap();await flush();
     assert.equal(audio.paused,true);assert.equal(audio.attempts,1);assert.equal(audio.currentTime,25);assert.equal(audio.gain.value,0);
+});
+
+
+for (const [symbol,name] of [['bossBattleBGM','ボス戦'],['dividendBGM','配当'],['bossVictoryBGM','凱旋'],['maouFastBGM','魔王-fast'],['maouFinalBGM','魔王-final'],['maouEndBGM','魔王-end']]) {
+    for (const protocol of ['https:','file:']) test(`${name} ${protocol} event tracks keep the silent seek gate until playback and head are ready`, async () => {
+        const f=runtime(protocol),audio=f.track(name);let position=10,finish;
+        audio.readyState=4;
+        Object.defineProperty(audio,'currentTime',{get:()=>position,set:value=>{position=value;audio.seeking=true}});
+        audio.load=()=>{audio.readyState=0;position=10};
+        audio.behavior=()=>{audio.paused=false;return new Promise(resolve=>finish=resolve)};
+        f.run(`setupBGM(${symbol},null,()=>{})`);
+        const silent=()=>assert.equal(audio.gain?.value??audio.volume,0,'incoming event track must stay silent before its seek completes');
+        silent();f.run('setBGMVolume(.3)');silent();
+        audio.readyState=1;audio.dispatchEvent(new Event('loadedmetadata'));assert.equal(position,0);silent();
+        audio.readyState=4;audio.dispatchEvent(new Event('canplay'));audio.dispatchEvent(new Event('playing'));silent();
+        audio.seeking=false;audio.dispatchEvent(new Event('seeked'));finish();await flush();
+        assert.equal(audio.muted,false);assert.equal(audio.gain?.value??audio.volume,.3);assert.equal(audio.attempts,1);
+    });
+}
+
+
+test('repeated boss requests during fade or loading do not restart or unmute the pending song', async()=>{
+    const f=runtime();f.run('transitionAreaBGM("grassland",0)');await flush();
+    const boss=f.track('ボス戦');let finish;boss.readyState=1;boss.seeking=true;
+    boss.behavior=()=>{boss.paused=false;return new Promise(resolve=>finish=resolve)};
+    f.run('setupBossBattleBGM()');f.tick(250);f.run('setupBossBattleBGM()');assert.equal(boss.attempts,0);
+    f.tick(500);assert.equal(boss.attempts,1);f.run('setupBossBattleBGM();setBGMVolume(.3)');assert.equal(boss.gain.value,0);
+    boss.readyState=4;boss.seeking=false;boss.dispatchEvent(new Event('seeked'));finish();await flush();
+    assert.equal(boss.gain.value,.3);boss.currentTime=12;f.run('setupBossBattleBGM()');assert.equal(boss.currentTime,12);assert.equal(boss.attempts,1);
+});
+
+test('a stopped event switch never starts later and does not block subsequent area music',async()=>{
+    const f=runtime();f.run('transitionAreaBGM("grassland",0)');await flush();
+    f.run('setupBossBattleBGM()');f.tick(250);f.run('stopAllBGM()');f.tick(1000);await flush();
+    assert.equal(f.track('ボス戦').attempts,0);f.run('transitionAreaBGM("forest",0)');await flush();
+    assert.equal(f.track('森').paused,false);assert.equal(f.track('森').gain.value,.1);
+});
+
+test('ending timeline alignment occurs only inside the silent preparation gate',async()=>{
+    const f=runtime(),audio=f.track('配当');let position=18,finish;
+    audio.duration=120;audio.readyState=4;
+    Object.defineProperty(audio,'currentTime',{get:()=>position,set:value=>{assert.equal(audio.gain?.value??audio.volume,0);position=value;audio.seeking=true}});
+    audio.load=()=>{audio.readyState=0;position=18};
+    audio.behavior=()=>{audio.paused=false;return new Promise(resolve=>finish=resolve)};
+    f.run('window.endingPosition=75;DividendBGMController.start({startAt:()=>window.endingPosition})');
+    audio.readyState=1;audio.dispatchEvent(new Event('loadedmetadata'));assert.equal(position,75);assert.equal(audio.gain.value,0);
+    audio.readyState=4;audio.seeking=false;audio.dispatchEvent(new Event('seeked'));finish();await flush();
+    assert.equal(audio.gain.value,.1);assert.equal(audio.attempts,1);
+    audio.pause();f.run('stopDividendBGM()');await flush();assert.equal(audio.paused,true);assert.equal(audio.gain.value,0);
+});
+
+for(const online of [false,true])test(`${online?'online':'local'} ending entry keeps timeline alignment without a direct audio play or seek`,()=>{
+    const source=read('ending-presentation.js');
+    const start=source.indexOf('        function startBGM() {'),end=source.indexOf('        function fadeBGM(',start);
+    let calls=0;
+    const audio={duration:120,play(){assert.fail('ending must not bypass the shared preparation gate')}};
+    const context={bgm:null,ending:{startedAt:1000},sync:online?{serverNow:()=>196000}:null,Date:{now:()=>196000},
+        window:{DividendBGMController:{start(options){calls++;assert.equal(options.startAt(audio),75);return audio}}},console};
+    vm.runInNewContext(source.slice(start,end)+';startBGM();startBGM();',context);
+    assert.equal(calls,1);assert.equal(context.bgm,audio);assert.equal(audio.currentTime,undefined);
+});
+
+
+test('ending alignment waits silently for a seekable range instead of accepting a clamped zero seek',async()=>{
+    const f=runtime(),audio=f.track('配当'),ranges=[];let position=10;
+    audio.readyState=4;audio.duration=120;
+    audio.seekable={get length(){return ranges.length},start:i=>ranges[i][0],end:i=>ranges[i][1]};
+    Object.defineProperty(audio,'currentTime',{get:()=>position,set:value=>{position=value;audio.seeking=true}});
+    audio.load=()=>{audio.readyState=0};
+    f.run('DividendBGMController.start({startAt:()=>75})');
+    audio.readyState=1;audio.dispatchEvent(new Event('loadedmetadata'));assert.equal(position,0,'must not issue an unseekable timeline seek');
+    audio.seeking=false;audio.readyState=4;audio.dispatchEvent(new Event('playing'));audio.dispatchEvent(new Event('seeked'));await flush();
+    assert.equal(audio.gain.value,0,'clamped zero must never become audible');
+    ranges.push([0,120]);audio.dispatchEvent(new Event('progress'));assert.equal(position,75);assert.equal(audio.gain.value,0);
+    audio.seeking=false;audio.dispatchEvent(new Event('seeked'));await flush();assert.equal(audio.gain.value,.1);
+});
+
+
+test('dividend presentation does not replace boss music that is still fading or loading',async()=>{
+    const f=runtime();f.run('transitionAreaBGM("grassland",0)');await flush();f.run('setupBossBattleBGM()');
+    const source=read('dividend-presentation.js'),start=source.indexOf(' function music(eventId) {'),end=source.indexOf(' window.DividendPresentation.show',start);
+    f.run('let musicEvent=null,dividendMusicStarted=false;'+source.slice(start,end)+';music("during-boss-fade");');
+    assert.equal(f.track('配当').attempts,0);assert.equal(f.run('requestedBGM===bossBattleBGM'),true);
+    f.tick(500);await flush();assert.equal(f.track('ボス戦').paused,false);
+});
+
+test('underground map restoration cancels queued boss music before returning to its area track',async()=>{
+    const f=runtime();f.run('transitionAreaBGM("grassland",0)');await flush();f.run('setupBossBattleBGM()');
+    const source=read('underground-ui.js'),start=source.indexOf('    function undergroundMusic(active, stage) {'),end=source.indexOf('    function changeArea(',start);
+    f.run('let lastMusic=null;const duelStages=[];const latest={undergroundFlow:{victory:false}};'+source.slice(start,end)+';undergroundMusic(true,"ready");');
+    await flush();f.tick(1000);await flush();assert.equal(f.track('ボス戦').attempts,0);assert.equal(f.track('地下').paused,false);
+});
+
+test('closing a boss destination notice cancels a queued victory track instead of letting it play later',async()=>{
+    const f=runtime();mapAudio(f,['grassland']);f.run('transitionAreaBGM("grassland",0)');await flush();
+    f.run('setupBGM(bossVictoryBGM,bossVictoryBGMGain,setBossVictoryBGMGain)');
+    const normalized=game.replace(/\r/g,'');
+    const start=normalized.indexOf('if (\n    !bossVictoryBGM.paused'),end=normalized.indexOf('// =========================\n// ボス撃破後など',start);
+    assert.ok(start>=0&&end>start);f.run(normalized.slice(start,end));await flush();f.tick(1000);await flush();
+    assert.equal(f.track('凱旋').attempts,0);assert.equal(f.track('草原').paused,false);
 });

@@ -60,7 +60,7 @@ function cancelBGMSwitch() {
 // Safari may otherwise expose the outgoing playback position in the new song.
 // Fade and pause the outgoing song before preparing the destination at zero.
 // This queue owns audio only; callers never wait for it to advance the game.
-function requestBGMSwitch(audio, { gainNode = null, gainSetter, areaKey = null, resume = false, duration = BGM_SWITCH_FADE_MS } = {}) {
+function requestBGMSwitch(audio, { gainNode = null, gainSetter, areaKey = null, resume = false, startAt = null, duration = BGM_SWITCH_FADE_MS } = {}) {
     resumeBGMContext();
     const state = bgmStates.get(audio);
     if (requestedBGM === audio && (bgmSwitch || state.enabled && (!audio.paused || pendingBGMPlayback?.audio === audio))) {
@@ -102,7 +102,7 @@ function requestBGMSwitch(audio, { gainNode = null, gainSetter, areaKey = null, 
         // Gate both native output and Web Audio BEFORE load(), seeking or play().
         // Reset the decoder after the old song stops, rather than reusing its
         // buffered playback position on Safari.
-        const startPosition = resume ? audio.currentTime : 0;
+        let startPosition = resume ? audio.currentTime : 0;
         audio.muted = true;
         silenceBGM(audio);
         audio.pause();
@@ -114,8 +114,18 @@ function requestBGMSwitch(audio, { gainNode = null, gainSetter, areaKey = null, 
             if (!current()) return;
             const metadataReady = typeof audio.readyState !== 'number' || audio.readyState >= 1;
             if (metadataReady && !cued) {
-                try { audio.currentTime = startPosition; } catch { return; }
-                cued = true;
+                try {
+                    if (startAt) {
+                        const position = Number(startAt(audio));
+                        startPosition = Number.isFinite(position) ? Math.max(0, position) : 0;
+                    }
+                    // Metadata can precede seekable data. A nonzero ending timeline seek
+                    // would otherwise be clamped to zero while appearing to succeed.
+                    const ranges = audio.seekable;
+                    const canSeek = !startAt || startPosition === 0 || !ranges || Array.from({length:ranges.length}, (_,i) => i)
+                        .some(i => startPosition >= ranges.start(i) && startPosition <= ranges.end(i));
+                    if (canSeek) { audio.currentTime = startPosition; cued = true; }
+                } catch { return; }
             }
             // Latch seek completion. Playback naturally advances beyond zero;
             // a delayed playing notification must not keep the song silent.
@@ -132,7 +142,7 @@ function requestBGMSwitch(audio, { gainNode = null, gainSetter, areaKey = null, 
             setBGMLevel(audio, currentBGMVolume * (audio === dividendBGM ? dividendBGMFadeMultiplier : 1));
         };
         const onStarted = () => { playbackReady = true; ready(); };
-        const events = ['loadedmetadata', 'loadeddata', 'seeked', 'canplay', 'playing', 'timeupdate'];
+        const events = ['loadedmetadata', 'loadeddata', 'seeked', 'canplay', 'canplaythrough', 'progress', 'durationchange', 'playing', 'timeupdate'];
         change.cleanup = () => {
             events.forEach(type => audio.removeEventListener?.(type, ready));
             if (state.onStarted === onStarted) state.onStarted = null;
@@ -287,20 +297,12 @@ adventureBGM.preload = "none";
 function setupBGM(
     bgm,
     gainNode,
-    gainSetter
+    gainSetter,
+    options = {}
 ) {
-    // Silence outgoing tracks before any context/source preparation can stall.
-    stopAllBGM();
-    bgm.preload = "auto";
-    const gain = setupBGMGain(bgm, gainNode);
-    if (gain) {
-        gainSetter(gain);
-        bgm.volume = 1;
-    }
-    setBGMLevel(bgm, currentBGMVolume);
-    bgm.currentTime = 0;
-    requestedBGM = bgm;
-    playBGM(bgm);
+    // Event music uses the same fade, decoder reset and silent seek gate as area music.
+    // No caller needs to wait for audio preparation to advance the game.
+    requestBGMSwitch(bgm, { gainNode, gainSetter, ...options });
 }
 
 // =========================
@@ -321,9 +323,11 @@ function setDividendBGMGain(gain) {
     dividendBGMGain = gain;
 }
 
-function startDividendBGM() {
+function startDividendBGM({ startAt = null } = {}) {
     dividendBGMFadeMultiplier = 1;
-    setupBGM(dividendBGM, dividendBGMGain, setDividendBGMGain);
+    // Ending entry may reuse the dividend song; align its timeline while output is still gated.
+    if (startAt) pauseBGM(dividendBGM);
+    setupBGM(dividendBGM, dividendBGMGain, setDividendBGMGain, { startAt });
     return dividendBGM;
 }
 
@@ -589,7 +593,7 @@ function stopAllBGM() {
 
 }
 
-// Region changes fade out first; event music keeps its immediate stop/start path.
+// Region and event requests share one guarded switch; explicit stops remain immediate.
 let activeAreaBGMKey = null;
 let requestedAreaBGMKey = null;
 let pausedAreaBGM = null;
@@ -654,6 +658,8 @@ function setBGMVolume(volume) {
     applyBGMSwitchMix?.();
 }
 
+// Scene guards must include music still fading/loading, not only already-playing media.
+window.isBGMRequested = audio => requestedBGM === audio;
 window.transitionAreaBGM = transitionAreaBGM;
 window.pauseAreaBGM = pauseAreaBGM;
 const bgmSlider = document.getElementById('bgmVolumeSlider');

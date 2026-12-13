@@ -173,7 +173,7 @@
         else if (key === 'bossBattle') setupBGM(bossBattleBGM, bossBattleBGMGain, setBossBattleBGMGain);
         else if (key === 'bossVictory') setupBGM(bossVictoryBGM, bossVictoryBGMGain, setBossVictoryBGMGain);
         else {
-            if (!bossBattleBGM.paused || !bossVictoryBGM.paused) stopAllBGM();
+            if (!bossBattleBGM.paused || !bossVictoryBGM.paused || window.isBGMRequested?.(bossBattleBGM) || window.isBGMRequested?.(bossVictoryBGM)) stopAllBGM();
             window.transitionAreaBGM?.(key, 0);
         }
     }

@@ -1051,7 +1051,7 @@ function showBossDestinationPopup(
 
 if (
     !bossVictoryBGM.paused ||
-    bossVictoryBGM.currentTime > 0
+    bossVictoryBGM.currentTime > 0 || window.isBGMRequested?.(bossVictoryBGM)
 ) {
 
     resumeMapBGM();
@@ -6871,7 +6871,7 @@ inventoryButton.disabled =
                 popup.classList.remove("boss-destination-popup", "boss-counter-popup");
                 const button = document.getElementById("eventPopupButton");
                 if (button) button.disabled = false;
-                if (wasBossDestination && (!bossVictoryBGM.paused || bossVictoryBGM.currentTime > 0)) {
+                if (wasBossDestination && (!bossVictoryBGM.paused || bossVictoryBGM.currentTime > 0 || window.isBGMRequested?.(bossVictoryBGM))) {
                     resumeMapBGM();
                 }
                 return;

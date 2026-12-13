@@ -138,18 +138,14 @@
         }
         function startBGM() {
             if (bgm) return;
-            bgm = window.DividendBGMController?.start() || null;
+            bgm = window.DividendBGMController?.start({
+                startAt: audio => !ending?.startedAt || !Number.isFinite(audio.duration) || audio.duration <= 0 ? 0
+                    : Math.max(0, ((sync?.serverNow?.() ?? Date.now()) - ending.startedAt) / 1000) % audio.duration
+            }) || null;
             if (!bgm) {
                 console.warn('[新・エンディング] 共通の配当BGM制御が利用できません。');
                 return;
             }
-            const alignMusic = () => {
-                if (!ending?.startedAt || !Number.isFinite(bgm?.duration) || bgm.duration <= 0) return;
-                bgm.currentTime = Math.max(0, ((sync?.serverNow?.() ?? Date.now()) - ending.startedAt) / 1000) % bgm.duration;
-            };
-            bgm.addEventListener('loadedmetadata', alignMusic, { once:true });
-            alignMusic();
-            bgm.play().catch(error => console.warn('[新・エンディング] BGMを再生できません:', error));
         }
         function fadeBGM(duration) {
             if (!bgm) return;

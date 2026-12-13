@@ -393,7 +393,7 @@
  function music(eventId) {
   if (musicEvent === eventId) return;
   musicEvent = eventId;
-  dividendMusicStarted = bossBattleBGM.paused;
+  dividendMusicStarted = bossBattleBGM.paused && !window.isBGMRequested?.(bossBattleBGM);
   if (!dividendMusicStarted) return;
   setupBGM(dividendBGM, dividendBGMGain, setDividendBGMGain);
  }
