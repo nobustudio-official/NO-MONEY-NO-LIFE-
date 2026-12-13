@@ -1103,3 +1103,35 @@
     .title-screen.is-setup[data-setup-stage="turns"] .turn-step-button { flex-basis: 64px; width: 64px; }
     .title-screen.is-setup[data-setup-stage="turns"] #turnCountInput { width: 108px; }
 }
+
+/* A secondary title-only link; absolute placement preserves the existing hero layout. */
+.title-screen #titleSurveyLink {
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 184px;
+    min-height: 46px;
+    padding: 10px 20px;
+    border: 1px solid #ffe3a0ad;
+    border-radius: 6px;
+    color: #fff0cb;
+    background: linear-gradient(110deg, #182137e8, #392a46e8);
+    box-shadow: 0 4px 14px #130c2540, inset 0 1px 0 #fff1c414;
+    text-decoration: none;
+    font: 700 15px/1.2 "Yu Gothic", Meiryo, sans-serif;
+    letter-spacing: .12em;
+    white-space: nowrap;
+    touch-action: manipulation;
+}
+.title-screen #titleSurveyLink:hover { border-color: #fff0bd; filter: brightness(1.12); }
+.title-screen #titleSurveyLink:focus-visible { outline: 2px solid #a9ddff; outline-offset: 4px; }
+.title-screen.is-setup #titleSurveyLink,
+.title-screen:has(#startButton[hidden]) #titleSurveyLink { display: none; }
+@media (max-height: 620px) {
+    .title-screen #titleSurveyLink { min-height: 42px; top: calc(100% + 12px); font-size: 14px; }
+}
