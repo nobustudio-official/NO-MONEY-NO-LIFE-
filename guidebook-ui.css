@@ -259,3 +259,29 @@
 #guidebookOfferPopup .guidebook-choices .br-card-slot:first-child { grid-column:1; }
 #guidebookOfferPopup .guidebook-choices .br-card-slot:last-child { grid-column:3; }
 #guidebookOfferPopup .guidebook-choices button { height:100%; min-height:0; animation:none; translate:none; }
+
+/* Turn-25 receipt only: the job frame and the boss receipt's compact card styling. */
+.special-reward-layer[data-view="special-reward-receive"] { display:block; padding:0; gap:0; }
+.special-reward-layer[data-view="special-reward-receive"] .special-reward-panel {
+    position:fixed; display:flex; flex-direction:column; align-self:stretch; align-content:normal;
+    gap:0; min-height:0; margin:0; overflow:hidden;
+}
+.special-reward-layer[data-view="special-reward-receive"] .special-reward-panel > .guidebook-heading {
+    flex:none; margin:0; padding-bottom:10px; font-size:20px; line-height:1.2; justify-content:center; color:#ffdc83;
+}
+.special-reward-layer[data-view="special-reward-receive"] .special-reward-cards {
+    position:absolute; left:0; right:0; display:grid; justify-content:center; align-content:center; justify-items:center;
+    gap:24px; min-height:0; overflow:hidden;
+}
+.special-reward-layer[data-view="special-reward-receive"] .special-reward-card {
+    --player-card-fitted-height:var(--special-reward-card-height, var(--player-card-height, 260px));
+    min-width:0; box-sizing:border-box; overflow:hidden; justify-content:center; gap:clamp(3px,.8vh,8px); padding:clamp(4px,1vh,9px);
+}
+.special-reward-layer[data-view="special-reward-receive"] .special-reward-card > * { flex-shrink:0; }
+.special-reward-layer[data-view="special-reward-receive"] .special-reward-card > img { width:clamp(30px,12vh,54px); height:clamp(30px,12vh,54px); }
+.special-reward-layer[data-view="special-reward-receive"] .bf-receipt-name { font-size:clamp(12px,2.8vh,17px); }
+.special-reward-layer[data-view="special-reward-receive"] .bf-total { font-size:clamp(15px,3.6vh,22px); white-space:nowrap; }
+.special-reward-layer[data-view="special-reward-receive"] .bf-action {
+    height:auto; min-height:0; padding:clamp(4px,.8vh,8px) clamp(6px,1vw,12px);
+    font:700 clamp(12px,2.8vh,15px) "Yu Gothic",sans-serif; line-height:normal;
+}

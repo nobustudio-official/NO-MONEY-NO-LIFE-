@@ -108,9 +108,9 @@ test('the real turn-25 gift delivers book 2 that can enter its trade flow', () =
     state.players[1].money = state.players[2].money = 200000;
     gifts.beginTurn(state, p => p.money);
     for (let page = 0; page < 3; page++) assert.equal(gifts.act(state, 'next', { page }), true);
-    for (const itemId of [33, 2]) { assert.equal(gifts.act(state, 'claim', { itemId }), true); assert.equal(gifts.completeClaim(state), true); }
+    for (const itemId of [33, 3]) { assert.equal(gifts.act(state, 'claim', { itemId }), true); assert.equal(gifts.completeClaim(state), true); }
     assert.equal(rules.registerSecondBook(state, 0), true); openTrade(state);
-    assert.deepEqual(state.players[0].inventory, [33, 2]);
+    assert.deepEqual(state.players[0].inventory, [33, 3]);
 });
 
 function gameRuntime() {
@@ -236,4 +236,30 @@ test('real turn-end handling expires both books in sequence without double-count
     assert.equal(endBooks(), false);
     assert.deepEqual(c.players.map(p => p.money), [100000, 100000, 100000]);
     assert.deepEqual(c.players[0].inventory, []);
+});
+test('the real special receipt displays and dispatches the green car, then closes after both rewards', async () => {
+    const ui = uiRuntime(), state = fixture(33);
+    state.players[0].inventory = [];
+    state.specialReward = { status: 'receiving', recipientIndex: 0, page: 2, claimed: [], claiming: null };
+    const context = { players: state.players, active: 0, icon: () => 'icon', control: true, turnKey: '25:0',
+        async dispatchGift(action, fields) { assert.equal(gifts.act(state, action, fields), true); } };
+    ui.api.renderSpecialReward(state.specialReward, context);
+    assert.deepEqual(ui.body.querySelectorAll('.bf-total').map(e => e.textContent), ['攻略本2', 'グリーン車']);
+    let buttons = ui.body.querySelectorAll('button');
+    await buttons[1].onclick(); await buttons[1].onclick();
+    assert.equal(state.specialReward.claiming, 3);
+    gifts.completeClaim(state); ui.api.renderSpecialReward(state.specialReward, context);
+    assert.equal(ui.body.querySelectorAll('button')[1].disabled, true);
+    await ui.body.querySelectorAll('button')[0].onclick(); gifts.completeClaim(state);
+    ui.api.renderSpecialReward(state.specialReward, context);
+    assert.deepEqual(state.players[0].inventory, [3, 33]);
+    assert.equal(ui.body.querySelector('.special-reward-layer'), null);
+});
+test('the receipt keeps a legacy paid transport card disabled', () => {
+    const ui = uiRuntime();
+    ui.api.renderSpecialReward({ status: 'receiving', claimed: [2], claiming: null },
+        { players: fixture(33).players, active: 0, icon: () => 'icon', control: true, turnKey: 'legacy', dispatchGift: async () => {} });
+    assert.equal(ui.body.querySelectorAll('button')[1].disabled, true);
+    assert.equal(ui.body.querySelectorAll('.special-reward-card')[1].classList.contains('is-claimed'), true);
+    ui.api.reset();
 });

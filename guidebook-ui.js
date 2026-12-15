@@ -28,7 +28,7 @@
         rejected: '申請を却下した！',
         expired: '攻略本は消失した！もう手に入らない！'
     };
-    let layer, key, gameScreen, stopHudTracking, stopChoiceTracking, stopFrameTracking, stopReadingTracking, stopOfferTracking, pending = false, withdrawalTimer, withdrawalBanner, currentWithdrawal;
+    let layer, key, gameScreen, stopHudTracking, stopChoiceTracking, stopFrameTracking, stopReadingTracking, stopOfferTracking, stopRewardTracking, pending = false, withdrawalTimer, withdrawalBanner, currentWithdrawal;
     const withdrawals = [];
     const formatGold = amount => amount.toLocaleString('ja-JP') + 'G';
     const make = (tag, cls, value) => {
@@ -53,6 +53,8 @@
         stopReadingTracking = null;
         stopOfferTracking?.();
         stopOfferTracking = null;
+        stopRewardTracking?.();
+        stopRewardTracking = null;
         stopHudTracking?.();
         stopHudTracking = null;
         layer?.remove();
@@ -128,6 +130,43 @@
             window.visualViewport?.removeEventListener('scroll', schedule);
         };
     }
+    // This tracker owns only the turn-25 receipt; other player-card layouts are untouched.
+    function placeSpecialReward(root, panel) {
+        const cards = panel.querySelector('.special-reward-cards');
+        const heading = panel.querySelector('.guidebook-heading');
+        const caption = root.querySelector('.telop-standard-frame') || root.querySelector('.special-reward-an02');
+        const screen = document.querySelector('.game-screen'), hud = screen?.querySelector('.game-hud');
+        if (!cards || !heading || !caption || !screen || !hud) return null;
+        let frameId = 0, stopped = false;
+        const update = () => {
+            frameId = 0;
+            if (stopped || layer !== root || !root.isConnected) return;
+            try { window.PlayerCardSize?.refresh(); }
+            catch (error) { console.warn('[特別アイテム贈呈] カード寸法を更新できません:', error); }
+            const frame = panel.getBoundingClientRect(), title = heading.getBoundingClientRect(), banner = caption.getBoundingClientRect();
+            if (!frame.width || !frame.height || !banner.height) return;
+            const shared = getComputedStyle(document.documentElement);
+            const width = Math.min(parseFloat(shared.getPropertyValue('--player-card-width')) || 135, (frame.width - 48) / 2);
+            const height = Math.min(parseFloat(shared.getPropertyValue('--player-card-height')) || 260, Math.max(0, banner.top - title.bottom - 16));
+            root.style.setProperty('--player-card-width', width + 'px');
+            root.style.setProperty('--special-reward-card-height', height + 'px');
+            Object.assign(cards.style, { top:(title.bottom-frame.top+8)+'px', bottom:(frame.bottom-banner.top+8)+'px',
+                gridTemplateColumns:`repeat(2, ${width}px)`, gridTemplateRows:height+'px' });
+        };
+        const schedule = () => { if (!stopped && !frameId) frameId = requestAnimationFrame(update); };
+        const observer = new ResizeObserver(schedule);
+        [panel, heading, caption, screen, hud].forEach(element => observer.observe(element));
+        window.addEventListener('resize', schedule, { passive:true });
+        window.visualViewport?.addEventListener('resize', schedule, { passive:true });
+        document.fonts?.ready.then(schedule);
+        update();
+        return () => {
+            stopped = true; observer.disconnect(); if (frameId) cancelAnimationFrame(frameId);
+            window.removeEventListener('resize', schedule);
+            window.visualViewport?.removeEventListener('resize', schedule);
+        };
+    }
+
     function fitReadingArt(root, panel) {
         const spread = panel.querySelector('.guidebook-spread'), copy = spread?.querySelector('.guidebook-copy'), book = spread?.querySelector('img');
         if (!copy || !book) return null;
@@ -512,15 +551,15 @@
         } else {
             panel.append(make('h2', 'guidebook-heading', '特別アイテム贈呈'));
             const cards = make('div', 'special-reward-cards');
-            const rewards = [
-                { id: 33, name: '攻略本2' },
-                { id: 2, name: 'タクシーチケット' }
-            ];
+            const rewards = [window.SpecialRewardRules?.BOOK_ID ?? 33, window.SpecialRewardRules?.GREEN_CAR_ID ?? 3]
+                .map(id => ({ id, name: ITEM_CONTENTS[id].name }));
+            const received = id => reward.claimed?.includes(id) || id === 3 && reward.claimed?.includes(2);
+            const receiving = id => reward.claiming === id || id === 3 && reward.claiming === 2;
             rewards.forEach(item => {
                 const card = make('article', 'bf-receipt-card special-reward-card');
                 card.append(image(icon(active)), make('strong', 'bf-receipt-name', players[active]?.name || ''), make('strong', 'bf-total', item.name));
                 const receive = button('受け取る', async () => {
-                    if (!control || pending || reward.claiming != null || reward.claimed?.includes(item.id)) return;
+                    if (!control || pending || reward.claiming != null || received(item.id)) return;
                     pending = true;
                     receive.disabled = true;
                     try {
@@ -529,10 +568,10 @@
                     catch (error) { receive.disabled = false; text.textContent = error.message || '受け取りを確認できませんでした。'; }
                     finally { pending = false; }
                 }, 'bf-action');
-                receive.disabled = !control || reward.claiming != null || reward.claimed?.includes(item.id);
+                receive.disabled = !control || reward.claiming != null || received(item.id);
                 card.append(receive);
-                if (reward.claimed?.includes(item.id)) card.classList.add('is-claimed');
-                else if (reward.claiming === item.id) card.classList.add('is-fading');
+                if (received(item.id)) card.classList.add('is-claimed');
+                else if (receiving(item.id)) card.classList.add('is-fading');
                 cards.append(card);
             });
             panel.append(cards);
@@ -542,7 +581,11 @@
         root.append(panel, banner);
         document.body.append(root);
         styleBanner(banner);
-        window.PlayerCardSize?.watch(root);
+        if (!isAnnouncement) {
+            window.Plane02Layout?.apply(panel, { once:true });
+            stopFrameTracking = window.Plane02Layout?.apply(panel);
+            stopRewardTracking = placeSpecialReward(root, panel);
+        }
         const screen = document.querySelector('.game-screen');
         if (screen && !screen.inert) { screen.inert = true; gameScreen = screen; }
         if (control) root.focus?.({ preventScroll: true });
