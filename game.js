@@ -2052,6 +2052,8 @@ function showGameScreen(
     let remainingSteps = 0;
     let currentTurn = 1;
     let offlineGuidebook = null;
+    let offlineSecondGuidebook = null;
+    let secondGuidebookWithdrawalsSeen = 0;
     let offlineGuidebookHistory = [];
     let offlineSpecialReward = null;
     let offlineImmunityExpiry = null;
@@ -2064,13 +2066,19 @@ function showGameScreen(
     let guidebookWithdrawalsSeen = 0;
     window.GuidebookUI.reset();
     const guidebookRequestButton = document.getElementById('guidebookRequestButton');
-    const offlineGuidebookState = () => {
+    const offlineGuidebookState = (itemId = null) => {
         if (offlineGuidebookHistory.length !== players.length) offlineGuidebookHistory = players.map(() => false);
+        const books = [offlineGuidebook, offlineSecondGuidebook].filter(Boolean);
+        const requestedItem = itemId ?? (guidebookDraft?.turnKey === `${currentTurn}:${currentPlayer}` ? guidebookDraft.itemId ?? 30 : null);
+        const selected = requestedItem != null ? (Number(requestedItem) === 33 ? offlineSecondGuidebook : offlineGuidebook)
+            : books.find(book => book.view)
+                || books.find(book => GuidebookRules.canApply({ players, activePlayerIndex: currentPlayer, guidebook: book }))
+                || offlineGuidebook || offlineSecondGuidebook;
         return {
             players, currentTurn, activePlayerIndex: currentPlayer, bossDefeatedCount,
             marketOutcomeAt18: window.OfflineDividends.marketOutcomeAt18?.() ?? null,
             marketEventTurn: window.OfflineDividends.marketEventTurn?.() ?? null,
-            guidebook: offlineGuidebook, guidebookHistory: offlineGuidebookHistory,
+            guidebook: selected, guidebookHistory: offlineGuidebookHistory,
             specialReward: offlineSpecialReward
         };
     };
@@ -2171,8 +2179,8 @@ function showGameScreen(
             if (!result.evaded) {
                 flow.destroyedItems.push(result.itemName);
                 updatePlayerStatusUI(targetResult.player);
-                if (Number(result.itemId) === GuidebookRules.ITEM_ID) {
-                    flow.guidebookCancellation = GuidebookRules.clearIfConfiscated(offlineGuidebookState()) || flow.guidebookCancellation;
+                if ([GuidebookRules.ITEM_ID, 33].includes(Number(result.itemId))) {
+                    flow.guidebookCancellation = GuidebookRules.clearIfConfiscated(offlineGuidebookState(Number(result.itemId))) || flow.guidebookCancellation;
                     if (flow.guidebookCancellation?.refunds.length) players.forEach(updatePlayerStatusUI);
                 }
             }
@@ -2250,9 +2258,9 @@ function showGameScreen(
     };
     const guidebookState = () => window.onlineGame?.isOnline ? window.onlineGame.sync?.state : offlineGuidebookState();
     const guidebookTurnKey = state => state.currentTurn + ':' + state.activePlayerIndex;
-    window.canReceiveGuidebook = () => GuidebookRules.canReceive(offlineGuidebookState());
+    window.canReceiveGuidebook = () => GuidebookRules.canReceive(offlineGuidebookState(30));
     window.claimOfflineGuidebook = index => {
-        const state = offlineGuidebookState();
+        const state = offlineGuidebookState(30);
         if (!GuidebookRules.claim(state, index)) return false;
         offlineGuidebook = state.guidebook;
         return true;
@@ -2373,9 +2381,12 @@ function showGameScreen(
     }
     function announceGuidebookWithdrawals(book) {
         const withdrawals = book?.withdrawals;
-        if (!withdrawals || withdrawals.length <= guidebookWithdrawalsSeen) return;
-        const unseen = withdrawals.slice(guidebookWithdrawalsSeen);
-        guidebookWithdrawalsSeen = withdrawals.length;
+        const second = GuidebookRules.itemIdFor(book) === 33;
+        const seen = second ? secondGuidebookWithdrawalsSeen : guidebookWithdrawalsSeen;
+        if (!withdrawals || withdrawals.length <= seen) return;
+        const unseen = withdrawals.slice(seen);
+        if (second) secondGuidebookWithdrawalsSeen = withdrawals.length;
+        else guidebookWithdrawalsSeen = withdrawals.length;
         window.GuidebookUI.announceWithdrawals(unseen, players, getPlayerCharacterIcon);
     }
     async function actOnGuidebook(action, fields, turnKey) {
@@ -2405,10 +2416,19 @@ function showGameScreen(
         catch (error) { showEventPopup('購入申請', error.message, () => {}, { sync: false }); }
         finally { openingGuidebookOffer = false; action.finish(); }
     };
-    window.chooseGuidebook = player => {
-        const state = guidebookState();
-        if (!state?.guidebook || state.guidebook.view || state.guidebook.ownerIndex !== currentPlayer || player !== players[currentPlayer]) return;
-        guidebookDraft = { kind: 'choice', turnKey: guidebookTurnKey(state) };
+    window.chooseGuidebook = (player, itemId = 30) => {
+        if (player !== players[currentPlayer]) return;
+        if (Number(itemId) === 33 && window.onlineGame?.isOnline) {
+            window.GuidebookUI.showSecondBook(players, currentPlayer, getPlayerCharacterIcon);
+            return;
+        }
+        const state = window.onlineGame?.isOnline ? guidebookState() : offlineGuidebookState(itemId);
+        if (Number(itemId) === 33) {
+            if (offlineGuidebookState().guidebook?.view || !GuidebookRules.registerSecondBook(state, currentPlayer)) return;
+            offlineSecondGuidebook = state.guidebook;
+        }
+        if (!state?.guidebook || state.guidebook.view || state.guidebook.ownerIndex !== currentPlayer) return;
+        guidebookDraft = { kind: 'choice', itemId: Number(itemId), turnKey: guidebookTurnKey(state) };
         syncOnlineScreenView('', player, 'close');
         renderGuidebook(state);
     };
@@ -2808,7 +2828,7 @@ function showGameScreen(
 
     function applyOfflineUnderground(state) {
         offlineUndergroundFlow = state.undergroundFlow;
-        GuidebookRules.clearIfConfiscated(offlineGuidebookState());
+        for (const itemId of [30, 33]) GuidebookRules.clearIfConfiscated(offlineGuidebookState(itemId));
         Object.entries(state.assetOwners).forEach(([id, owner]) => { ASSET_CONTENTS[id].owner = owner; });
         if (offlineUndergroundFlow) localSave?.checkpoint('underground');
         renderTurn();
@@ -4274,8 +4294,10 @@ function updatePlayerStatusUI(player) {
         return;
     }
     if (!window.onlineGame?.isOnline) {
-        const state = offlineGuidebookState();
-        if (GuidebookRules.withdrawUnfunded(state)) announceGuidebookWithdrawals(state.guidebook);
+        for (const itemId of [30, 33]) {
+            const state = offlineGuidebookState(itemId);
+            if (GuidebookRules.withdrawUnfunded(state)) announceGuidebookWithdrawals(state.guidebook);
+        }
     }
     // =========================
     // 上部バナー：現在プレイヤーのみ
@@ -10036,10 +10058,11 @@ function beginPlayerTurn(player) {
         if (lastStartedOnlineTurnKey === turnKey) return;
         lastStartedOnlineTurnKey = turnKey;
     } else if (!immunityPending) {
-        const guidebook = offlineGuidebookState();
+        let guidebook = offlineGuidebookState();
         window.SpecialRewardRules.beginTurn(guidebook, calculateTotalAssetValue);
         offlineSpecialReward = guidebook.specialReward;
-        GuidebookRules.beginTurn(guidebook);
+        for (const itemId of [30, 33]) GuidebookRules.beginTurn(offlineGuidebookState(itemId));
+        guidebook = offlineGuidebookState();
         if (window.SpecialRewardRules.pending(guidebook.specialReward)) {
             window.UndergroundUI?.suspend();
             renderGuidebook(guidebook);
@@ -10360,11 +10383,13 @@ function finishTurn(
         window.TurnHandoff.run(() => finishTurn(player, true));
         return;
     }
-    if (GuidebookRules.endTurn(guidebook)) {
-        window.UndergroundUI?.suspend();
-        renderTurn();
-        renderPlayers();
-        return;
+    for (const itemId of [30, 33]) {
+        if (GuidebookRules.endTurn(offlineGuidebookState(itemId))) {
+            window.UndergroundUI?.suspend();
+            renderTurn();
+            renderPlayers();
+            return;
+        }
     }
     const collapse = window.bridgeCollapseState;
     if (collapse && (collapse.ownerId != null
@@ -10424,7 +10449,7 @@ function finishTurn(
         // 次のターンへ
         // =========================
 
-        if (completedTurn >= maxTurns) GuidebookRules.refundOffers(guidebook);
+        if (completedTurn >= maxTurns) for (const itemId of [30, 33]) GuidebookRules.refundOffers(offlineGuidebookState(itemId));
         window.OfflineDividends.recordRound(players, completedTurn);
 
         currentTurn +=
@@ -10966,7 +10991,7 @@ function captureLocalMatch() {
             nextDiceAllSix: [...window.nextDiceAllSixPlayerIds], muggingPending: encodePlayer(window.offlineBridgeMuggingPending) },
         movement: { active: diceMovementState.active, isItemMovement: diceMovementState.isItemMovement,
             startPosition: diceMovementState.startPosition, history: diceMovementState.history.slice(), totalSteps: diceMovementState.totalSteps },
-        flows: { guidebook: offlineGuidebook, guidebookHistory: offlineGuidebookHistory,
+        flows: { guidebook: offlineGuidebook, secondGuidebook: offlineSecondGuidebook, secondGuidebookWithdrawalsSeen, guidebookHistory: offlineGuidebookHistory,
             specialReward: offlineSpecialReward, immunityExpiry: offlineImmunityExpiry, immunityReady: offlineImmunityReady,
             guidebookWithdrawalsSeen, guidebookDraft, underground: offlineUndergroundFlow,
             undergroundTurnKey: offlineUndergroundTurnKey, itemSealCheckKey: offlineItemSealCheckKey,
@@ -11003,7 +11028,8 @@ function restoreLocalMatch(saved) {
     const decodePlayer = event => event ? { ...event, player: players[event.playerIndex] } : null;
     window.offlineBridgeMuggingPending = decodePlayer(state.world.muggingPending);
     Object.assign(diceMovementState, state.movement, { player: state.movement.active ? players[currentPlayer] : null, autoMoving: false });
-    offlineGuidebook = flow.guidebook; offlineGuidebookHistory = flow.guidebookHistory || [];
+    offlineGuidebook = flow.guidebook; offlineSecondGuidebook = flow.secondGuidebook || null;
+    secondGuidebookWithdrawalsSeen = flow.secondGuidebookWithdrawalsSeen || 0; offlineGuidebookHistory = flow.guidebookHistory || [];
     offlineSpecialReward = flow.specialReward; offlineImmunityExpiry = flow.immunityExpiry; offlineImmunityReady = flow.immunityReady;
     guidebookWithdrawalsSeen = flow.guidebookWithdrawalsSeen || 0; guidebookDraft = flow.guidebookDraft;
     offlineUndergroundFlow = flow.underground; offlineUndergroundTurnKey = flow.undergroundTurnKey;
@@ -11057,7 +11083,7 @@ function resumeLocalStep(saved) {
         case 'guidebook':
             if (offlineSpecialReward?.claiming != null) window.SpecialRewardRules.completeClaim(offlineGuidebookState());
             if (offlineImmunityExpiry) { offlineImmunityReady = `${currentTurn}:${currentPlayer}`; walletAnnouncementsTurnKey = offlineImmunityReady; }
-            if (offlineSpecialReward?.status === 'complete' && !offlineGuidebook?.view && !offlineImmunityExpiry) beginPlayerTurn(player);
+            if (offlineSpecialReward?.status === 'complete' && !offlineGuidebookState().guidebook?.view && !offlineImmunityExpiry) beginPlayerTurn(player);
             else renderGuidebook(guidebookState());
             break;
         case 'ponzi': if (!window.startPonziTurn(player, () => beginPlayerTurn(player))) beginPlayerTurn(player); break;
@@ -11078,7 +11104,7 @@ if (!window.onlineGame?.isOnline && window.LocalMatchRecovery) {
             || window.TurnHandoff?.isActive() || activeHatatakiFlow || localMugging || offlineFukubukuroEvent
             || window.PonziPresentation?.isOpen() || window.PonziRules?.pending({ players, currentTurn, activePlayerIndex: currentPlayer, ponzi: offlinePonzi })
             || (offlineUndergroundFlow && offlineUndergroundFlow.stage !== 'done') || offlineImmunityExpiry
-            || offlineGuidebook?.view || window.SpecialRewardRules.pending(offlineSpecialReward)) return;
+            || offlineGuidebookState().guidebook?.view || window.SpecialRewardRules.pending(offlineSpecialReward)) return;
         const blocked = ['eventPopup', 'jobPopup', 'battlePopup', 'monsterChoicePopup', 'goldRoulette', 'itemRoulette', 'multiDiceRoulette', 'shopPopup', 'magicShopPopup', 'assetPurchasePopup', 'salePopup'];
         if (blocked.some(id => document.getElementById(id)?.style.display === 'block')) return;
         localSave?.checkpoint('ready');
@@ -11111,7 +11137,7 @@ window.Missions?.attach({
         && !inventoryButton.disabled && !window.TurnHandoff?.isActive() && !activeHatatakiFlow && !localMugging && !offlineFukubukuroEvent
         && !window.PonziPresentation?.isOpen() && !window.PonziRules?.pending({players,currentTurn,activePlayerIndex:currentPlayer,ponzi:offlinePonzi})
         && !(offlineUndergroundFlow && offlineUndergroundFlow.stage !== 'done') && !offlineImmunityExpiry
-        && !offlineGuidebook?.view && !window.SpecialRewardRules.pending(offlineSpecialReward),
+        && !offlineGuidebookState().guidebook?.view && !window.SpecialRewardRules.pending(offlineSpecialReward),
     save: () => localSave?.checkpoint(diceMovementState.active ? 'movement' : 'ready'),
     update: player => { updatePlayerStatusUI(player); renderPlayers(); }
 });
@@ -11123,7 +11149,7 @@ const mapViewContext = {
     isNormalMap: () => !localEnding && !window.TurnHandoff?.isActive() && !activeHatatakiFlow && !localMugging && !offlineFukubukuroEvent
         && !window.PonziPresentation?.isOpen() && !window.PonziRules?.pending({players,currentTurn,activePlayerIndex:currentPlayer,ponzi:offlinePonzi})
         && !(offlineUndergroundFlow && offlineUndergroundFlow.stage !== 'done') && !offlineImmunityExpiry
-        && !offlineGuidebook?.view && !window.SpecialRewardRules.pending(offlineSpecialReward)
+        && !offlineGuidebookState().guidebook?.view && !window.SpecialRewardRules.pending(offlineSpecialReward)
 };
 window.MapBossDistances?.attach(mapViewContext);
 window.MapOverviewControls?.attach({ ...mapViewContext, guidanceDismissed: localResume?.camera?.detailMapGuidanceDismissed === true });
@@ -12978,7 +13004,7 @@ function showInventoryPopup(
                     const playerIndex = players.indexOf(player);
                     const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
                     centerPlayerOnMap(playerIndex, window.TurnHandoff?.isBlack() || reducedMotion ? 'auto' : 'smooth', () => {
-                        window.GuidebookUI.showSecondBook(players, playerIndex, getPlayerCharacterIcon);
+                        window.chooseGuidebook(player, 33);
                     });
                     return;
                 }

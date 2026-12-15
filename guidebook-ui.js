@@ -4,6 +4,15 @@
     const closedBook = art + 'guidebook-closed.webp';
     const openBook = art + 'guidebook-open.webp';
     const guildStaffIcon = 'images/characters/npc/jobs/ギルド-店員-アイコン.webp';
+    function secondBookText() {
+        return [
+            'この攻略本は詐欺アイテムです。',
+            'まずは満足気なリアクションを取って、',
+            '有益な情報が書いてあった「ふり」をしましょう。',
+            'そしてこの中身のないアイテムを誰かに売るのです。',
+            'あなたの演技力が、他冒険者の購買力を掻き立てます。'
+        ];
+    }
     function bookText(outcome, eventTurn) {
         const inflation = outcome === 'boom';
         const turn = Math.max(1, Math.floor(Number(eventTurn) || 18));
@@ -188,7 +197,12 @@
         if (!view) { close(); showWithdrawal(); return; }
         const { players, active, book, icon, control, online, dispatch, back } = context;
         const kind = view.kind;
-        const viewKey = [context.turnKey, kind, view.page, control, book?.withdrawals?.length, context.marketOutcomeAt18, context.marketEventTurn].join(':');
+        const secondBook = Number(book?.itemId) === 33;
+        const bookLabel = secondBook ? '攻略本2' : '攻略本';
+        const eventSuffix = secondBook ? ':33' : '';
+        const viewMessages = secondBook ? { ...messages, intro: ITEM_CONTENTS[33].name + 'を使用した！',
+            offers: '攻略本2の購入申請が届いた！', expired: '攻略本2は消失した！もう手に入らない！' } : messages;
+        const viewKey = [context.turnKey, book?.itemId || 30, kind, view.page, control, book?.withdrawals?.length, context.marketOutcomeAt18, context.marketEventTurn].join(':');
         if (key === viewKey && layer?.isConnected) return;
         if (withdrawalBanner) {
             clearTimeout(withdrawalTimer);
@@ -205,7 +219,7 @@
         if (kind === 'offers') root.id = 'guidebookOffersPopup';
         if (kind === 'offer') root.id = 'guidebookOfferPopup';
         root.setAttribute('role', 'dialog');
-        root.setAttribute('aria-label', kind === 'immunity-expired' ? '無敵の加護' : '攻略本');
+        root.setAttribute('aria-label', kind === 'immunity-expired' ? '無敵の加護' : bookLabel);
         root.tabIndex = -1;
         const panel = make('div', 'guidebook-panel');
         panel.dataset.frameId = 'SP04';
@@ -222,7 +236,7 @@
                 if (action === 'apply') window.GameSE?.play('payment')?.catch(error => console.warn('[SE] 攻略本申請の支払い音を再生できません:', error));
                 if (action === 'reject') window.GameSE?.play('guidebookReject', {
                     shared: true,
-                    eventId: 'guidebook:reject:' + context.turnKey
+                    eventId: 'guidebook:reject:' + context.turnKey + eventSuffix
                 })?.catch(error => console.warn('[SE] 攻略本申請却下の音を再生できません:', error));
             } catch (error) {
                 notice.textContent = error.message || '通信状態を確認して、もう一度お試しください。';
@@ -271,30 +285,30 @@
             bookImage.className = 'guidebook-choice-book';
             choices.append(open, restore);
             panel.append(bookImage, choices);
-            announce('攻略本を開きますか？ ' + (online ? '他の冒険者からは中身は見えません。' : '他の冒険者から画面が見えない位置で開いてください。'), active);
+            announce(bookLabel + 'を開きますか？ ' + (online ? '他の冒険者からは中身は見えません。' : '他の冒険者から画面が見えない位置で開いてください。'), active);
         } else if (kind === 'reading') {
             if (control) {
                 const heading = make('header', 'guidebook-heading');
-                heading.append(make('h2', '', '攻略本'), button('閉じる', () => go('next', { view: kind }), 'mt-button item-exit-button'));
+                heading.append(make('h2', '', bookLabel), button('閉じる', () => go('next', { view: kind }), 'mt-button item-exit-button'));
                 const spread = make('div', 'guidebook-spread'), copy = make('div', 'guidebook-copy');
-                copy.append(...bookText(context.marketOutcomeAt18, context.marketEventTurn).map(line => make('p', '', line)));
-                spread.append(image(openBook, '攻略本の見開き'), copy);
+                copy.append(...(secondBook ? secondBookText() : bookText(context.marketOutcomeAt18, context.marketEventTurn)).map(line => make('p', '', line)));
+                spread.append(image(openBook, bookLabel + 'の見開き'), copy);
                 const body = make('div', 'guidebook-reading-body');
                 body.append(spread);
                 panel.append(heading, body);
             } else panel.hidden = true;
-            announce(messages.intro, active);
+            announce(viewMessages.intro, active);
             next();
         } else if (kind === 'intro') {
             const layout = make('div', 'guidebook-intro');
             const copy = make('div');
             const heading = make('header', 'guidebook-heading');
-            heading.append(make('h2', '', '攻略本の売買イベント発生'));
+            heading.append(make('h2', '', bookLabel + 'の売買イベント発生'));
             const detail = make('p', 'guidebook-trade-description');
             for (const line of [
-                '各冒険者は自分のターン開始時に攻略本の',
+                '各冒険者は自分のターン開始時に' + bookLabel + 'の',
                 '購入申請を行えます。購入申請のチャンス',
-                'は2回（2ターン）です。攻略本は、今から',
+                'は2回（2ターン）です。' + bookLabel + 'は、今から',
                 '3ターン後に消滅します。'
             ]) detail.append(make('span', 'guidebook-trade-line', line));
             const minimum = make('p', 'guidebook-trade-price', '最低価格：' + formatGold(GuidebookRules.MIN_PRICE));
@@ -304,12 +318,12 @@
             next(panel);
         } else if (kind === 'last-chance') {
             panel.hidden = true;
-            announce('攻略本の購入申請はこのターンで最後です。', null, guildStaffIcon);
+            announce(bookLabel + 'の購入申請はこのターンで最後です。', null, guildStaffIcon);
             next();
         } else if (kind === 'offer') {
             const seller = book.ownerIndex;
             const heading = make('header', 'guidebook-heading');
-            heading.append(make('h2', '', '攻略本の購入申請'));
+            heading.append(make('h2', '', bookLabel + 'の購入申請'));
             const route = make('div', 'guidebook-offer-route');
             const person = index => {
                 const portrait = image(icon(index));
@@ -377,7 +391,7 @@
             panel.append(heading, content, choices);
             announce('攻略本の購入申請を選択した！', active);
         } else if (kind === 'offers') {
-            panel.append(make('h2', 'guidebook-heading', '攻略本の購入申請'));
+            panel.append(make('h2', 'guidebook-heading', bookLabel + 'の購入申請'));
             const cards = make('div', 'guidebook-offer-list');
             for (const offer of book.offers) {
                 const player = players[offer.buyer], card = make('div', 'bf-receipt-card');
@@ -387,29 +401,29 @@
                 cards.append(card);
             }
             panel.append(cards, button('全て却下', () => go('reject'), 'mt-button guidebook-reject'));
-            announce(messages.offers, active);
+            announce(viewMessages.offers, active);
         } else {
             panel.hidden = true;
-            if (kind === 'expired') announce(messages.expired, view.owner);
+            if (kind === 'expired') announce(viewMessages.expired, view.owner);
             if (kind === 'immunity-expired') announce('無敵の加護の効果が切れた！', active);
             if (kind === 'rejected') {
                 if (Number(view.refundedCount) > 0 && Number(view.page) === 1) announce('購入できなかった申請者のゴールドは返金されました。', null, guildStaffIcon);
-                else announce(messages.rejected, active);
+                else announce(viewMessages.rejected, active);
             }
             if (kind === 'sold') {
                 if (Number(view.page) === 0) {
                     announce(players[view.seller].name + 'は' + formatGold(view.amount) + 'を手に入れた！', view.seller);
-                    window.GameSE?.play('moneyDisplay', { eventId: 'guidebook:sale:' + context.turnKey + ':' + view.page })?.catch(() => {});
+                    window.GameSE?.play('moneyDisplay', { eventId: 'guidebook:sale:' + context.turnKey + eventSuffix + ':' + view.page })?.catch(() => {});
                 } else if (Number(view.refundedCount) > 0 && Number(view.page) === 1) {
                     announce('購入できなかった申請者のゴールドは返金されました。', null, guildStaffIcon);
                 } else {
-                    announce(players[view.buyer].name + 'は攻略本を入手した！', view.buyer);
-                    window.GameSE?.play('itemObtain', { eventId: 'guidebook:sale:' + context.turnKey + ':' + view.page })?.catch(() => {});
+                    announce(players[view.buyer].name + 'は' + bookLabel + 'を入手した！', view.buyer);
+                    window.GameSE?.play('itemObtain', { eventId: 'guidebook:sale:' + context.turnKey + eventSuffix + ':' + view.page })?.catch(() => {});
                 }
             }
             if (kind === 'applied') {
                 const deposit = view.amount == null ? '' : ' 申請額の' + formatGold(view.amount) + 'を預かりました。';
-                announce(players[active].name + 'は攻略本の購入を申請した！' + deposit, active);
+                announce(players[active].name + 'は' + bookLabel + 'の購入を申請した！' + deposit, active);
             }
             next();
         }
@@ -437,7 +451,7 @@
         if (screen && !screen.inert) { screen.inert = true; gameScreen = screen; }
         if (kind === 'intro' && control) window.GameSE?.play('guidebookAnnouncement', {
             shared: true,
-            eventId: 'guidebook:trade-intro:' + context.turnKey
+            eventId: 'guidebook:trade-intro:' + context.turnKey + eventSuffix
         })?.catch(error => console.warn('[SE] 攻略本の売買案内:', error));
         if (control) root.focus?.({ preventScroll: true });
     }
@@ -581,13 +595,7 @@
             heading.append(make('h2', '', '攻略本2'), dismiss);
             const spread = make('div', 'guidebook-spread');
             const copy = make('div', 'guidebook-copy');
-            [
-                'この攻略本は詐欺アイテムです。',
-                'まずは満足気なリアクションを取って、',
-                '有益な情報が書いてあった「ふり」をしましょう。',
-                'そしてこの中身のないアイテムを誰かに売るのです。',
-                'あなたの演技力が、他冒険者の購買力を掻き立てます。'
-            ].forEach(line => copy.append(make('p', '', line)));
+            secondBookText().forEach(line => copy.append(make('p', '', line)));
             spread.append(image(openBook, '開いた攻略本2'));
             spread.append(copy);
             const body = make('div', 'guidebook-reading-body');

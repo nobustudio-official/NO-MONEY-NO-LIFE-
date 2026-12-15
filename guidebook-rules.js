@@ -5,8 +5,9 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
     'use strict';
     const ITEM_ID = 30, MIN_PRICE = 30000, PRICE_STEP = 5000, TURNS = 3, REQUEST_TURNS = 2;
-    const isBook = entry => Number(typeof entry === 'object' ? entry?.id : entry) === ITEM_ID;
-    const bookIndex = player => (player?.inventory || []).findIndex(isBook);
+    const itemIdFor = book => Number(book?.itemId) === 33 ? 33 : ITEM_ID;
+    const isBook = (entry, itemId = ITEM_ID) => Number(typeof entry === 'object' ? entry?.id : entry) === itemId;
+    const bookIndex = (player, itemId = ITEM_ID) => (player?.inventory || []).findIndex(entry => isBook(entry, itemId));
     const turnKey = state => state.currentTurn + ':' + state.activePlayerIndex;
     const remainingTurns = book => book?.remaining ? Math.max(...book.remaining) : null;
     const maxPrice = player => Math.floor(Number(player.money) / PRICE_STEP) * PRICE_STEP;
@@ -19,6 +20,14 @@
         (player.inventory ||= []).push(ITEM_ID);
         if (Array.isArray(state.guidebookHistory)) state.guidebookHistory[index] = true;
         state.guidebook = { ownerIndex: index, remaining: null, offers: [], view: null, lastEndedTurn: null };
+        return true;
+    }
+
+    // Book 2 uses the same trade rules with a separate, caller-owned state.
+    function registerSecondBook(state, index) {
+        if (index !== state.activePlayerIndex || bookIndex(state.players[index], 33) < 0) return false;
+        if (state.guidebook) return itemIdFor(state.guidebook) === 33 && state.guidebook.ownerIndex === index;
+        state.guidebook = { itemId: 33, ownerIndex: index, remaining: null, offers: [], view: null, lastEndedTurn: null };
         return true;
     }
 
@@ -45,7 +54,7 @@
 
     function clearIfConfiscated(state) {
         const book = state.guidebook;
-        if (book?.ownerIndex == null || bookIndex(state.players[book.ownerIndex]) >= 0) return null;
+        if (book?.ownerIndex == null || bookIndex(state.players[book.ownerIndex], itemIdFor(book)) >= 0) return null;
         const cancellation = book.remaining ? {
             ownerIndex: book.ownerIndex,
             refunds: book.offers.filter(offer => offer.prepaid).map(offer => ({ buyer: offer.buyer, amount: offer.amount }))
@@ -93,7 +102,7 @@
         book.remaining[state.activePlayerIndex] = Math.max(0, book.remaining[state.activePlayerIndex] - 1);
         if (book.requestRemaining) book.requestRemaining[state.activePlayerIndex] = Math.max(0, Number(book.requestRemaining[state.activePlayerIndex]) - 1);
         if (remainingTurns(book) > 0) return false;
-        const owner = book.ownerIndex, index = bookIndex(state.players[owner]);
+        const owner = book.ownerIndex, index = bookIndex(state.players[owner], itemIdFor(book));
         if (index >= 0) state.players[owner].inventory.splice(index, 1);
         book.ownerIndex = null;
         refundOffers(state);
@@ -106,7 +115,7 @@
         if (!book || !player) return false;
         const view = book.view;
         if (action === 'read') {
-            if (view || book.ownerIndex !== index || bookIndex(player) < 0 || player.itemSealedThisTurn || player.underground) return false;
+            if (view || book.ownerIndex !== index || bookIndex(player, itemIdFor(book)) < 0 || player.itemSealedThisTurn || player.underground) return false;
             book.view = { kind: 'reading' };
         } else if (action === 'offer') {
             if (!canApply(state)) return false;
@@ -125,13 +134,13 @@
             if (view?.kind !== 'offers' || book.ownerIndex !== index) return false;
             if (action === 'sell') {
                 const offer = book.offers.find(row => row.buyer === payload.buyer);
-                const buyer = offer && state.players[offer.buyer], item = bookIndex(player);
+                const buyer = offer && state.players[offer.buyer], item = bookIndex(player, itemIdFor(book));
                 if (!buyer || item < 0 || (!offer.prepaid && buyer.money < offer.amount)) return false;
                 player.money += offer.amount;
                 if (!offer.prepaid) buyer.money -= offer.amount;
                 player.inventory.splice(item, 1);
-                (buyer.inventory ||= []).push(ITEM_ID);
-                if (Array.isArray(state.guidebookHistory)) state.guidebookHistory[offer.buyer] = true;
+                (buyer.inventory ||= []).push(itemIdFor(book));
+                if (itemIdFor(book) === ITEM_ID && Array.isArray(state.guidebookHistory)) state.guidebookHistory[offer.buyer] = true;
                 book.ownerIndex = offer.buyer;
                 const refundedCount = refundOffers(state, offer);
                 book.view = { kind: 'sold', seller: index, buyer: offer.buyer, amount: offer.amount, refundedCount, page: 0 };
@@ -154,6 +163,6 @@
         return true;
     }
 
-    return Object.freeze({ ITEM_ID, MIN_PRICE, PRICE_STEP, REQUEST_TURNS, isBook, canReceive, claim, canApply,
+    return Object.freeze({ ITEM_ID, MIN_PRICE, PRICE_STEP, REQUEST_TURNS, isBook, itemIdFor, registerSecondBook, canReceive, claim, canApply,
         remainingTurns, maxPrice, clearIfConfiscated, withdrawUnfunded, refundOffers, beginTurn, endTurn, act });
 });
