@@ -67,10 +67,12 @@
         const p = (time - timing.impact) / spell.tailMs;
         if (p < 0 || p >= 1) return;
         const scale = scene.unit / 48 * (spell.size / 100);
-        const y = scene.to.y;
+        // Keep the whole strike and discharge on the target's ground anchor.
+        const impact = scene.targetGround || scene.to;
+        const y = impact.y;
         ctx.save();
         try {
-            ctx.translate(scene.to.x, y);
+            ctx.translate(impact.x, y);
             ctx.scale(scale, scale);
             ctx.globalCompositeOperation = "lighter";
             const opacity = ctx.globalAlpha;

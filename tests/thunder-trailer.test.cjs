@@ -50,21 +50,21 @@ function recordingContext() {
     };
 }
 
-test('all six bolts come from above the target and never travel from the caster', () => {
+test('all six bolts converge on the target feet and never travel from the caster', () => {
     const { effects } = runtime();
     const spell = effects.getSpell(3), timing = effects.getTiming(3);
     const ctx = recordingContext();
     // No caster position is needed, even when the target changes sides.
     for (const x of [300, 80]) {
-        const scene = { to: { x, y: 130 }, unit: 10 };
+        const scene = { to: { x, y: 130 }, targetGround: { x, y: 185 }, unit: 10 };
         const paint = t => effects.effects[spell.effect](ctx, scene, t, spell, timing);
         for (const t of [0, timing.release, timing.impact - 1, timing.duration]) paint(t);
         assert.equal(ctx.origins.length, 0);
         paint(timing.impact);
-        assert.deepEqual(ctx.origins, [[x, 130]]);
+        assert.deepEqual(ctx.origins, [[x, 185]]);
         for (let i = 0; i < 6; i++) {
             const bolt = ctx.lines.slice(18 * i, 18 * (i + 1));
-            assert.ok(bolt[0][1] <= -130);
+            assert.ok(bolt[0][1] <= -185);
             assert.ok(bolt.every(([, y1, , y2]) => y1 < y2));
             assert.ok(Math.abs(bolt.at(-1)[2]) < 16);
             assert.equal(bolt.at(-1)[3], 0);
@@ -109,11 +109,11 @@ test('battle clock triggers one impact, cleans up and honours reduced motion', a
     assert.equal(ctx.origins.length, 1); // casting circle only
     advance(1600);
     assert.equal(hits, 1);
-    assert.deepEqual(ctx.origins.at(-1), [300, 104]);
+    assert.deepEqual(ctx.origins.at(-1), [300, 192]);
     nodes['.battle-field'].getBoundingClientRect = box(0, 600).getBoundingClientRect;
     nodes['[data-battle-actor="enemy"] img'] = box(430, 100);
     advance(1700);
-    assert.deepEqual(ctx.origins.at(-1), [480, 104]);
+    assert.deepEqual(ctx.origins.at(-1), [480, 192]);
     advance(2530);
     assert.equal((await first).cancelled, false);
     assert.equal(frame, null);
@@ -132,4 +132,13 @@ test('battle clock triggers one impact, cleans up and honours reduced motion', a
     advance(4170);
     assert.equal((await reduced).cancelled, false);
     player.destroy();
+});
+
+test('legacy scenes without a ground anchor retain a usable impact point', () => {
+    const { effects } = runtime();
+    const spell = effects.getSpell(3), timing = effects.getTiming(3), ctx = recordingContext();
+    effects.effects[spell.effect](ctx, { to: { x: 300, y: 130 }, unit: 10 }, timing.impact, spell, timing);
+    assert.deepEqual(ctx.origins, [[300, 130]]);
+    assert.equal(ctx.lines.length, 6 * 18 + 51);
+    assert.equal(ctx.depth, 0);
 });
