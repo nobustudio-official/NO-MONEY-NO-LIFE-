@@ -266,6 +266,7 @@
         banner.dataset.frameId = 'AN02';
         banner.setAttribute('aria-live', 'polite');
         const notice = make('p', 'guidebook-notice');
+        let cpuApply = null;
         const go = async (action, fields = {}) => {
             if (!control || pending || layer !== root) return;
             pending = true;
@@ -326,6 +327,7 @@
             panel.append(bookImage, choices);
             announce(bookLabel + 'を開きますか？ ' + (online ? '他の冒険者からは中身は見えません。' : '他の冒険者から画面が見えない位置で開いてください。'), active);
         } else if (kind === 'reading') {
+            if (control && window.CpuRules?.isCpu(players[active])) window.CpuStrategy?.learnBook(players[active],book?.itemId||30,context);
             if (control && !window.CpuRules?.isCpu(players[active])) {
                 const heading = make('header', 'guidebook-heading');
                 heading.append(make('h2', '', bookLabel), button('閉じる', () => go('next', { view: kind }), 'mt-button item-exit-button'));
@@ -404,6 +406,11 @@
             amount.onchange = () => { if (!pending && control) setAmount(amount.value.replace(/,/g, '')); else setAmount(selectedAmount); };
             slider.oninput = () => { if (!pending && control) setAmount(slider.value); else setAmount(selectedAmount); };
             setAmount(selectedAmount);
+            cpuApply = () => {
+                const bid=window.CpuStrategy?.bookBid(players[active],book,active)||0;
+                if(!bid||!canAfford)return go('cancelOffer');
+                setAmount(bid);return go('apply',{amount:selectedAmount});
+            };
             controls.append(step('−', -1), amount, step('＋', 1));
             amountPanel.append(controls, slider);
             form.onsubmit = event => {
@@ -495,7 +502,7 @@
 
         window.CpuController?.bind(root,active,()=>({kind:'guidebook',key:viewKey,choices:pending||!control?[]:
             kind==='choice'?[{id:'read',run:()=>go('read')}]:
-            kind==='offer'?[{id:'decline',run:()=>go('cancelOffer')}]:
+            kind==='offer'?(cpuApply&&window.CpuStrategy?.bookBid(players[active],book,active)>0?[{id:'apply',run:cpuApply}]:[{id:'decline',run:()=>go('cancelOffer')}]):
             kind==='offers'?(book.offers.filter(o=>o.prepaid||players[o.buyer].money>=o.amount).sort((a,b)=>b.amount-a.amount).slice(0,1).map(o=>({id:'sell',run:()=>go('sell',{buyer:o.buyer})})).concat([{id:'reject',priority:-10,run:()=>go('reject')}])):
             [{id:'next',run:()=>go('next',{view:kind,page:view.page})}]
         }),{priority:140});

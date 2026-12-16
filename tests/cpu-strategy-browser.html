@@ -1,0 +1,39 @@
+<!doctype html><meta charset="utf-8"><title>CPU strategic decisions</title><pre id="report"></pre><iframe id="fixture" style="width:852px;height:393px;border:0"></iframe><script>
+(async()=>{
+ const frame=document.getElementById('fixture'),results=[],failures=[],wait=ms=>new Promise(r=>setTimeout(r,ms));let w,d,version=0;
+ const assert=(v,m)=>{if(!v)throw Error(m);};
+ try{
+ await new Promise(r=>{frame.onload=r;frame.src='../index.html?cpu-strategy-test';});w=frame.contentWindow;d=w.document;await w.localMatchRecoveryReady;w.HTMLMediaElement.prototype.play=()=>Promise.resolve();w.renderGameTemplate('mainGameTemplate',d.querySelector('.game-container'));
+ const players=w.players=[0,1].map(i=>({name:'P'+i,characterId:i+1,controlType:i?'human':'cpu',money:300000,inventory:[],assets:[],magic:[1]})),p=players[0];w.getCurrentPlayerIndex=()=>0;w.getCurrentTurn=()=>10;
+ const icon=i=>w.eval('PLAYER_CONTENTS')[i+1].icon;
+ function config(multiplier=1){w.CpuStrategy.attach({turn:()=>10,maxTurns:()=>40,marketExponent:()=>Math.log2(multiplier),assets:()=>({1:{price:30000,yield:10}}),boxes:()=>({}),assetValue:()=>0});}
+ function driver(){return w.CpuController.create({players:()=>players,activeIndex:()=>0,stamp:()=>String(version)},{rules:w.CpuRules,delay:1});}
+ async function until(test,run,label,ms=4000){const began=Date.now();while(!test()&&Date.now()-began<ms){run.tick();await wait(10);}assert(test(),label+' '+JSON.stringify(run.inspect()));}
+ async function check(name,test){version++;try{await test();results.push(name);}catch(e){failures.push(name+': '+e.message);}finally{w.GuidebookUI.close();w.UndergroundUI.suspend();for(const id of ['assetPurchasePopup','salePopup','shopPopup']){const node=d.getElementById(id);if(node)node.style.display='none';}delete p.underground;delete p.cpuPlan;delete p.cpuKnowledge;config();}document.getElementById('report').textContent=JSON.stringify({complete:false,results,failures});}
+ await check('real asset panel rejects an affordable-looking asset outside the CPU budget',async()=>{
+  config();p.money=100000;p.assets=[];let bought=0,closed=0;const run=driver();w.AssetShopUI.render({player:p,playerIndex:0,assets:[{id:1,name:'test',price:60000,yield:50,owner:null}],title:'資産店',canPurchase:true,ownerIcon:icon,onBuy:()=>bought++,onClose:()=>closed++,suppressGreeting:true});await until(()=>closed===1,run,'asset panel did not close');run.dispose();assert(bought===0&&p.money===100000,'CPU spent outside budget');
+ });
+ await check('discounted real asset panel purchases once, while owned assets are skipped',async()=>{
+  config(.5);p.money=100000;let bought=0,closed=0;const asset={id:1,name:'test',price:30000,yield:50,owner:null},run=driver();const render=()=>w.AssetShopUI.render({player:p,playerIndex:0,assets:[asset],title:'資産店',canPurchase:true,ownerIcon:icon,onBuy:()=>{bought++;asset.owner=0;p.assets=[1];p.money-=30000;render();return true;},onClose:()=>closed++,suppressGreeting:true,preserveOpenState:true});render();await until(()=>closed===1,run,'discount purchase did not finish');run.dispose();assert(bought===1&&p.money===70000,'asset bought twice or wrong price');
+ });
+ await check('inflation curbs spending in the existing asset panel',async()=>{
+  config(1.5);p.money=100000;p.assets=[];let bought=0,closed=0;const run=driver();w.AssetShopUI.render({player:p,playerIndex:0,assets:[{id:1,name:'test',price:40000,yield:50,owner:null}],title:'資産店',canPurchase:true,ownerIcon:icon,onBuy:()=>bought++,onClose:()=>closed++,suppressGreeting:true});await until(()=>closed===1,run,'inflation panel did not close');run.dispose();assert(bought===0,'inflation budget ignored');
+ });
+ await check('asset sale navigation and one sale reuse existing panel callbacks',async()=>{
+  config(1.5);p.money=10000;p.assets=[1];let sold=0,closed=0,navigation=0;const run=driver();const sale=()=>{navigation++;w.GamePanels.show({id:'salePopup',listId:'saleList',closeId:'saleCloseButton',player:p,playerIndex:0,kind:'sale-assets',title:'資産売却',voice:false,feedback:false,canAct:()=>true,rows:()=>p.assets.length?[{key:'asset:1',name:'test',values:['45,000G'],cpu:{sellAsset:true,assetId:1},action:()=>{sold++;p.money+=45000;p.assets=[];return true;}}]:[],onClose:()=>closed++});d.getElementById('assetPurchasePopup').style.display='none';};w.AssetShopUI.render({player:p,playerIndex:0,assets:[],title:'資産店',canPurchase:true,ownerIcon:icon,onBuy:()=>{},onClose:()=>closed++,headerAction:{label:'売却',onClick:sale},suppressGreeting:true});await until(()=>closed===1,run,'sale did not finish');run.dispose();assert(navigation===1&&sold===1&&p.money===55000,'sale repeated or wrong balance');
+ });
+ await check('CPU book offer uses the existing apply path once with a prepaid balance',async()=>{
+  config();p.money=300000;p.assets=[];let applied=0;const state={players,currentTurn:10,activePlayerIndex:0,guidebook:{ownerIndex:1,remaining:[3,3],requestRemaining:[2,2],offers:[],view:{kind:'offer'}}};const run=driver();const render=()=>w.GuidebookUI.render(state.guidebook.view,{players,active:0,book:state.guidebook,control:true,icon,turnKey:'10:0',dispatch:async(action,fields)=>{assert(w.GuidebookRules.act(state,action,fields),'guidebook action rejected');if(action==='apply')applied++;if(state.guidebook.view)render();else w.GuidebookUI.close();}});render();await until(()=>state.guidebook.view==null,run,'offer did not close');for(let i=0;i<5;i++)run.tick();run.dispose();assert(applied===1&&p.money===270000&&state.guidebook.offers.length===1,'book paid twice');
+ });
+ await check('CPU learns only its own reading; human and observer screens do not leak forecasts',async()=>{
+  config();const read=(active,control)=>w.GuidebookUI.render({kind:'reading'},{players,active,book:{ownerIndex:active,itemId:30},control,icon,turnKey:'read:'+version+':'+active+':'+control,marketOutcomeAt18:'crash',marketEventTurn:12,dispatch:()=>{},back:()=>{}});
+  read(1,true);assert(players[1].cpuKnowledge==null,'human memory mutated');w.GuidebookUI.close();read(0,false);assert(p.cpuKnowledge==null,'observer learned private information');w.GuidebookUI.close();read(0,true);assert(p.cpuKnowledge.forecast.kind==='crash','own book not learned');assert(!d.body.textContent.includes('価格が半分'),'private book text rendered for others');
+ });
+ await check('human book amount form remains manually operable without CPU action',async()=>{
+  config();players[1].money=100000;let action=null;const run=driver();w.GuidebookUI.render({kind:'offer'},{players,active:1,book:{ownerIndex:0,remaining:[3,3]},control:true,icon,turnKey:'human-offer',dispatch:async(a,args)=>{action={a,args};}});for(let i=0;i<5;i++){run.tick();await wait(10);}assert(action==null,'CPU operated human offer');const input=d.querySelector('#guidebookOfferForm .mt-amount');input.value='45000';input.onchange();d.getElementById('guidebookOfferForm').onsubmit({preventDefault(){}});await wait(10);run.dispose();assert(action.a==='apply'&&action.args.amount===45000,'human amount controls changed');
+ });
+ await check('underground UI sends a full legal destination to pick up the visible memo',async()=>{
+  config();p.underground={position:0,penica:150000,turns:3,hasLost:true,memo:false,memoTile:4};const state={players,activePlayerIndex:0,currentTurn:3,matchPhase:'playing',undergroundFlow:{playerIndex:0,turnKey:'3:0',step:0,stage:'choose',page:0,remaining:4,move:4,moveHistory:[0]}};let action;const run=driver();w.UndergroundUI.render(state,true,payload=>{action=payload.action;assert(w.UndergroundRules.act(state,payload,{},()=>0),'destination rejected');w.UndergroundUI.suspend();});await until(()=>action!=null,run,'CPU did not choose memo route');run.dispose();assert(action==='destination:4'&&state.undergroundFlow.stage==='moving','CPU did not choose a legal memo endpoint');
+ });
+ }catch(e){failures.push(e.stack||String(e));}document.getElementById('report').textContent=JSON.stringify({complete:true,results,failures});
+})();</script>

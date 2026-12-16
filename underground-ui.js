@@ -669,8 +669,13 @@
         if(!flow)return null;
         const key=[flow.stage,flow.page,flow.step].join(':');
         if(!owner||busy||areaTransitionPending)return {owner:latest.activePlayerIndex,key,choices:[]};
+        if(flow.stage==='choose'&&window.CpuRules?.undergroundDestination){
+            const target=window.CpuRules.undergroundDestination(flow,player.underground,rules);
+            return {kind:'underground',owner:latest.activePlayerIndex,key,choices:target==null?[]:[{id:'destination:'+target,run:()=>click('destination:'+target)}]};
+        }
+        const foremanAction=window.CpuRules?.foremanChoice(player?.underground);
         const choices=[...root.querySelectorAll('[data-action]')].filter(button=>window.CpuController.visible(button)&&!button.disabled).map(button=>({
-            id:button.dataset.action,priority:button.dataset.action==='decline'?10:button.dataset.action==='challenge'&&player?.underground?.memo?30:0,
+            id:button.dataset.action,priority:flow.stage==='offer'?(button.dataset.action===foremanAction?30:-10):0,
             run:()=>click(button.dataset.action)
         }));
         if(flow.stage==='roll')choices.push({id:'roll',run:()=>click()});

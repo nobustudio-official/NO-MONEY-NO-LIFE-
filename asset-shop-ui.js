@@ -8,7 +8,7 @@
    resetOnOpen:!preserveOpenState,
    onView:panel=>window.syncOnlineScreenView?.('asset-purchase',player,'open',{panel,suppressGreeting}),
    rows:()=>assets.filter(Boolean).sort(compareAssetPurchaseOrder)
-    .map(asset=>({key:'asset:'+asset.id,name:asset.name,cpu:{price:Number(asset.price),purchase:true,priority:50},values:[Number(asset.price).toLocaleString('ja-JP')+'G',asset.yield+'％'],classes:['gp-price','gp-yield'],
+    .map(asset=>({key:'asset:'+asset.id,name:asset.name,cpu:{price:Number(asset.price),purchase:true,category:'asset',yield:Number(asset.yield),priority:50},values:[Number(asset.price).toLocaleString('ja-JP')+'G',asset.yield+'％'],classes:['gp-price','gp-yield'],
      owner:asset.owner==null?null:ownerIcon(asset.owner),disabled:asset.owner!=null||player.money<asset.price,
      label:asset.owner!=null?(Number(asset.owner)===playerIndex?'所有済み':'売却済み'):player.money<asset.price?'資金不足':'購入',
      action:button=>onBuy(asset.id,button)}))});

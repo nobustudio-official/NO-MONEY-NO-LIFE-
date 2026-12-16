@@ -95,6 +95,7 @@
             hint:category==='asset'?'':'選択すると、売却対象の説明が表示されます。',
             onView:panel=>runtime.sync(screenType,player,'open',{category,panel}),onClose:openReturn,
             rows:()=>rowList().map(row=>row.section?row:{key:row.key,name:row.name,leading:row.leading,description:category==='asset'?'':row.description,
+                cpu:category==='asset'?{sellAsset:true,assetId:Number(row.id)}:undefined,
                 values:category==='asset'?[f(row.price)+'G',row.yield+'％']:[f(row.price)+'G'],classes:category==='asset'?['gp-price','gp-yield']:['gp-price'],label:row.sellable===false?'売却不可':'売却',
                 disabled:row.sellable===false||pendingSales.has(pendingKey(row.key)),action:async()=>{
                     if(saleActionBusy||row.sellable===false)return false;
@@ -222,7 +223,7 @@
                     for(const contentId of contents){
                         const product=catalog[contentId],known=category==='magic'&&(player.magic||[]).some(id=>Number(id)===Number(contentId));
                         const price=category==='power'?product.price:marketPrice(product.price);
-                        result.push({key:category+':'+contentId,name:product.name||product.effect,cpu:{price,purchase:true,priority:category==='power'?20:category==='magic'?30:10,useful:category!=='item'||!(player.inventory||[]).some(entry=>Number(getInventoryItemId(entry))===Number(contentId))},values:[f(price)+'G'],disabled:known||player.money<price,
+                        result.push({key:category+':'+contentId,name:product.name||product.effect,cpu:{price,purchase:true,category,priority:category==='power'?20:category==='magic'?30:10,useful:category!=='item'||!(player.inventory||[]).some(entry=>Number(getInventoryItemId(entry))===Number(contentId))},values:[f(price)+'G'],disabled:known||player.money<price,
                             label:known?'習得済み':player.money<price?'資金不足':'購入',
                             description:product.effect+(category==='power'?'。現在の魔力：'+f(player.magicPower):''),
                             icon:category==='power'?'images/ui/icons/interface/mana.webp':category==='magic'?product.icon:null,

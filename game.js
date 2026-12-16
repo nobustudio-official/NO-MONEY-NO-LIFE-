@@ -11145,6 +11145,8 @@ else window.UndergroundUI.render(getOfflineUndergroundState(), true, null);
 
 
 
+window.CpuStrategy?.attach({turn:()=>currentTurn,maxTurns:()=>maxTurns,marketExponent:currentMarketExponent,
+    assets:()=>ASSET_CONTENTS,boxes:()=>ASSET_BOXES,assetValue:player=>calculateAssetHoldings(player).value});
 const cpuCanChallenge=player=>window.CpuRules?.canChallenge(Number(player.money),(player.magic||[]).map(id=>MAGIC_CONTENTS[id]).filter(m=>m?.type==='attack').map(m=>calculateMagicCost(player,m,{magicPowerRate:1})))===true;
 let cpuMoveCache=null;
 window.getCpuBossDistance=getShortestDistanceToBoss;
@@ -11153,19 +11155,24 @@ window.CpuController?.provider('board', () => {
     if (!player || localEnding || window.OfflineDividends?.snapshot().pending) return {manual:true,choices:[]};
     if(!window.CpuRules?.isCpu(player))return {owner:currentPlayer,manual:true,choices:[]};
 
+    const economy=window.CpuStrategy?.info(player);
+    const plan=window.CpuStrategy?.observe(player,{turn:currentTurn,bossId:`${currentBossId}:${bossDefeatedCount}:${currentBossSquareId}`,position:player.position,distance:getShortestDistanceToBoss(player.position)});
+    const canFight=cpuCanChallenge(player);
     const moveAction=window.GameActionInput?.peek();
     const paths=[...diceReachableClickHandlers].filter(([node])=>node.isConnected&&node.classList.contains('reachable-stop-highlight'));
     if(paths.length&&!window.isSquareMovementInProgress&&!diceMovementState.autoMoving&&['dice','item-use'].includes(moveAction?.kind)&&['move','waiting'].includes(moveAction.phase)){
-        const key=[currentTurn,currentPlayer,(diceMovementState.history||[]).join(','),remainingSteps,player.money,currentBossSquareId].join(':');
+        const key=[currentTurn,currentPlayer,(diceMovementState.history||[]).join(','),remainingSteps,player.money,currentBossSquareId,currentBossId,bossDefeatedCount,economy?.multiplier,economy?.forecast?.kind,economy?.forecast?.turn].join(':');
         if(!cpuMoveCache||cpuMoveCache.key!==key||cpuMoveCache.action!==moveAction||paths.length!==cpuMoveCache.callbacks.length||paths.some((entry,i)=>entry[1]!==cpuMoveCache.callbacks[i]))cpuMoveCache={key,action:moveAction,callbacks:paths.map(entry=>entry[1]),choices:paths.map(([node,select])=>{
             const id=Number(node.dataset.squareId),square=mapData.find(s=>Number(s.id)===id);
 
             const assets=(square?.typeIds||[]).flatMap(box=>ASSET_BOXES[box]?.contents||[]).map(assetId=>ASSET_CONTENTS[assetId]);
-            const canBuyAsset=assets.some(asset=>asset&&asset.owner==null&&marketPrice(asset.price)<=Number(player.money)-20000);
-            const score=window.CpuRules.destination({type:square?.type,distance:getShortestDistanceToBoss(id),money:Number(player.money),magicPower:Number(player.magicPower),canBuyAsset,canFight:cpuCanChallenge(player),isBoss:id===Number(currentBossSquareId)});
-            return {id:'move:'+id,score,run:select};
+            const canBuyAsset=assets.some(asset=>asset&&asset.owner==null&&window.CpuRules.canPurchase({purchase:true,category:'asset',price:marketPrice(asset.price)},
+                {money:Number(player.money),openingMoney:Number(player.money),spent:0,economy}));
+            const distance=getShortestDistanceToBoss(id),visits=window.CpuStrategy?.visits(player,id)||0;
+            const score=window.CpuRules.destination({type:square?.type,distance,money:Number(player.money),magicPower:Number(player.magicPower),canBuyAsset,canFight,isBoss:id===Number(currentBossSquareId),visits,samePosition:id===Number(player.position),economy});
+            return {id:'move:'+id,score,distance,canBuyAsset,visits,run:select};
         })};
-        return {kind:'movement',owner:currentPlayer,key,choices:cpuMoveCache.choices};
+        return {kind:'movement',owner:currentPlayer,key,canFight,stagnant:plan?.stagnant||0,choices:cpuMoveCache.choices};
     }
     if(diceMovementState.active)return {choices:[]};
     const blockers = ['eventPopup','jobPopup','battleMainPopup','monsterChoicePopup','bossChallengePopup','goldRoulette','itemRoulette','multiDiceRoulette','shopPopup','magicShopPopup','assetPurchasePopup','salePopup'];
@@ -11173,6 +11180,10 @@ window.CpuController?.provider('board', () => {
 
     const candidate=window.CpuItems?.plan(player,{players,distance:getShortestDistanceToBoss,nextAllSix:hasNextDiceAllSix(player)});
     if(candidate)return {kind:'ready',owner:currentPlayer,key:'item:'+candidate.id,choices:[{id:'inventory:'+candidate.id,run:()=>{window.CpuItems.prepare(player,candidate);showInventoryPopup(player);}}]};
+    const bookState=guidebookState();
+    if(window.CpuController.visible(guidebookRequestButton)&&!guidebookRequestButton.disabled&&GuidebookRules.canApply(bookState)
+        &&window.CpuStrategy?.bookBid(player,bookState.guidebook,currentPlayer)>0)
+        return {kind:'ready',owner:currentPlayer,key:'book-request:'+GuidebookRules.itemIdFor(bookState.guidebook),choices:[{id:'request-book',run:()=>guidebookRequestButton.onclick()}]};
     return {kind:'ready',owner:currentPlayer,key:'ready',choices:[{id:'roll',run:rollCurrentPlayerDice}]};
 }, 0);
 window.CpuController?.attach({

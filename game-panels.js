@@ -260,10 +260,13 @@
         if(resetOnOpen||v.cpuOpeningMoney==null)v.cpuOpeningMoney=Number(config.player?.money)||0;
         window.CpuController?.bind(v.root,config.playerIndex??config.player,()=>{
             if(v.config.kind==='inventory'){const command=window.CpuItems?.command(v.player,v.data);return {kind:'inventory',key:(v.player.inventory||[]).map(e=>typeof e==='object'?e.id:e).join(','),choices:command?[command]:window.CpuController.buttons([['close',v.close]])};}
+            const saleAssetId=window.CpuStrategy?.saleAsset(v.player),economy=window.CpuStrategy?.info(v.player);
+            const entries=[...(v.cpuButtons||[]),['close',v.close]];
+            if(v.config.kind==='asset-shop'&&saleAssetId!=null)entries.push(['sell-assets',v.headerAction]);
+            const choices=v.busy.size||v.fading.size?[]:window.CpuController.buttons(entries).map(choice=>choice.sellAsset?{...choice,run:()=>{window.CpuStrategy?.markSale(v.player);return choice.run();}}:choice);
             return {
-            kind:'shop',key:String(v.player.money)+':'+(v.player.assets||[]).join(','),
-            money:Number(v.player.money),openingMoney:v.cpuOpeningMoney,spent:Math.max(0,v.cpuOpeningMoney-Number(v.player.money)),
-            choices:v.busy.size||v.fading.size?[]:window.CpuController.buttons([...(v.cpuButtons||[]),['close',v.close]])
+            kind:'shop',mode:v.config.kind,key:String(v.player.money)+':'+(v.player.assets||[]).join(','),economy,saleAssetId,
+            money:Number(v.player.money),openingMoney:v.cpuOpeningMoney,spent:Math.max(0,v.cpuOpeningMoney-Number(v.player.money)),choices
             };
         },{priority:45});
         v.root.classList.toggle('gp-shop-no-staff',Boolean(config.scene&&['item-list','magic-menu','asset-purchase','sale-list'].includes(config.screenType)));

@@ -89,11 +89,11 @@
     const buttons=[...d.querySelectorAll('#boss-aftermath .bf-receive')].filter(b=>!b.disabled);assert(buttons.length===1,'wrong remaining recipient');buttons[0].onclick();await completed;
    }}finally{w.cpuFixtureActor=0;}
   });
-  await check('underground foreman offer declines without a memo and challenges with a memo',async()=>{
-   for(const memo of [false,true]){version++;const run=driver();let action;players[0].underground={position:0,penica:10000,memo,turns:0};
-    const state={players,activePlayerIndex:0,currentTurn:1,matchPhase:'playing',undergroundFlow:{playerIndex:0,turnKey:'1:0',step:memo?1:0,stage:'offer',page:0}};
+  await check('underground foreman attempts once, then waits for the memo and enough funds',async()=>{
+   for(const [memo,hasLost,penica,expected] of [[false,false,110000,'challenge'],[false,true,110000,'decline'],[true,true,110000,'challenge'],[true,true,10000,'decline']]){version++;const run=driver();let action;players[0].underground={position:0,penica,memo,hasLost,turns:0};
+    const state={players,activePlayerIndex:0,currentTurn:1,matchPhase:'playing',undergroundFlow:{playerIndex:0,turnKey:'1:0',step:version,stage:'offer',page:0}};
     w.UndergroundUI.render(state,true,payload=>{action=payload.action;w.UndergroundUI.suspend();});
-    await until(()=>action!=null,run);run.dispose();assert(action===(memo?'challenge':'decline'),'foreman policy incorrect');}
+    await until(()=>action!=null,run);run.dispose();assert(action===expected,'foreman policy incorrect');}
    delete players[0].underground;
   });
   await check('Ponzi greeting and decline use the normal rule dispatch',async()=>{
