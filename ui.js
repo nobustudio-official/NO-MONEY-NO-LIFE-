@@ -111,6 +111,14 @@ let mapMouseStartScrollLeft = 0;
 let mapMouseStartScrollTop = 0;
 
 
+// Cancel only an in-flight mouse gesture when CPU input ownership begins.
+function cancelMapMouseDragUI() {
+    mapMouseDragging = false;
+    mapMouseDragMoved = false;
+    const mapArea = document.querySelector(".game-screen .map-area");
+    if (mapArea) mapArea.style.cursor = "";
+}
+
 function setupMapMouseDragUI() {
 
     const mapArea =

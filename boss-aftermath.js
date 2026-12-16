@@ -237,7 +237,7 @@
                 if(stage==='receipt'){
                     const cards=[...main.querySelectorAll('.bf-receipt-card')];
                     const cpuClaim=claims.findIndex((claim,index)=>!claim.claimed&&window.CpuRules?.isCpu(players[claim.playerIndex])&&cards[index]);
-                    return cpuClaim<0?{key:stage,choices:[]}:{kind:'claim',key:'receipt:'+claims.map(c=>c.claimed).join(','),owner:claims[cpuClaim].playerIndex,choices:window.CpuController.buttons([['claim',cards[cpuClaim].querySelector('button')]])};
+                    return cpuClaim<0?{key:stage,manual:claims.some(claim=>!claim.claimed),choices:[]}:{kind:'claim',key:'receipt:'+claims.map(c=>c.claimed).join(','),owner:claims[cpuClaim].playerIndex,choices:window.CpuController.buttons([['claim',cards[cpuClaim].querySelector('button')]])};
                 }
                 const actions=[...main.querySelectorAll('button')];
                 return {kind:'boss-reward',key:stage+':'+rollPhase,choices:window.CpuController.buttons([...actions.map((button,i)=>['action:'+i,button]),['next',next]])};

@@ -1,0 +1,42 @@
+<!doctype html><meta charset="utf-8"><title>CPU trusted-input regression</title>
+<style>body{margin:0}iframe{display:block;border:0;width:852px;height:393px}</style><iframe id="fixture"></iframe>
+<script>
+(async()=>{
+ const frame=document.getElementById('fixture');await new Promise(r=>{frame.onload=r;frame.src='../index.html?cpu-input-test';});
+ const w=frame.contentWindow,d=w.document;await w.localMatchRecoveryReady;
+ w.renderGameTemplate('mainGameTemplate',d.querySelector('.game-container'));
+ const players=w.players=[{name:'human',controlType:'human'},{name:'cpu',controlType:'cpu'}];
+ const controls=d.createElement('section');controls.style.cssText='position:fixed;inset:0;z-index:2147482000;background:#123;color:white';
+ controls.innerHTML='<button id="input-probe" style="position:absolute;left:20px;top:20px;width:180px;height:44px">操作確認</button><input id="text-probe" style="position:absolute;left:20px;top:85px;width:180px;height:40px"><div id="scroll-probe" style="position:absolute;left:260px;top:20px;width:180px;height:180px;overflow:auto"><div style="height:1000px;background:linear-gradient(#647,#123)">スクロール確認</div></div><div id="gesture-probe" style="position:absolute;left:500px;top:20px;width:180px;height:180px;background:#345;touch-action:none">長押し・ドラッグ確認</div>';
+ d.body.append(controls);
+ const button=d.getElementById('input-probe'),field=d.getElementById('text-probe'),scroll=d.getElementById('scroll-probe'),gesture=d.getElementById('gesture-probe');
+ let driver,input,clock=0,actor=1,turn=1,manual=false,hidden=false,mode='wait',phase='ready',pointerTimer=0,resolveAction;
+ let clicks=0,starts=0,moves=0,mouseStarts=0,mouseMoves=0,mouseEnds=0,longPress=0,menus=0,recovery=0,resolveRecovery;
+ button.onclick=()=>clicks++;
+ gesture.addEventListener("mousedown",()=>mouseStarts++);gesture.addEventListener("mousemove",()=>mouseMoves++);gesture.addEventListener("mouseup",()=>mouseEnds++);
+ gesture.addEventListener('pointerdown',()=>{starts++;pointerTimer=w.setTimeout(()=>longPress++,600);});
+ gesture.addEventListener('pointermove',()=>moves++);gesture.addEventListener('pointerup',()=>w.clearTimeout(pointerTimer));gesture.addEventListener('contextmenu',e=>{e.preventDefault();menus++;});
+ const context={players:()=>players,activeIndex:()=>actor,stamp:()=>turn+':'+actor,manual:()=>manual,blocked:()=>manual,suspended:()=>hidden,alive:()=>true,progress:()=>phase};
+ w.CpuController.provider('trusted-input-fixture',()=>({owner:mode==='human-decision'?0:actor,key:phase,manual:mode==='manual-decision',choices:phase!=='ready'||mode==='wait'||mode==='human-decision'||mode==='manual-decision'?[]:[{id:'run',run:()=>{
+  if(mode==='error')throw Error('injected action failure');
+  clicks+=100;phase='pending';
+  if(mode==='hang'||mode==='production')return new Promise(r=>resolveAction=r);
+  if(mode==='command')button.onclick();
+ }}]}),10000);
+ const reset=(next='wait',currentActor=1)=>{
+  driver?.dispose();input?.dispose();w.CpuController.detach();clock=0;actor=currentActor;turn++;manual=false;hidden=false;mode=next;phase='ready';resolveAction=null;clicks=starts=moves=mouseStarts=mouseMoves=mouseEnds=longPress=menus=recovery=0;field.value='';scroll.scrollTop=0;w.clearTimeout(pointerTimer);
+  if(next==='production'){
+   w.CpuController.attach(context);driver=null;input=null;
+  }else{
+   driver=w.CpuController.create(context,{rules:w.CpuRules,now:()=>clock,delay:10,timeout:100,onPause:()=>input.notice()});
+   input=w.CpuInput.attach({locked:driver.shouldLock,onLock:()=>{w.clearTimeout(pointerTimer);w.cancelMapMouseDragUI();},recover:()=>{recovery++;return new Promise(r=>resolveRecovery=r);}});
+   driver.tick();input.refresh();
+  }
+ };
+ const state=()=>({clicks,starts,moves,mouseStarts,mouseMoves,mouseEnds,longPress,menus,recovery,value:field.value,scroll:scroll.scrollTop,disabled:button.disabled,locked:driver?driver.shouldLock():w.CpuController.blocksInput(),status:driver?driver.state():w.CpuController.inspect(),notice:!!d.getElementById('cpu-takeover-notice')});
+ window.cpuInputFixture={reset,state,advance:ms=>{clock+=ms;driver.tick();input.refresh();},manual:v=>manual=v,actor:v=>{actor=v;turn++;},mode:v=>mode=v,ready:()=>phase='ready',focus:()=>field.focus(),resolve:()=>resolveAction?.(),resolveRecovery:()=>resolveRecovery?.(),dispose:()=>{driver?.dispose();input?.dispose();w.CpuController.detach();},point:id=>{
+  const e=d.getElementById(id),r=e.getBoundingClientRect(),f=frame.getBoundingClientRect();return {x:f.x+r.x+r.width/2,y:f.y+r.y+r.height/2};
+ }};
+ window.cpuInputReady=true;
+})();
+</script>

@@ -49,7 +49,12 @@
   w.mapData=[{id:139,type:'monster',neighbors:[]}];
   const icon=i=>w.eval('PLAYER_CONTENTS')[i+1].icon;
   let version=0;
-  const driver=()=>w.CpuController.create({players:()=>players,stamp:()=>String(version),blocked:()=>false},{rules:w.CpuRules,delay:1});
+
+  const driver=()=>{
+   const run=w.CpuController.create({players:()=>players,activeIndex:()=>w.cpuFixtureActor??0,stamp:()=>String(version),blocked:()=>false},{rules:w.CpuRules,delay:1});
+   const input=w.CpuInput.attach({locked:run.shouldLock});
+   return {...run,dispose(){run.dispose();input.dispose();}};
+  };
   async function until(condition,run,ms=2000){const began=Date.now();while(!condition()&&Date.now()-began<ms){run.tick();await wait(10);}assert(condition(),'CPU stopped: '+JSON.stringify(run.inspect()));}
   async function check(name,test){version++;try{await test();results.push(name);}catch(error){failures.push(name+': '+error.message);}output();}
   await check('shop uses the original transaction once and preserves its spending reserve',async()=>{
@@ -76,12 +81,13 @@
    w.finishTurn=()=>finished++;w.renderPlayers=()=>{};w.startMonsterBattle(players[0]);
    await until(()=>finished===1,run,10000);run.dispose();assert(finished===1,'battle did not finish');
   });
-  await check('boss receipts collect CPU gold while waiting for the human recipient',async()=>{
-   const run=driver(),before=players.map(p=>p.money);const completed=w.BossAftermath.show({players,killerIndex:1,target:null,boss:{id:1},awards:{first:{playerIndex:0,value:5000},damageAwards:[],defeat:{playerIndex:1,value:10000}},onClaim(){}});
-   // This fixture supplies a manual acknowledgement by the human killer.
-   d.querySelector('#boss-aftermath .bf-next').onclick();
-   await until(()=>players[0].money===before[0]+5000,run);assert(players[1].money===before[1],'human receipt was collected');run.dispose();
-   const buttons=[...d.querySelectorAll('#boss-aftermath .bf-receive')].filter(b=>!b.disabled);assert(buttons.length===1,'wrong remaining recipient');buttons[0].onclick();await completed;
+  await check('boss receipts unlock for the human recipient in both CPU and human turns',async()=>{
+   try{for(const killerIndex of [1,0]){version++;w.cpuFixtureActor=killerIndex;const run=driver(),before=players.map(p=>p.money);
+    const completed=w.BossAftermath.show({players,killerIndex,target:null,boss:{id:1},awards:{first:{playerIndex:0,value:5000},damageAwards:[],defeat:{playerIndex:1,value:10000}},onClaim(){}});
+    if(killerIndex===1)d.querySelector('#boss-aftermath .bf-next').onclick();
+    await until(()=>players[0].money===before[0]+5000,run);assert(players[1].money===before[1],'human receipt was collected');assert(!run.shouldLock(),'human receipt remained locked');run.dispose();
+    const buttons=[...d.querySelectorAll('#boss-aftermath .bf-receive')].filter(b=>!b.disabled);assert(buttons.length===1,'wrong remaining recipient');buttons[0].onclick();await completed;
+   }}finally{w.cpuFixtureActor=0;}
   });
   await check('underground foreman offer declines without a memo and challenges with a memo',async()=>{
    for(const memo of [false,true]){version++;const run=driver();let action;players[0].underground={position:0,penica:10000,memo,turns:0};

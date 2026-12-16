@@ -3710,7 +3710,7 @@ node.addEventListener("pointerdown", function (event) {
     window.clearTimeout(suppressClickResetTimer);
     longPressTimer = window.setTimeout(function () {
         longPressTimer = 0;
-        if (!node.isConnected) { resetMapPress(); return; }
+        if (!node.isConnected || window.CpuController?.blocksInput()) { resetMapPress(); return; }
         if (!touchPointerActive || window.isSquareMovementInProgress) return;
         longPressTriggered = true;
         suppressNextMapClick = true;
@@ -11176,7 +11176,14 @@ window.CpuController?.provider('board', () => {
     return {kind:'ready',owner:currentPlayer,key:'ready',choices:[{id:'roll',run:rollCurrentPlayerDice}]};
 }, 0);
 window.CpuController?.attach({
-    players:()=>players, stamp:()=>`${currentTurn}:${currentPlayer}`, online:()=>Boolean(window.onlineGame?.isOnline),
+
+    players:()=>players, stamp:()=>`${currentTurn}:${currentPlayer}`, activeIndex:()=>currentPlayer,
+    online:()=>Boolean(window.onlineGame?.isOnline),
+    manual:()=>Boolean(localEnding || window.OfflineDividends?.snapshot().pending || !window.gameOpeningComplete),
+    suspended:()=>document.visibilityState==='hidden',
+    progress:()=>[players[currentPlayer]?.position,window.GameActionInput?.peek()?.kind,window.GameActionInput?.peek()?.phase,diceMovementState.autoMoving,window.isSquareMovementInProgress,window.TurnHandoff?.isBlack()].join(':'),
+    cancelInput:()=>{for(const reset of activeMapPresses)reset();window.cancelMapMouseDragUI?.();},
+    matchId:()=>localSave?.snapshot()?.gameId,
     blocked:()=>Boolean(localEnding || window.OfflineDividends?.snapshot().pending || !window.gameOpeningComplete || window.TurnHandoff?.isActive()),
     alive:()=>Boolean(rouletteButton.isConnected)
 });
