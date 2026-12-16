@@ -122,6 +122,7 @@
         beginMenuAction: (kind, turnKey) => begin(kind, turnKey, 'waiting', true),
         watchPanels,
         get: kind => active?.kind === kind ? active : null,
+        peek: () => active,
         reset() {
             panelObserver?.disconnect();
             panels = [];

@@ -1341,7 +1341,7 @@ const startButton =
 
 const titleScreen = document.querySelector(".title-screen");
 const titleModeMenu = document.getElementById("titleModeMenu");
-const titleSetupDraft = { playerCount: null, names: [], characterIds: [], turns: 30 };
+const titleSetupDraft = { playerCount: null, names: [], characterIds: [], controlTypes: [], turns: 30 };
 let draggedPlayerSetupRow = null;
 
 function captureTitlePlayerDraft() {
@@ -1350,6 +1350,7 @@ function captureTitlePlayerDraft() {
     if (names.length) {
         titleSetupDraft.names = names.map((input, index) => input.value || `プレイヤー${index + 1}`);
         titleSetupDraft.characterIds = characters.map(button => Number(button.dataset.characterId || 1));
+        titleSetupDraft.controlTypes = names.map(input => input.closest(".player-name-input").querySelector(".cpu-control-select")?.value === "cpu" ? "cpu" : "human");
     }
 }
 
@@ -1408,6 +1409,7 @@ function refreshPlayerSetupRowOrder(playerNames) {
         if (label) label.textContent = `プレイヤー${index + 1}`;
         if (characterButton) characterButton.dataset.playerIndex = String(index);
         if (nameInput) nameInput.setAttribute("aria-label", `プレイヤー${index + 1}の名前`);
+        row.querySelector(".cpu-control-select")?.setAttribute("aria-label", `プレイヤー${index + 1}の操作`);
     });
     captureTitlePlayerDraft();
 }
@@ -1546,6 +1548,7 @@ startButton.addEventListener(
                             nameInput.value = titleSetupDraft.names[index] || "";
                             nameInput.setAttribute("aria-label", `プレイヤー${index + 1}の名前`);
                             nameInput.addEventListener("input", captureTitlePlayerDraft);
+                            window.CpuSetup?.mount(row, titleSetupDraft.controlTypes[index], captureTitlePlayerDraft);
                             playerNames.appendChild(row);
                             bindPlayerSetupRowReordering(playerNames, row);
                         });
@@ -1730,6 +1733,7 @@ characterButtons.forEach(
 
   players.push({
     name: name,
+    controlType: input.closest(".player-name-input").querySelector(".cpu-control-select")?.value === "cpu" ? "cpu" : "human",
     money: 100000,
     magicPower: 1000,
     bossDamage: 0,
@@ -7493,11 +7497,12 @@ inventoryButton.disabled =
         showDiceRoulette(number, startMove, sync ? { onStop() { revealRequest = reveal(); } } : {});
     }
 
-    rouletteButton.addEventListener('click', async function (event) {
-        if (window.UndergroundUI?.handleDiceButton()) { event.stopPropagation(); return; }
+    rouletteButton.addEventListener('click', rollCurrentPlayerDice);
+    async function rollCurrentPlayerDice(event) {
+        if (window.UndergroundUI?.handleDiceButton()) { event?.stopPropagation(); return; }
         if (window.onlineGame?.isOnline && !isLocalOnlineTurn()) return;
         const player = players[currentPlayer];
-        if (!player || this.disabled || window.TurnHandoff?.isActive()) return;
+        if (!player || rouletteButton.disabled || window.TurnHandoff?.isActive()) return;
         const action = window.GameActionInput.begin('dice', `${currentTurn}:${currentPlayer}`);
         if (!action) return;
         const sync = window.onlineGame?.isOnline ? window.onlineGame.sync : null;
@@ -7522,7 +7527,7 @@ inventoryButton.disabled =
             showEventPopup('サイコロの通信エラー', error.message || 'サイコロの同期に失敗しました。',
                 () => action.finish(), { sync: false });
         }
-    });
+    }
 
 
 // =========================
@@ -7640,6 +7645,11 @@ window.showEventPopup = function (
             if (callback) callback();
 
         };
+    window.CpuController?.bind(popup, displayOptions.cpuOwnerIndex ?? currentPlayer, () => ({
+        kind: "notice", key: popup.dataset.onlineRoundSummaryKey || "notice",
+        manual: Boolean(popup.dataset.onlineRoundSummaryKey),
+        choices: window.CpuController.buttons([["next", popupButton]])
+    }), { priority: 120 });
 
 }
 
@@ -7720,6 +7730,7 @@ rouletteSound.currentTime =
     // =========================
 
     const slot = startVerticalSlot(roulette, number, getGoldSquareSlotValues());
+    window.CpuController?.bind(roulette,currentPlayer,()=>({kind:'slot',choices:window.CpuController.buttons([['stop',roulette]])}),{priority:105});
 
 
     // =========================
@@ -7874,6 +7885,7 @@ function runTreasureBonusFlow(player, itemId, itemName, treasureEventId, onlineS
     const uiEventId = createOnlineSyncEventId("treasure-bonus-banner");
     let stage = "challenge", transitionTimer = 0, roll = null, completed = false;
     const challenge = "複数ゲットのチャンス到来！";
+    window.CpuController?.bind(banner,subjectIndex,()=>({kind:'treasure-bonus',key:stage,choices:!completed&&['challenge','move-ready','rolling','result'].includes(stage)?[{id:'next',run:()=>advance()}]:[]}),{priority:130});
     function render(message, itemCount = 0) {
         banner.querySelector(".event-popup-title").textContent = "宝箱";
         const body = banner.querySelector(".event-popup-message");
@@ -7911,9 +7923,9 @@ function runTreasureBonusFlow(player, itemId, itemName, treasureEventId, onlineS
         showEventPopup("宝箱の通信エラー", error?.message || "報酬を確定できませんでした。", function () { finishTurn(player); });
     }
     function advance(event) {
-        if (completed || event.target.closest('[data-map-camera]')) return;
-        event.preventDefault();
-        event.stopImmediatePropagation();
+        if (completed || event?.target.closest('[data-map-camera]')) return;
+        event?.preventDefault();
+        event?.stopImmediatePropagation();
         if (stage === "challenge") {
             stage = "moving";
             document.body.classList.add("treasure-bonus-moving");
@@ -8033,6 +8045,7 @@ rouletteSound.currentTime =
         return ITEM_CONTENTS[itemId].name;
     });
     const slot = startVerticalSlot(roulette, name, itemCandidates);
+    window.CpuController?.bind(roulette,currentPlayer,()=>({kind:'slot',choices:window.CpuController.buttons([['stop',roulette]])}),{priority:105});
 
 
     // =========================
@@ -8297,6 +8310,10 @@ bossCounterEnabled = true;
         "block";
     window.BossGateUI?.place();
 
+
+    window.CpuController?.bind(popup,player,()=>({kind:'boss-choice',choices:window.CpuController.buttons([
+        ['fight',fightButton,{priority:window.CpuRules?.canChallenge(Number(player.money),(player.magic||[]).map(id=>MAGIC_CONTENTS[id]).filter(m=>m?.type==='attack').map(m=>calculateMagicCost(player,m,{magicPowerRate:1})))?10:-10}],['decline',escapeButton]
+    ])}),{priority:70});
     localSave?.checkpoint('boss-choice', { rechallenge: isRechallenge });
 
     // =========================
@@ -11126,6 +11143,44 @@ const initialUndergroundState = window.onlineGame?.isOnline && window.onlineGame
 if (initialUndergroundState) window.renderOnlineUnderground(initialUndergroundState);
 else window.UndergroundUI.render(getOfflineUndergroundState(), true, null);
 
+
+
+const cpuCanChallenge=player=>window.CpuRules?.canChallenge(Number(player.money),(player.magic||[]).map(id=>MAGIC_CONTENTS[id]).filter(m=>m?.type==='attack').map(m=>calculateMagicCost(player,m,{magicPowerRate:1})))===true;
+let cpuMoveCache=null;
+window.getCpuBossDistance=getShortestDistanceToBoss;
+window.CpuController?.provider('board', () => {
+    const player = players[currentPlayer];
+    if (!player || localEnding || window.OfflineDividends?.snapshot().pending) return {manual:true,choices:[]};
+    if(!window.CpuRules?.isCpu(player))return {owner:currentPlayer,manual:true,choices:[]};
+
+    const moveAction=window.GameActionInput?.peek();
+    const paths=[...diceReachableClickHandlers].filter(([node])=>node.isConnected&&node.classList.contains('reachable-stop-highlight'));
+    if(paths.length&&!window.isSquareMovementInProgress&&!diceMovementState.autoMoving&&['dice','item-use'].includes(moveAction?.kind)&&['move','waiting'].includes(moveAction.phase)){
+        const key=[currentTurn,currentPlayer,(diceMovementState.history||[]).join(','),remainingSteps,player.money,currentBossSquareId].join(':');
+        if(!cpuMoveCache||cpuMoveCache.key!==key||cpuMoveCache.action!==moveAction||paths.length!==cpuMoveCache.callbacks.length||paths.some((entry,i)=>entry[1]!==cpuMoveCache.callbacks[i]))cpuMoveCache={key,action:moveAction,callbacks:paths.map(entry=>entry[1]),choices:paths.map(([node,select])=>{
+            const id=Number(node.dataset.squareId),square=mapData.find(s=>Number(s.id)===id);
+
+            const assets=(square?.typeIds||[]).flatMap(box=>ASSET_BOXES[box]?.contents||[]).map(assetId=>ASSET_CONTENTS[assetId]);
+            const canBuyAsset=assets.some(asset=>asset&&asset.owner==null&&marketPrice(asset.price)<=Number(player.money)-20000);
+            const score=window.CpuRules.destination({type:square?.type,distance:getShortestDistanceToBoss(id),money:Number(player.money),magicPower:Number(player.magicPower),canBuyAsset,canFight:cpuCanChallenge(player),isBoss:id===Number(currentBossSquareId)});
+            return {id:'move:'+id,score,run:select};
+        })};
+        return {kind:'movement',owner:currentPlayer,key,choices:cpuMoveCache.choices};
+    }
+    if(diceMovementState.active)return {choices:[]};
+    const blockers = ['eventPopup','jobPopup','battleMainPopup','monsterChoicePopup','bossChallengePopup','goldRoulette','itemRoulette','multiDiceRoulette','shopPopup','magicShopPopup','assetPurchasePopup','salePopup'];
+    if (window.GameActionInput?.peek() || window.isSquareMovementInProgress || rouletteButton.disabled || blockers.some(id=>window.CpuController.visible(document.getElementById(id)))) return {choices:[]};
+
+    const candidate=window.CpuItems?.plan(player,{players,distance:getShortestDistanceToBoss,nextAllSix:hasNextDiceAllSix(player)});
+    if(candidate)return {kind:'ready',owner:currentPlayer,key:'item:'+candidate.id,choices:[{id:'inventory:'+candidate.id,run:()=>{window.CpuItems.prepare(player,candidate);showInventoryPopup(player);}}]};
+    return {kind:'ready',owner:currentPlayer,key:'ready',choices:[{id:'roll',run:rollCurrentPlayerDice}]};
+}, 0);
+window.CpuController?.attach({
+    players:()=>players, stamp:()=>`${currentTurn}:${currentPlayer}`, online:()=>Boolean(window.onlineGame?.isOnline),
+    blocked:()=>Boolean(localEnding || window.OfflineDividends?.snapshot().pending || !window.gameOpeningComplete || window.TurnHandoff?.isActive()),
+    alive:()=>Boolean(rouletteButton.isConnected)
+});
+
 window.Missions?.attach({
     players: () => players, activeIndex: () => currentPlayer, turn: () => currentTurn, bossCount: () => bossDefeatedCount,
     movement: () => {
@@ -11364,6 +11419,7 @@ function startSceneDialogue(
         }
     }
 
+    window.CpuController?.bind(scene.dialogueBox,()=>window.getCurrentPlayerIndex?.(),()=>({kind:'dialogue',key:String(dialogueIndex),choices:completed?[]:[{id:'next',run:advanceDialogue}]}),{priority:75});
     // クリックで次のセリフへ進む
     scene.dialogueBox.addEventListener(
         "click",
@@ -11578,6 +11634,7 @@ function stopJobVoice() {
 // 表示開始
 // =========================
 
+window.CpuController?.bind(choicePanel,player,()=>({kind:'job',choices:window.CpuController.buttons([['work',jobWorkButton],['decline',jobNoneButton,{priority:-10}]])}),{priority:60});
 choicePanel.hidden = true;
 jobPopup.style.display = "block";
 window.Plane02Layout?.apply(jobPopup.querySelector(".job-scene"));
@@ -12770,7 +12827,7 @@ function showSpecialItemScreen(player, itemId, stage, destination = null, observ
         player.inventory.splice(at, 1); return true;
     };
     const finishEqualize = () => { hide(); window.specialItemActionPending = false; finishTurn(player); };
-    window.SpecialItemUI.show({itemId, stage, destination, players, actorIndex, observer, icon:getPlayerCharacterIcon,
+    window.SpecialItemUI.show({ distance:window.getCpuBossDistance,itemId, stage, destination, players, actorIndex, observer, icon:getPlayerCharacterIcon,
         onBack: () => { if (stage === 'destination') update('areas'); else { hide(); showInventoryPopup(player); } },
         onSelect: (value, button) => {
             if (observer || !ApprovedCommerce.canAct(player) || player.itemSealedThisTurn || player.underground) return;
@@ -13365,7 +13422,7 @@ if (
 
                 };
             let awaitingUse = false;
-            useButton.addEventListener('click', function () {
+            const requestItemUse = function () {
                 if (!ApprovedCommerce.canAct(player) || player.itemSealedThisTurn || awaitingUse || useButton.disabled) return;
                 const hatataki = Number(itemId) === 17;
                 if (hatataki && players.length < 2) {
@@ -13403,7 +13460,9 @@ if (
                     action?.setPhase('waiting');
                     executeItem();
                 }, {subjectIndex:players.indexOf(player),itemUse:true,sound:'itemUse',hatatakiFrame:hatataki});
-            });
+            };
+            useButton.addEventListener('click',requestItemUse);
+            useButton.cpuUse=requestItemUse;
             if (player.itemSealedThisTurn) { useButton.disabled = true; useButton.title = 'アイテム封じの効果中です。'; }
 
 

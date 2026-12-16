@@ -37,6 +37,10 @@
         panel.append(title, body, back);
         scene.append(panel);
         root.append(scene, telop);
+
+        window.CpuController?.bind(root,()=>window.getCurrentPlayerIndex?.(),()=>({kind:'lost-magic',key:root.dataset.stage+':'+root._copy.textContent,choices:window.CpuController.buttons([
+            ...[...root.querySelectorAll('.lost-magic-target-button,.lost-magic-button')].map((b,i)=>['select:'+i,b,{priority:10}]),['next',root],['back',root._back,{priority:-100}]
+        ])}),{priority:110});
         document.body.append(root);
         root._scene = scene;
         root._panel = panel;

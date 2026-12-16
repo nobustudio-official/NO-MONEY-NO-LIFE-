@@ -662,5 +662,19 @@
         root.querySelector('.ug-caption')?.remove();
         root.querySelector('.ug-error')?.replaceChildren();
     }
+
+    window.CpuController?.provider('underground',()=>{
+        if(!root||!window.CpuController.visible(root))return null;
+        const flow=latest?.undergroundFlow,player=latest?.players[latest?.activePlayerIndex];
+        if(!flow)return null;
+        const key=[flow.stage,flow.page,flow.step].join(':');
+        if(!owner||busy||areaTransitionPending)return {owner:latest.activePlayerIndex,key,choices:[]};
+        const choices=[...root.querySelectorAll('[data-action]')].filter(button=>window.CpuController.visible(button)&&!button.disabled).map(button=>({
+            id:button.dataset.action,priority:button.dataset.action==='decline'?10:button.dataset.action==='challenge'&&player?.underground?.memo?30:0,
+            run:()=>click(button.dataset.action)
+        }));
+        if(flow.stage==='roll')choices.push({id:'roll',run:()=>click()});
+        return {kind:'underground',owner:latest.activePlayerIndex,key,choices};
+    },80);
     window.UndergroundUI = { render, turnEndFailed, suspend, handleDiceButton, prepareTurnHandoff };
 })();

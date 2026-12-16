@@ -3302,7 +3302,7 @@ async function showOfflineBossAftermath(player, boss) {
         window.renderMap();
         await BossOpening.show({ boss:BOSS_CONTENTS[currentBossId], square, squares:window.mapData,
             regionData:window.MapRegionData, overview:window.MapOverviewRasterData,
-            background, nextBoss:true, winnerName:player.name,
+            background, nextBoss:true, winnerName:player.name, winnerIndex:killerIndex,
             missionNotice:bossDefeatedCount === 1 && window.Missions?.isUnlocked?.(player) === true });
         resumeMapBGM();
         window.finishTurn(player);
@@ -3973,6 +3973,25 @@ showBattleMessage(
     }
 
 
+
+    window.CpuController?.provider('battle', () => {
+        const battle=activeBattle;
+        if(!battle||!window.CpuController.visible(document.getElementById('battleMainPopup')))return null;
+        const owner=window.players?.indexOf(battle.player);
+        const key=[battle.phase,battle.round,battle.monsterHP,battle.player.money].join(':');
+        if(battle.presentationBusy||battle.presentationReady===false||battle.isOnlineObserver)return {owner,key,choices:[]};
+        if(battle.phase==='playerAction'){
+            if(battle.busy)return {owner,key,choices:[]};
+            return {kind:'battle',owner,key,money:Number(battle.player.money),hp:Number(battle.monsterHP),choices:[
+                ...(battle.player.magic||[]).map(id=>({id:Number(id),magic:MAGIC_CONTENTS[id]})).filter(({magic})=>magic?.type==='attack').map(({id,magic})=>({
+                    id:'magic:'+id,cost:calculateMagicCost(battle.player,magic,battle.battleState),damage:calculateMagicDamage(battle.player,magic,battle.battleState,false),
+                    run:()=>{if(activeBattle!==battle)return;battle.selectedMagic=magic;performSelectedMagic();}
+                })),{id:'escape',run:attemptEscape}
+            ]};
+        }
+        const advances=['battleIntro','escaped','waitBossReward','waitMaouDefeat','waitEnemyCounter','waitMaouHeal','waitDefeat','waitNextRound','waitBattleEnd'];
+        return {kind:'battle-notice',owner,key,choices:advances.includes(battle.phase)?[{id:'next',run:handleBattleScreenTap}]:[]};
+    },65);
     window.resetBattleMagicOrders = resetBattleMagicOrders;
 
     if (

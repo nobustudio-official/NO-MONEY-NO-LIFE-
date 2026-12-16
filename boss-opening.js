@@ -307,6 +307,11 @@
                 }
                 applyAdvance(expectedStep);
             }
+
+            window.CpuController?.bind(root,isNext?options.winnerIndex:null,()=>({
+                kind:'boss-opening',key:stage+':'+expectedStep,manual:!isNext,
+                choices:['mapLoading','transitioning','zooming'].includes(stage)?[]:[{id:'next',run:requestAdvance}]
+            }),{priority:160});
             root.addEventListener('click', () => requestAdvance());
             if (isNext) showMap();
             else playGuide(1);

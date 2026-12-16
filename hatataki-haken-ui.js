@@ -126,6 +126,8 @@
         root.append(scene);
         ui = { panel, body, results, card, cracks, icon, name, attack, action, summary,
             noticeIcon, noticeCopy, noticeNext, showingNotice: false, view: null, handlers: {} };
+
+        window.CpuController?.bind(root,()=>window.getCurrentPlayerIndex?.(),()=>({kind:'hatataki',key:root.dataset.targetIndex+':'+root.dataset.destroyedCount+':'+ui.view?.status+':'+(ui.view?.notice?.text||''),choices:ui.view?.busy?[]:window.CpuController.buttons([['notice',ui.noticeNext],['attack',ui.attack],['next',ui.action]])}),{priority:110});
         const screen = ui;
         attack.onclick = () => {
             if (screen.view?.status === 'attack') screen.handlers.onAttack?.();

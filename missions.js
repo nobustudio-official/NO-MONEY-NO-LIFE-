@@ -189,6 +189,21 @@
             });
             root.querySelector('button')?.focus({preventScroll:true});
         }
+
+        window.CpuController?.provider('missions',()=>{
+            if(disposed)return null;
+            if(root&&window.CpuController.visible(root)){
+                const tasks=rules.list(owner),task=tasks.find(t=>t.ready);
+                if(busy||saving)return {owner,key:'saving',choices:[]};
+                if(pendingGrant)return {owner,manual:true,key:'save-retry',choices:[]};
+                if(!task)return {owner,kind:'missions',key:'close',choices:[{id:'close',run:()=>close()}]};
+                return {owner,kind:'missions',key:task.id+':'+selected,choices:[{id:'claim:'+task.id,run:()=>{
+                    if(selected!==task.id){selected=task.id;list();return;}
+                    return claim(task.id,root.querySelector('[data-claim]'));
+                }}]};
+            }
+            return ready()&&rules.list(active()).some(t=>t.ready)?{owner:active(),kind:'missions',key:'open',choices:[{id:'open',run:open}]}:null;
+        },100);
         entry.addEventListener('click',open);
         const observer = new MutationObserver(refresh);
         [screen,screen.parentElement,dice,document.getElementById('inventoryButton'),...popupIds.map(id => document.getElementById(id))].filter(Boolean).forEach(el => observer.observe(el,{attributes:true,attributeFilter:['style','hidden','inert','disabled','aria-disabled','class']}));

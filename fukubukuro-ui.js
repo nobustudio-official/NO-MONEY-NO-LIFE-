@@ -143,6 +143,7 @@
             catch(error){console.error('[福袋] 手番終了に失敗:',error);current.busy=false;if(view===current)finishButton.disabled=false;}
         };
         finishButton.onclick=finishFromResult;
+        window.CpuController?.bind(layer,player,()=>({kind:'fukubukuro',key:current.phase,choices:current.busy?[]:window.CpuController.buttons([['roll',rollButton],['finish',finishButton]])}),{priority:90});
         drawIdle();
         fitLabels(current);
         observeLayout(current);

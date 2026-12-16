@@ -82,6 +82,7 @@
                 if(!view.online)finish(view);
             }finally{if(active===view)view.busy=false;}
         };
+        window.CpuController?.bind(view.root,player,()=>({kind:'mugging',key:String(view.lineIndex),choices:view.busy?[]:[{id:'next',run:advance}]}),{priority:95});
         view.panel.onclick=advance;view.panel.onkeydown=event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();if(!event.repeat)advance();}};
         view.stopPageAdvance=window.CommonAnnouncements?.bindPageAdvance(view.root,advance);
         view.panel.focus({preventScroll:true});

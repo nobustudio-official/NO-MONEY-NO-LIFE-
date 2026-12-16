@@ -17,12 +17,16 @@
         back.textContent='戻る'; back.disabled=!!observer; back.onclick=onBack;
         if (stage==='result') back.hidden=true;
         header.append(title); panel.append(header,back);
+
+        window.CpuController?.bind(popup,actorIndex,()=>({kind:'special-item',key:stage+':'+destination,choices:window.CpuController.buttons([
+            ...[...choices.querySelectorAll('button')].filter(b=>b.dataset.cpuBlocked!=='true').map((b,i)=>['select:'+i,b,{priority:Number(b.dataset.cpuPriority)||10}]),['back',back,{priority:-100}]
+        ])}),{priority:100});
         const choices=document.createElement('div'); choices.className='special-item-choices';
         const makeButton=(label,handler)=>{const button=document.createElement('button');button.textContent=label;button.disabled=!!observer;button.onclick=()=>handler?.(button);return button;};
         const card=(player,index)=>{const el=document.createElement('article');el.className='special-item-card';const image=document.createElement('img');image.alt='';image.src=options.icon(index);const name=document.createElement('strong');name.textContent=player.name;el.append(image,name);return el;};
         if (itemId===24 && stage==='areas') {
             choices.classList.add('is-areas');
-            SpecialItemRules.destinations.forEach(entry=>{const button=makeButton('',()=>onSelect?.(entry.key));const image=document.createElement('img');image.src=entry.image;image.alt='';const name=document.createElement('span');name.textContent=entry.name;button.append(image,name);choices.append(button);});
+            SpecialItemRules.destinations.forEach(entry=>{const button=makeButton('',()=>onSelect?.(entry.key));button.dataset.cpuPriority=String(window.CpuRules?.isCpu(players[actorIndex])?100-(options.distance?.(entry.id)??0):0);const image=document.createElement('img');image.src=entry.image;image.alt='';const name=document.createElement('span');name.textContent=entry.name;button.append(image,name);choices.append(button);});
         } else if (itemId===24 && stage==='destination') {
             const entry=SpecialItemRules.destinations.find(row=>row.key===destination);
             if (entry) { const view=document.createElement('div');view.className='special-item-destination';const image=document.createElement('img');image.src=entry.image;image.alt='';const detail=document.createElement('div');const name=document.createElement('strong');name.className='special-item-destination-prompt';name.textContent=entry.name+'\nへ移動しますか？';detail.append(name,makeButton('移動',button=>onExecute?.(button,entry.key)));view.append(image,detail);choices.append(view); }
@@ -47,7 +51,7 @@
             if(stage!=='preview')action.classList.add('item-exit-button');
             choices.append(cards,projected,action);
         } else {
-            players.forEach((player,index)=>{if(index===actorIndex || player.underground)return;const el=card(player,index);el.append(makeButton('選ぶ',button=>onSelect?.(index,button)));choices.append(el);});
+            players.forEach((player,index)=>{if(index===actorIndex || player.underground)return;const el=card(player,index);const choose=makeButton('選ぶ',button=>onSelect?.(index,button));choose.dataset.cpuBlocked=String(Boolean(player.disadvantageImmunityActive));choose.dataset.cpuPriority=String((player.inventory||[]).length+10);el.append(choose);choices.append(el);});
         }
         panel.append(choices);popup.append(panel);
         if (Number(itemId) === 25) window.Plane02Layout?.apply(panel, {once:true});

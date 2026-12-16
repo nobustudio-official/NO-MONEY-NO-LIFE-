@@ -504,6 +504,11 @@ let dialogueBusy = false;
                 `url("${MAOU_CONFIG.dialogue.background}")`;
         }
 
+
+        window.CpuController?.bind(root,()=>window.getCurrentPlayerIndex?.(),()=>({
+            kind:'maou-dialogue',key:String(dialogueIndex),manual:lines===MAOU_CONFIG.dialogue.ending,
+            choices:dialogueBusy||dialogueFadeBusy?[]:[{id:'next',run:advanceDialogue}]
+        }),{priority:140});
         root.style.display = "flex";
         dialogueIndex = 0;
         dialogueChars = 0;

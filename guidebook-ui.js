@@ -326,7 +326,7 @@
             panel.append(bookImage, choices);
             announce(bookLabel + 'を開きますか？ ' + (online ? '他の冒険者からは中身は見えません。' : '他の冒険者から画面が見えない位置で開いてください。'), active);
         } else if (kind === 'reading') {
-            if (control) {
+            if (control && !window.CpuRules?.isCpu(players[active])) {
                 const heading = make('header', 'guidebook-heading');
                 heading.append(make('h2', '', bookLabel), button('閉じる', () => go('next', { view: kind }), 'mt-button item-exit-button'));
                 const spread = make('div', 'guidebook-spread'), copy = make('div', 'guidebook-copy');
@@ -492,6 +492,13 @@
             shared: true,
             eventId: 'guidebook:trade-intro:' + context.turnKey + eventSuffix
         })?.catch(error => console.warn('[SE] 攻略本の売買案内:', error));
+
+        window.CpuController?.bind(root,active,()=>({kind:'guidebook',key:viewKey,choices:pending||!control?[]:
+            kind==='choice'?[{id:'read',run:()=>go('read')}]:
+            kind==='offer'?[{id:'decline',run:()=>go('cancelOffer')}]:
+            kind==='offers'?(book.offers.filter(o=>o.prepaid||players[o.buyer].money>=o.amount).sort((a,b)=>b.amount-a.amount).slice(0,1).map(o=>({id:'sell',run:()=>go('sell',{buyer:o.buyer})})).concat([{id:'reject',priority:-10,run:()=>go('reject')}])):
+            [{id:'next',run:()=>go('next',{view:kind,page:view.page})}]
+        }),{priority:140});
         if (control) root.focus?.({ preventScroll: true });
     }
 
@@ -509,7 +516,9 @@
         key = viewKey;
         const root = layer = make('section', 'guidebook-layer special-reward-layer');
         root.dataset.view = kind;
+
         root.dataset.specialReward = 'true';
+        window.CpuController?.bind(root,context.active,()=>({kind:'special-gift',key:viewKey,choices:pending?[]:window.CpuController.buttons([...root.querySelectorAll('button')].map((b,i)=>['gift:'+i,b]))}),{priority:140});
         root.dataset.rewardTurnKey = context.turnKey;
         if (reward.claiming != null) root.dataset.claiming = reward.claiming;
         root.setAttribute('role', 'dialog');

@@ -25,7 +25,7 @@
             || !integer(s.currentPlayer) || s.currentPlayer >= s.players.length
             || !s.boss || !s.flows || !s.dividends || !s.assetOwners || !s.world) throw new Error('対戦の保存データが壊れています。');
         for (const p of s.players) {
-            if (!p || typeof p.name !== 'string' || !finite(p.money) || !finite(p.magicPower)
+            if (!p || (p.controlType != null && !['human', 'cpu'].includes(p.controlType)) || typeof p.name !== 'string' || !finite(p.money) || !finite(p.magicPower)
                 || !integer(p.position) || !integer(p.characterId) || !Array.isArray(p.inventory)
                 || !Array.isArray(p.magic) || !Array.isArray(p.assets)
                 || !p.magic.every(integer) || !p.assets.every(integer)

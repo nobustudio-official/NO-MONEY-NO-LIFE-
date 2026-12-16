@@ -222,7 +222,7 @@
                     for(const contentId of contents){
                         const product=catalog[contentId],known=category==='magic'&&(player.magic||[]).some(id=>Number(id)===Number(contentId));
                         const price=category==='power'?product.price:marketPrice(product.price);
-                        result.push({key:category+':'+contentId,name:product.name||product.effect,values:[f(price)+'G'],disabled:known||player.money<price,
+                        result.push({key:category+':'+contentId,name:product.name||product.effect,cpu:{price,purchase:true,priority:category==='power'?20:category==='magic'?30:10,useful:category!=='item'||!(player.inventory||[]).some(entry=>Number(getInventoryItemId(entry))===Number(contentId))},values:[f(price)+'G'],disabled:known||player.money<price,
                             label:known?'習得済み':player.money<price?'資金不足':'購入',
                             description:product.effect+(category==='power'?'。現在の魔力：'+f(player.magicPower):''),
                             icon:category==='power'?'images/ui/icons/interface/mana.webp':category==='magic'?product.icon:null,

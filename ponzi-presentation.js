@@ -68,6 +68,18 @@
   view.line = view.stage === stage ? line : 0;
  }
  function buttons(list){const box=el('.ponzi-actions');box.replaceChildren();box.hidden=false;list.forEach(([label,handler],i)=>{const slot=document.createElement('div'),button=document.createElement('button'),front=document.createElement('span');slot.className='br-card-slot';button.type='button';button.dataset.frameId=i?'BT03-S':'BT03-G';button.dataset.choice=i?'decline':'work';front.className='br-card-front';front.textContent=label;button.append(front);button.disabled=session.observer||session.busy;button.onclick=handler;slot.append(button);box.append(slot);});}
+
+ window.CpuController?.provider('ponzi',()=>{
+  const s=session;if(!s||!window.CpuController.visible(root))return null;
+  const key=s.stage+':'+s.line;
+  if(s.observer||s.busy)return {owner:s.state.activePlayerIndex,key,choices:[]};
+  const options=[...root.querySelectorAll('.ponzi-actions button')];
+  const entries=options.map((button,index)=>['choice:'+index,button,{priority:index===1?20:0}]);
+  if(s.stage==='choice')entries[1]&& (entries[1][2].priority=30);
+  if(s.stage==='confirm')entries[0]&& (entries[0][2].priority=40);
+  entries.push(['next',el('.ponzi-panel')],['report',el('.ponzi-report-view')],['continue',el('.ponzi-payout-next')]);
+  return {kind:'ponzi',owner:s.state.activePlayerIndex,key,manual:['payout','ending'].includes(s.stage),choices:window.CpuController.buttons(entries)};
+ },90);
  function render(notify=true){
   const s=session;if(!s)return;const state=s.state,p=state.ponzi,player=state.players[state.activePlayerIndex];if(!p||!player||player.underground||window.PonziRules?.skipAction?.(state)){close(false);return;}
   stopChoiceLayout?.();stopPayoutLayout?.();stopPageAdvance?.();stopPageAdvance=null;

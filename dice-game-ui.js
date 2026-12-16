@@ -106,6 +106,9 @@
    landingTarget.parentElement.addEventListener('transitionend',redrawStillDie);
   }
   active.add(controller);
+  if(!preview)window.CpuController?.bind(container,()=>window.getCurrentPlayerIndex?.(),()=>({
+   kind:'dice',key:state.phase,choices:!closed&&!readOnly&&!button.disabled?[{id:state.phase==='result'?'confirm':'stop',run:request}]:[]
+  }),{priority:100});
   if(preview){
    button.remove();
    canvas.setAttribute('aria-label','振る前のサイコロ');

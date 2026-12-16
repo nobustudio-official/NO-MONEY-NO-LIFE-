@@ -30,9 +30,11 @@
         const isAssetTransfer = typeof cfg.getAssets === 'function';
         const itemName = cfg.itemName || ITEM_CONTENTS[19].name;
         let pendingButton = null;
+        const cpuEntries=[];
         const btn = (text, fn, className = 'mt-button', sound = 'confirm') => {
             const e = node('button', className, text); e.type = 'button';
             e.onclick = event => { if (remote || e.disabled || pendingButton?.disabled) return; if (sound) cfg.onSound?.(sound); fn(event); };
+            cpuEntries.push([String(cpuEntries.length),e,{priority:className.includes('mt-back')?-100:className.includes('mt-step')?-200:10}]);
             return e;
         };
         const target = players[targetIndex];
@@ -88,6 +90,7 @@
                     if (typeof cfg.onSelectTarget === 'function') cfg.onSelectTarget(index, choose);
                     else go('type', index);
                 });
+                cpuEntries[cpuEntries.length-1][2].priority=player.underground||player.disadvantageImmunityActive?-200:(Number(player.money)||0)+(player.assets||[]).length*100000+(player.inventory||[]).length*10000;
                 const noMoney = !isItemTransfer && !limit(actor) && !limit(player);
                 choose.disabled = Boolean(remote) || noMoney;
                 card.append(portrait(player), node('b', '', player.name));
@@ -103,6 +106,7 @@
             for (const direction of ['send', 'steal']) {
                 const from = direction === 'send' ? actor : target, to = direction === 'send' ? target : actor;
                 const card = btn('', () => go(isAssetTransfer ? 'assets' : isItemTransfer ? 'items' : 'amount', targetIndex, direction), `mt-choice is-${direction}`);
+                cpuEntries[cpuEntries.length-1][2].priority=direction==='steal'?100:-200;
                 card.disabled = Boolean(remote) || (!isItemTransfer && !limit(from));
                 const routeSlot = node('div', 'mt-choice-route');
                 const icons = node('div', 'mt-route');
@@ -130,6 +134,7 @@
                     if (isAssetTransfer) cfg.onCommitAsset(type, targetIndex, entry, action);
                     else cfg.onCommitItem(type, targetIndex, entry, action);
                 }, 'mt-button', null);
+                cpuEntries[cpuEntries.length-1][2].priority=Number(entry.price)||Number(ITEM_CONTENTS[entry.id]?.price)||10;
                 action.disabled = Boolean(remote);
                 const name = node('b', '', entry.name);
                 if (entry.detail) {
@@ -189,6 +194,8 @@
                 group.append(minButton, stepButton('−', -1000), input, stepButton('＋', 1000), maxButton); form.append(group, execute); panel.append(form);
             }
         }
+
+        window.CpuController?.bind(root,actor,()=>({kind:'transfer',key:stage+':'+targetIndex+':'+type,choices:pendingButton?.disabled?[]:window.CpuController.buttons(cpuEntries).filter(c=>c.priority>-200)}),{priority:110});
         document.body.append(root);
         if ([13, 19, 21, 22].some(id => ITEM_CONTENTS[id]?.name === itemName)) {
             if (stage === 'type') window.Plane02Layout?.apply(panel, { once: true });

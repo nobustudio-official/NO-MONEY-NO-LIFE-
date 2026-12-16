@@ -97,6 +97,10 @@
     }
    };
   }
+
+  window.CpuController?.bind(popup,player,()=>({kind:'battle-reward',key:current.reward?.type||'choice',choices:current.pending&&!current.reward?[]:window.CpuController.buttons([
+   ...[...choices.querySelectorAll('button')].map(button=>[button.dataset.reward,button,{priority:button.dataset.reward==='magicPower'&&Number(player.money)>30000?20:10}]),['next',next]
+  ])}),{priority:130});
   popup.append(choices,banner);popup.style.display='block';
   window.GameSE?.play?.('rewardDisplay',{eventId:'battle-reward-display:'+flow.key}).catch(()=>{});
  }

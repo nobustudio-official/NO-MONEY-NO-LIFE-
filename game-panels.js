@@ -187,7 +187,7 @@
         tr.onkeydown=e=>{if(e.target.closest('button')||!v.config.canAct())return;if(e.key==='Enter'||e.key===' '){e.preventDefault();v.selected=r.key;describe(v);publish(v);}};
     }
     function draw(v) {
-        const c=v.config,previousScroll=v.scroll.scrollTop;v.data=c.rows();
+        const c=v.config,previousScroll=v.scroll.scrollTop;v.data=c.rows();v.cpuButtons=[];
         v.title.replaceChildren();v.titleBranch=null;v.titlePrefix=null;
         if(c.titleParts){
             v.title.classList.add('gp-title-split');
@@ -214,6 +214,7 @@
                 if(!r.useButton)button.onclick=()=>{if(!c.canAct()||button.disabled||v.busy.has(r.key)||(v.waits.get(r.key)||0)>clock())return;
                     v.busy.add(r.key);buttons(v);
                     Promise.resolve().then(()=>r.action(button)).then(ok=>{v.busy.delete(r.key);if(ok!==false&&c.fadeOnSuccess){fade(v,r.key,r);publish(v);}else if(ok!==false&&c.feedback!==false)purchased(v,r.key);else{if(ok!==false&&c.purchaseThanks)v.notice=r.key;draw(v);publish(v);}}).catch(error=>{v.busy.delete(r.key);draw(v);console.error('[panel] 操作に失敗:',error);});};
+                v.cpuButtons.push([r.key,button,r.cpu||{}]);
                 cell.append(button);tr.append(cell);
             }else if(c.kind==='inventory'&&!(Number(r.group)>0&&!r.useButton)){tr.append(node('td','gp-action'));}
             if(['assets','sale-assets'].includes(c.kind)&&r.leading){
@@ -256,6 +257,15 @@
         const resetOnOpen=!sameOpenScreen||config.resetOnOpen===true;
         if(resetOnOpen){v.selected=null;v.hovered=null;v.notice=null;v.noticeText=null;v.waits.clear();v.busy.clear();}
         v.config=config;v.player=config.player;
+        if(resetOnOpen||v.cpuOpeningMoney==null)v.cpuOpeningMoney=Number(config.player?.money)||0;
+        window.CpuController?.bind(v.root,config.playerIndex??config.player,()=>{
+            if(v.config.kind==='inventory'){const command=window.CpuItems?.command(v.player,v.data);return {kind:'inventory',key:(v.player.inventory||[]).map(e=>typeof e==='object'?e.id:e).join(','),choices:command?[command]:window.CpuController.buttons([['close',v.close]])};}
+            return {
+            kind:'shop',key:String(v.player.money)+':'+(v.player.assets||[]).join(','),
+            money:Number(v.player.money),openingMoney:v.cpuOpeningMoney,spent:Math.max(0,v.cpuOpeningMoney-Number(v.player.money)),
+            choices:v.busy.size||v.fading.size?[]:window.CpuController.buttons([...(v.cpuButtons||[]),['close',v.close]])
+            };
+        },{priority:45});
         v.root.classList.toggle('gp-shop-no-staff',Boolean(config.scene&&['item-list','magic-menu','asset-purchase','sale-list'].includes(config.screenType)));
         if(config.scene){v.background.src=config.scene.backgroundImage;if(v.root.classList.contains('gp-shop-no-staff')){v.staff.removeAttribute('src');v.staff.alt='';if(v.hello)v.hello.textContent='';}else{v.staff.src=config.scene.staffImage;v.staff.alt=config.scene.name+'の店員';}
             if(config.voice&&!v.presentation)v.presentation=ShopPresentation.create(v.root,{voice:config.voice});}

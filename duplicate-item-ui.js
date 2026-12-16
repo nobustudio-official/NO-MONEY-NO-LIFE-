@@ -70,6 +70,10 @@
             });
         }
         root.append(panel);
+
+        window.CpuController?.bind(root,player,()=>({kind:'duplicate-item',choices:pending?[]:window.CpuController.buttons([
+            ...selectionButtons.slice(1).flatMap((button,i)=>isItemDuplicable(ITEM_CONTENTS[candidates[i]?.id])?[['copy:'+i,button,{priority:Number(ITEM_CONTENTS[candidates[i]?.id]?.price)||0}]]:[]),['back',back,{priority:-100}]
+        ])}),{priority:100});
         document.body.append(root);
         if (!observer) {
             const screen = document.querySelector('.game-screen');

@@ -1,0 +1,152 @@
+<!doctype html><meta charset="utf-8"><title>Local CPU component regression</title>
+<pre id="report">RUNNING</pre><iframe id="fixture" style="width:852px;height:393px;border:0"></iframe>
+<script>
+(async()=>{
+ const results=[],failures=[],frame=document.getElementById('fixture');
+ const wait=ms=>new Promise(r=>setTimeout(r,ms));
+ const output=()=>document.getElementById('report').textContent=JSON.stringify({complete:false,results,failures});
+ const assert=(condition,message)=>{if(!condition)throw Error(message);};
+ try{
+  // This independent fixture never starts a match or opens/advances a dividend/ending.
+  await new Promise(resolve=>{frame.onload=resolve;frame.src='../index.html?cpu-component-test';});
+  const w=frame.contentWindow,d=w.document;await w.localMatchRecoveryReady;
+  w.HTMLMediaElement.prototype.play=()=>Promise.resolve();
+
+  frame.style.width='393px';frame.style.height='852px';
+  d.getElementById('localGameButton').click();d.querySelector('.player-count[data-count="6"]').click();
+  const setupRows=[...d.querySelectorAll('.player-name-input')],fields=setupRows.map(row=>row.querySelector('.cpu-control-select'));
+  assert(fields.length===6,'six controller selectors missing');
+  fields[2].value='cpu';fields[2].dispatchEvent(new w.Event('change'));setupRows[2].querySelector('.player-name').value='CPU-order';
+  const names=d.getElementById('player-names');names.insertBefore(setupRows[2],setupRows[0]);w.refreshPlayerSetupRowOrder(names);
+  d.getElementById('confirmPlayers').click();assert(w.players[0].controlType==='cpu'&&w.players[0].name==='CPU-order','CPU metadata lost in reorder');
+  d.querySelector('.title-screen__setup-back').click();
+  assert(d.querySelector('.cpu-control-select').value==='cpu','CPU metadata lost on back');
+  const footer=d.getElementById('confirmPlayers').getBoundingClientRect(),nameArea=d.getElementById('player-names');
+  assert(footer.bottom<=852&&footer.top>=0,'six-player confirm button outside portrait screen');
+  results.push('portrait six-player setup, reorder and back preserve controller selection');
+  frame.style.width='852px';frame.style.height='393px';
+  w.renderGameTemplate('mainGameTemplate',d.querySelector('.game-container'));
+  const players=w.players=[0,1,2].map((i)=>({name:'P'+i,controlType:i?'human':'cpu',characterId:i+1,money:(i+1)*100000,position:139,inventory:[],assets:[],magic:[1]}));
+  w.getCurrentPlayerIndex=()=>0;w.getCurrentTurn=()=>1;
+  w.mapData=[{id:139,type:'monster',neighbors:[]}];
+  const icon=i=>w.eval('PLAYER_CONTENTS')[i+1].icon;
+  let version=0;
+  const driver=()=>w.CpuController.create({players:()=>players,stamp:()=>String(version),blocked:()=>false},{rules:w.CpuRules,delay:1});
+  async function until(condition,run,ms=2000){const began=Date.now();while(!condition()&&Date.now()-began<ms){run.tick();await wait(10);}assert(condition(),'CPU stopped: '+JSON.stringify(run.inspect()));}
+  async function check(name,test){version++;try{await test();results.push(name);}catch(error){failures.push(name+': '+error.message);}output();}
+  await check('shop uses the original transaction once and preserves its spending reserve',async()=>{
+   const p=players[0];p.money=100000;let bought=0,closed=0;const run=driver();
+   w.GamePanels.show({id:'shopPopup',listId:'shopList',closeId:'shopCloseButton',kind:'shop',screenType:'test-shop',player:p,playerIndex:0,title:'test',canAct:()=>true,voice:false,feedback:false,
+    rows:()=>[{key:'item:1',name:'test',values:['30,000G'],cpu:{price:30000,purchase:true},disabled:bought>0,action:()=>{bought++;p.money-=30000;return true;}}],onClose:()=>closed++});
+   await until(()=>closed===1,run);run.dispose();assert(bought===1&&p.money===70000,'transaction duplicated or reserve changed');
+  });
+  await check('a human shop remains waiting',async()=>{
+   let changed=0;const run=driver();
+   w.GamePanels.show({id:'shopPopup',listId:'shopList',closeId:'shopCloseButton',kind:'shop',player:players[1],playerIndex:1,title:'human',canAct:()=>true,voice:false,rows:()=>[{key:'x',name:'x',cpu:{purchase:true,price:1},action:()=>changed++}],onClose:()=>changed++});
+   for(let i=0;i<8;i++){run.tick();await wait(10);}run.dispose();assert(changed===0,'human choice was executed');d.getElementById('shopPopup').style.display='none';
+  });
+
+  await check('normal battle reward is granted once and advances through its existing callback',async()=>{
+   const run=driver();let complete=0;const p=players[0];p.money=10000;p.magicPower=1000;
+   w.updatePlayerStatusUI=()=>{};
+   d.getElementById('battleMainPopup').style.display='block';
+   w.BattleRewardUI.show(p,()=>complete++,1,{goldReward:5000,magicReward:50});
+   await until(()=>complete===1,run);for(let i=0;i<4;i++)run.tick();run.dispose();assert(p.money>10000&&p.magicPower===1000&&complete===1,'normal reward duplicated or wrong callback');
+  });
+  await check('CPU completes a real normal battle and its reward flow',async()=>{
+   const run=driver();let finished=0;players[0].money=1000000;players[0].magicPower=100000;players[0].magic=[1];players[0].inventory=[];
+   w.finishTurn=()=>finished++;w.renderPlayers=()=>{};w.startMonsterBattle(players[0]);
+   await until(()=>finished===1,run,10000);run.dispose();assert(finished===1,'battle did not finish');
+  });
+  await check('boss receipts collect CPU gold while waiting for the human recipient',async()=>{
+   const run=driver(),before=players.map(p=>p.money);const completed=w.BossAftermath.show({players,killerIndex:1,target:null,boss:{id:1},awards:{first:{playerIndex:0,value:5000},damageAwards:[],defeat:{playerIndex:1,value:10000}},onClaim(){}});
+   // This fixture supplies a manual acknowledgement by the human killer.
+   d.querySelector('#boss-aftermath .bf-next').onclick();
+   await until(()=>players[0].money===before[0]+5000,run);assert(players[1].money===before[1],'human receipt was collected');run.dispose();
+   const buttons=[...d.querySelectorAll('#boss-aftermath .bf-receive')].filter(b=>!b.disabled);assert(buttons.length===1,'wrong remaining recipient');buttons[0].onclick();await completed;
+  });
+  await check('underground foreman offer declines without a memo and challenges with a memo',async()=>{
+   for(const memo of [false,true]){version++;const run=driver();let action;players[0].underground={position:0,penica:10000,memo,turns:0};
+    const state={players,activePlayerIndex:0,currentTurn:1,matchPhase:'playing',undergroundFlow:{playerIndex:0,turnKey:'1:0',step:memo?1:0,stage:'offer',page:0}};
+    w.UndergroundUI.render(state,true,payload=>{action=payload.action;w.UndergroundUI.suspend();});
+    await until(()=>action!=null,run);run.dispose();assert(action===(memo?'challenge':'decline'),'foreman policy incorrect');}
+   delete players[0].underground;
+  });
+  await check('Ponzi greeting and decline use the normal rule dispatch',async()=>{
+   const run=driver();let done=0;const state={players,currentTurn:20,activePlayerIndex:0,matchPhase:'playing',ponzi:{phase:'choices',round:1,nextIndex:0,investments:[0,0,0],declinedThisRound:[false,false,false],cancelled:[false,false,false]}};
+   w.PonziPresentation.open(state,{submit:(action,amount)=>{const error=w.PonziRules.act(state,action,amount);assert(!error,error);return state;},done:()=>done++});
+   await until(()=>done===1,run,4000);run.dispose();assert(state.ponzi.declinedThisRound[0]===true,'decline not reflected');
+  });
+  await check('CPU seal-item target excludes protected players',async()=>{
+   const run=driver();let selected=-1;players[1].disadvantageImmunityActive=true;players[1].inventory=[1,2,3];players[2].inventory=[1];
+   w.SpecialItemUI.show({itemId:26,stage:'target',players,actorIndex:0,icon,onSelect:i=>{selected=i;w.SpecialItemUI.hide();}});
+   await until(()=>selected>=0,run);run.dispose();assert(selected===2,'CPU chose protected target');delete players[1].disadvantageImmunityActive;
+  });
+  await check('landmark warp chooses a closer legal destination',async()=>{
+   const run=driver();let selected;w.SpecialItemUI.show({itemId:24,stage:'areas',players,actorIndex:0,icon,distance:id=>id===244?0:100,onSelect:key=>{selected=key;w.SpecialItemUI.hide();}});
+   await until(()=>selected!=null,run);run.dispose();assert(selected==='grassland','wrong destination');
+  });
+  await check('duplicator excludes rank-99 books and special transport',async()=>{
+   const run=driver();let selected;players[0].inventory=[32,6,30,2];
+   w.DuplicateItemUI.show({player:players[0],useIndex:0,onSelect:(i,id)=>{selected=id;w.DuplicateItemUI.hide();}});
+   await until(()=>selected!=null,run);run.dispose();assert(selected===2,'non-duplicable item chosen');
+  });
+  await check('money robbery follows target, steal and amount without a synthetic DOM click',async()=>{
+   const run=driver();let transfer;players[1].money=300000;players[2].money=50000;
+   w.MoneyTransferUI.show({players,actor:players[0],stage:'target',icon,onSync(){},onExit:()=>w.MoneyTransferUI.close(),onCommit:(type,amount,button,index)=>{transfer={type,index,amount};w.MoneyTransferUI.close();}});
+   await until(()=>transfer!=null,run);run.dispose();assert(transfer.type==='steal'&&transfer.index===1&&transfer.amount>0,'robbery path incorrect');
+  });
+  await check('item transfer selects a legal owned item then closes',async()=>{
+   const run=driver();let selected;w.MoneyTransferUI.show({players,actor:players[0],stage:'target',icon,itemName:'闇ヤマト',onSync(){},onExit:()=>w.MoneyTransferUI.close(),getItems:()=>[{id:2,name:'タクシーチケット'}],onCommitItem:(type,index,entry)=>{selected={type,index,id:entry.id};w.MoneyTransferUI.close();}});
+   await until(()=>selected!=null,run);run.dispose();assert(selected.type==='steal'&&selected.id===2,'item route incorrect');
+  });
+  await check('loss note chooses a rich visible eligible target only once',async()=>{
+   const run=driver();let n=0,index;w.MoneyTransferUI.show({players,actor:players[0],stage:'target',icon,itemName:'ロスノート',onSync(){},onExit:()=>w.MoneyTransferUI.close(),onSelectTarget:i=>{n++;index=i;w.MoneyTransferUI.close();}});
+   await until(()=>n===1,run);for(let i=0;i<4;i++)run.tick();run.dispose();assert(index===1&&n===1,'target/duplicate error');
+  });
+  await check('lost-magic notice, target and spell callbacks remain connected',async()=>{
+   let advanced=0,target=-1,lost=-1;let run=driver();w.LostMagicUI.render({stage:'intro',actorIcon:icon(0)},{onAdvance:()=>advanced++});await until(()=>advanced===1,run);run.dispose();
+   version++;run=driver();w.LostMagicUI.render({stage:'targets',targets:[{index:1,name:'P1',icon:icon(1),hasMagic:true}]},{onTarget:i=>target=i});await until(()=>target>=0,run);run.dispose();
+   version++;run=driver();w.LostMagicUI.render({stage:'magic',magics:[{id:2,name:'ブリザド',icon:'',onLose:id=>lost=id}]});await until(()=>lost>=0,run);run.dispose();w.LostMagicUI.hide();assert(lost===2,'magic callback lost');
+  });
+
+  await check('hatataki attack and follow-up notices use their own handlers',async()=>{
+   let attacked=0,noticed=0;let run=driver();w.HatatakiHakenUI.render({eventId:'cpu-test-hatataki',targetIndex:1,destroyedItems:[],targetName:'P1',targetIcon:icon(1),status:'attack'},{onAttack:()=>attacked++});
+   await until(()=>attacked===1,run);run.dispose();version++;run=driver();
+   w.HatatakiHakenUI.render({eventId:'cpu-test-hatataki',targetIndex:1,destroyedItems:['ticket'],targetName:'P1',targetIcon:icon(1),status:'advance',notice:{icon:icon(0),text:'result'}},{onNotice:()=>noticed++});
+   await until(()=>noticed===1,run);run.dispose();w.HatatakiHakenUI.hide();
+  });
+  await check('CPU book reading keeps the private contents out of the rendered page',async()=>{
+   const run=driver();let action;w.GuidebookUI.render({kind:'reading',page:0},{players,active:0,book:{itemId:30},control:true,icon,turnKey:'cpu-private',marketOutcomeAt18:'bust',marketEventTurn:18,dispatch:a=>{action=a;w.GuidebookUI.close();}});
+   assert(!d.body.textContent.includes('価格が半分'),'private event text leaked');await until(()=>action!=null,run);run.dispose();assert(action==='next','reading cannot close');
+  });
+  await check('a human gift is never collected by CPU',async()=>{
+   const run=driver();let count=0;w.GuidebookUI.renderSpecialReward({status:'receiving',claimed:[],claiming:null,page:2},{players,active:1,control:true,icon,turnKey:'human-gift',dispatchGift:()=>count++});
+   for(let i=0;i<8;i++){run.tick();await wait(10);}run.dispose();assert(count===0,'human gift auto-collected');w.GuidebookUI.close();
+  });
+  await check('both CPU special gifts go through rules and cannot be claimed twice',async()=>{
+   const run=driver(),gift={evaluated:true,recipientIndex:0,status:'receiving',page:2,claiming:null,claimed:[]};players[0].inventory=[];
+   const state={players,currentTurn:25,activePlayerIndex:0,guidebookHistory:[false,false,false],specialReward:gift};let count=0;
+   const render=()=>w.GuidebookUI.renderSpecialReward(gift,{players,active:0,control:true,icon,turnKey:'cpu-gift',dispatchGift:(action,args)=>{assert(w.SpecialRewardRules.act(state,action,args),'claim rejected');count++;w.SpecialRewardRules.completeClaim(state);render();}});
+   render();await until(()=>count===2,run);for(let i=0;i<4;i++)run.tick();run.dispose();w.GuidebookUI.close();assert(count===2&&players[0].inventory.length===2,'gift duplicated');
+  });
+
+  await check('CPU mission reward uses the atomic claim/save path and closes after the fade',async()=>{
+   const run=driver(),p=players[0];delete p.missions;w.MissionRules.unlock(p);w.MissionRules.record(p,'asset-purchased',{squareType:'asset',assetId:1});
+   const before=p.money;let saves=0;w.gameOpeningComplete=true;d.getElementById('rouletteButton').disabled=false;d.getElementById('inventoryButton').disabled=false;
+   w.Missions.attach({players:()=>players,activeIndex:()=>0,turn:()=>1,bossCount:()=>1,movement:()=>null,isReady:()=>true,save:async()=>{saves++;return true;},update(){}});
+   await until(()=>p.money===before+10000&&!d.getElementById('missionsOverlay'),run,4000);for(let i=0;i<20;i++)run.tick();run.dispose();assert(saves===1&&p.money===before+10000,'mission reward repeated');
+  });
+
+  await check('failed CPU mission save waits for a manual retry without another payout',async()=>{
+   const run=driver(),p=players[0];delete p.missions;w.MissionRules.unlock(p);w.MissionRules.record(p,'asset-purchased',{squareType:'asset',assetId:1});
+   const before=p.money;let saves=0;
+   w.Missions.attach({players:()=>players,activeIndex:()=>0,turn:()=>1,bossCount:()=>1,movement:()=>null,isReady:()=>true,save:async()=>++saves>1,update(){}});
+   await until(()=>run.inspect()?.manual===true,run,4000);assert(saves===1&&p.money===before+10000,'failed save lost or repeated the grant');
+   for(let i=0;i<20;i++)run.tick();assert(saves===1,'CPU kept retrying a failed save');
+   d.querySelector('#missionsOverlay [data-claim]').click();await until(()=>!d.getElementById('missionsOverlay'),run,4000);run.dispose();assert(saves===2&&p.money===before+10000,'manual save retry paid twice');
+  });
+ }catch(error){failures.push(error.stack||error.message);}
+ document.getElementById('report').textContent=JSON.stringify({complete:true,results,failures});
+})();
+</script>
