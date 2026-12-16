@@ -1,5 +1,6 @@
 // Isolated component fixtures only. Never starts a match or advances dividends/endings.
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),http=require('node:http'),{spawn}=require('node:child_process');
+const setupOnly=process.argv.includes('--setup-only');
 const root=path.resolve(__dirname,'..'),output=process.argv[2]?path.resolve(process.argv[2]):fs.mkdtempSync(path.join(os.tmpdir(),'nmnl-cpu-report-'));
 const server=http.createServer((req,res)=>{
  const name=decodeURIComponent(new URL(req.url,'http://localhost').pathname.slice(1)),file=path.resolve(root,name);
@@ -24,7 +25,7 @@ async function main(){
   const call=(method,params)=>send(method,params,sessionId);
   const evaluate=async expression=>{const r=await call('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);return r.result.value;};
   await call('Page.enable');await call('Emulation.setDeviceMetricsOverride',{width:852,height:393,deviceScaleFactor:1,mobile:false});
-  await call('Page.navigate',{url:`http://127.0.0.1:${server.address().port}/tests/cpu-browser.html`});
+  await call('Page.navigate',{url:`http://127.0.0.1:${server.address().port}/tests/cpu-browser.html${setupOnly?'?setup-only=1':''}`});
   let report;
   for(let i=0;i<900;i++){
    report=await evaluate(`(()=>{try{return JSON.parse(document.getElementById('report')?.textContent)}catch{return null}})()`);
@@ -32,6 +33,12 @@ async function main(){
   }
   fs.writeFileSync(path.join(output,'cpu-browser-report.json'),JSON.stringify(report,null,2));
   if(!report?.complete)throw Error('CPU component tests timed out');
+
+  if(setupOnly&&report.failures.length===0){
+   const bounds=await evaluate(`(()=>{const r=document.getElementById('fixture').getBoundingClientRect();return {x:r.x+scrollX,y:r.y+scrollY,width:r.width,height:r.height,scale:1};})()`);
+   const shot=await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,clip:bounds});
+   fs.writeFileSync(path.join(output,'cpu-toggle-393x852.png'),Buffer.from(shot.data,'base64'));
+  }
   console.log(JSON.stringify({passed:report.results.length,failures:report.failures}));
   if(report.failures.length)throw Error('CPU component regression failed');
   await send('Browser.close').catch(()=>{});

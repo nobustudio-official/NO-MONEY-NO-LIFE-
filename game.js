@@ -1350,7 +1350,7 @@ function captureTitlePlayerDraft() {
     if (names.length) {
         titleSetupDraft.names = names.map((input, index) => input.value || `プレイヤー${index + 1}`);
         titleSetupDraft.characterIds = characters.map(button => Number(button.dataset.characterId || 1));
-        titleSetupDraft.controlTypes = names.map(input => input.closest(".player-name-input").querySelector(".cpu-control-select")?.value === "cpu" ? "cpu" : "human");
+        titleSetupDraft.controlTypes = names.map(input => input.closest(".player-name-input").querySelector(".cpu-control-toggle")?.value === "cpu" ? "cpu" : "human");
     }
 }
 
@@ -1409,7 +1409,7 @@ function refreshPlayerSetupRowOrder(playerNames) {
         if (label) label.textContent = `プレイヤー${index + 1}`;
         if (characterButton) characterButton.dataset.playerIndex = String(index);
         if (nameInput) nameInput.setAttribute("aria-label", `プレイヤー${index + 1}の名前`);
-        row.querySelector(".cpu-control-select")?.setAttribute("aria-label", `プレイヤー${index + 1}の操作`);
+        row.querySelector(".cpu-control-toggle")?.setAttribute("aria-label", `プレイヤー${index + 1}の操作`);
     });
     captureTitlePlayerDraft();
 }
@@ -1733,7 +1733,7 @@ characterButtons.forEach(
 
   players.push({
     name: name,
-    controlType: input.closest(".player-name-input").querySelector(".cpu-control-select")?.value === "cpu" ? "cpu" : "human",
+    controlType: input.closest(".player-name-input").querySelector(".cpu-control-toggle")?.value === "cpu" ? "cpu" : "human",
     money: 100000,
     magicPower: 1000,
     bossDamage: 0,

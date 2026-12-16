@@ -14,16 +14,34 @@
 
   frame.style.width='393px';frame.style.height='852px';
   d.getElementById('localGameButton').click();d.querySelector('.player-count[data-count="6"]').click();
-  const setupRows=[...d.querySelectorAll('.player-name-input')],fields=setupRows.map(row=>row.querySelector('.cpu-control-select'));
+  const setupRows=[...d.querySelectorAll('.player-name-input')],fields=setupRows.map(row=>row.querySelector('.cpu-control-toggle'));
   assert(fields.length===6,'six controller selectors missing');
-  fields[2].value='cpu';fields[2].dispatchEvent(new w.Event('change'));setupRows[2].querySelector('.player-name').value='CPU-order';
+
+  assert(fields[2].tagName==='BUTTON'&&fields[2].type==='button','controller is not a tap button');
+  fields[2].click();assert(fields[2].value==='cpu'&&fields[2].textContent==='CPU'&&fields[2].getAttribute('aria-pressed')==='true','one tap did not select CPU');
+  fields[2].click();assert(fields[2].value==='human'&&fields[2].textContent==='プレイヤー'&&fields[2].getAttribute('aria-pressed')==='false','second tap did not select player');
+  fields[2].click();setupRows[2].querySelector('.player-name').value='CPU-order';
+  await w.document.fonts.ready;await new Promise(r=>w.requestAnimationFrame(()=>w.requestAnimationFrame(r)));
+  const checkSizes=()=>[...d.querySelectorAll('.player-name-input')].forEach(row=>{
+   const name=row.querySelector('.player-name').getBoundingClientRect(),toggle=row.querySelector('.cpu-control-toggle').getBoundingClientRect();
+   assert(Math.abs(name.width-toggle.width)<.5&&Math.abs(name.height-toggle.height)<.5,'controller size differs from name field');
+  });
+  checkSizes();results.push('one-tap toggle and portrait button dimensions match name inputs');
+  frame.style.width='852px';frame.style.height='393px';await new Promise(r=>w.requestAnimationFrame(()=>w.requestAnimationFrame(r)));checkSizes();
+  frame.style.width='393px';frame.style.height='852px';await new Promise(r=>w.requestAnimationFrame(()=>w.requestAnimationFrame(r)));checkSizes();
+  results.push('resizing preserves matching control dimensions');
   const names=d.getElementById('player-names');names.insertBefore(setupRows[2],setupRows[0]);w.refreshPlayerSetupRowOrder(names);
   d.getElementById('confirmPlayers').click();assert(w.players[0].controlType==='cpu'&&w.players[0].name==='CPU-order','CPU metadata lost in reorder');
   d.querySelector('.title-screen__setup-back').click();
-  assert(d.querySelector('.cpu-control-select').value==='cpu','CPU metadata lost on back');
+  assert(d.querySelector('.cpu-control-toggle').value==='cpu','CPU metadata lost on back');
   const footer=d.getElementById('confirmPlayers').getBoundingClientRect(),nameArea=d.getElementById('player-names');
   assert(footer.bottom<=852&&footer.top>=0,'six-player confirm button outside portrait screen');
+
   results.push('portrait six-player setup, reorder and back preserve controller selection');
+  await new Promise(r=>w.requestAnimationFrame(()=>w.requestAnimationFrame(r)));checkSizes();
+  if(new URLSearchParams(location.search).has('setup-only')){
+   document.getElementById('report').textContent=JSON.stringify({complete:true,results,failures});return;
+  }
   frame.style.width='852px';frame.style.height='393px';
   w.renderGameTemplate('mainGameTemplate',d.querySelector('.game-container'));
   const players=w.players=[0,1,2].map((i)=>({name:'P'+i,controlType:i?'human':'cpu',characterId:i+1,money:(i+1)*100000,position:139,inventory:[],assets:[],magic:[1]}));
