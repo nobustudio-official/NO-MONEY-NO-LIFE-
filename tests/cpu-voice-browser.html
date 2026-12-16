@@ -1,0 +1,34 @@
+<!doctype html><meta charset="utf-8"><title>CPU voice timing regression</title>
+<pre id="report"></pre><iframe id="fixture" style="width:852px;height:393px;border:0"></iframe>
+<script>
+(async()=>{
+ const results=[],failures=[],frame=document.getElementById('fixture'),wait=ms=>new Promise(r=>setTimeout(r,ms));
+ const assert=(v,m)=>{if(!v)throw Error(m);};let w,d,driver,timer,version=0,decision,calls=0,actionAt=0;
+ async function until(condition,label,timeout=25000){const began=performance.now();while(!condition()&&performance.now()-began<timeout)await wait(20);assert(condition(),label);}
+ function start(custom=false){driver?.dispose();clearInterval(timer);version++;calls=0;actionAt=0;decision=custom?null:{owner:0,key:'line',choices:[{id:'next',run:()=>{calls++;actionAt=performance.now();}}]};driver=w.CpuController.create({players:()=>w.players,activeIndex:()=>0,stamp:()=>String(version),voice:()=>w.GameSE.voiceActivity()},{rules:w.CpuRules,delay:40});timer=setInterval(()=>driver.tick(),10);}
+ async function check(name,test){try{await test();results.push(name);}catch(e){failures.push(name+': '+e.message);}finally{driver?.dispose();clearInterval(timer);}document.getElementById('report').textContent=JSON.stringify({complete:false,results,failures});}
+ try{
+  await new Promise(r=>{frame.onload=r;frame.src='../index.html?cpu-voice-test';});w=frame.contentWindow;d=w.document;await w.localMatchRecoveryReady;
+  w.renderGameTemplate('mainGameTemplate',d.querySelector('.game-container'));
+  w.players=[0,1].map(i=>({name:'P'+i,characterId:i+1,controlType:i?'human':'cpu',money:100000,inventory:[],assets:[],magic:[1]}));w.getCurrentPlayerIndex=()=>0;w.getCurrentTurn=()=>1;
+  w.CpuController.provider('voice-browser',()=>decision,10000);
+  await check('native job voice finishes before CPU advances',async()=>{
+   const audio=new w.Audio('sounds/voices/バイト/居酒屋1.mp3');let ended=0;audio.addEventListener('ended',()=>ended=performance.now());const pending=w.GameSE.playLocal(audio);start();await pending;await wait(700);assert(calls===0&&w.GameSE.voiceActivity().active,'voice skipped at ordinary CPU delay');await until(()=>calls===1,'CPU did not resume after native voice');assert(ended>0&&actionAt>=ended,'CPU advanced before native ended');
+  });
+  w.GameSE.unlock();
+  await check('Web Audio guide loading and playback both delay CPU, then advance once',async()=>{
+   const fetch=w.fetch.bind(w);w.fetch=async(...args)=>{if(String(args[0]).includes('cpu-slow'))await wait(1000);return fetch(...args);};
+   const audio=new w.Audio('sounds/ガイド/討伐アナウンス1.mp3?cpu-slow=1');let ended=0;audio.addEventListener('ended',()=>ended=performance.now());const pending=w.GameSE.playLocal(audio);start();await wait(700);assert(calls===0&&w.GameSE.voiceActivity().active,'decode/load gap was skipped');await pending;await until(()=>calls===1,'CPU did not resume after routed voice');assert(ended>0&&actionAt>=ended,'CPU advanced before Web Audio ended');await wait(100);assert(calls===1,'duplicate screen advance');w.fetch=fetch;
+  });
+  await check('shop voice is excluded and CPU continues without stopping audio',async()=>{
+   const audio=new w.Audio('sounds/voices/マス/アイテム店員.mp3');let ended=false;audio.addEventListener('ended',()=>ended=true);await w.GameSE.playLocal(audio);start();await until(()=>calls===1,'shop voice blocked CPU',2000);assert(!ended&&!w.GameSE.voiceActivity().active,'shop voice was incorrectly included');w.GameSE.stop(audio);
+  });
+  await check('actual boss reward keeps its screen until voice ends and unlocks for a human receipt',async()=>{
+   decision=null;const completed=w.BossAftermath.show({players:w.players,killerIndex:0,target:null,boss:{id:2},awards:{first:{playerIndex:1,value:5000},damageAwards:[],defeat:{playerIndex:1,value:10000}},onClaim(){}});start(true);
+   await wait(700);assert(d.querySelector('#boss-aftermath .bf-reward-list')&&!d.querySelector('#boss-aftermath .bf-stage-receipt'),'boss screen advanced before its voice');assert(w.GameSE.voiceActivity().active,'boss voice did not start');
+   await until(()=>!!d.querySelector('#boss-aftermath .bf-stage-receipt'),'boss reward did not advance after voice');assert(!w.GameSE.voiceActivity().active,'boss voice was cut');assert(!driver.shouldLock(),'human receipt remained locked');driver.dispose();clearInterval(timer);d.querySelector('#boss-aftermath .bf-receive').onclick();await completed;
+  });
+ }catch(e){failures.push(e.stack||String(e));}finally{driver?.dispose();clearInterval(timer);}
+ document.getElementById('report').textContent=JSON.stringify({complete:true,results,failures});
+})();
+</script>

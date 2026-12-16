@@ -54,13 +54,17 @@
    let d,choice;
    try{d=read();last=d;if(d?.manual){pending=null;progressKey=null;progressAt=now();return;}choice=d?rules.choose(d):null;}
    catch(error){pause('read-error');console.warn('[CPU] 操作を手動に戻しました:',error);return;}
+   const voice=context.voice?.();
    const actor=context.activeIndex?.()??d?.owner,automation=rules.isCpu(context.players()[actor])||rules.isCpu(context.players()[d?.owner]);
    if(automation){
-    const key=[turn,d?.progressKey||'',context.progress?.()||''].join('|');
+    const key=[turn,d?.progressKey||'',context.progress?.()||'',voice?.active?voice.key:''].join('|');
     if(key!==progressKey){progressKey=key;progressAt=now();}
     const limit=d?.timeout??(['battle','battle-notice','boss-opening'].includes(d?.kind)?Math.max(timeout,30000):d?.kind==='maou-dialogue'?Math.max(timeout,60000):timeout);
     if(now()-progressAt>=limit){pause(operation?'action-timeout':'no-progress');return;}
    }
+   // Voice loading and playback block CPU commands only. Stalled audio still
+   // reaches the same no-progress watchdog; real playback renews its deadline.
+   if(automation&&voice?.active){pending=null;return;}
    // The watchdog above runs even when an action's Promise never settles.
    if(operation||!d||!choice||consumed===d.key){pending=null;return;}
    if(!pending||pending.key!==d.key||pending.id!==choice.id){pending={key:d.key,id:choice.id,at:now()+delay};return;}
@@ -68,7 +72,7 @@
    pending=null;const op={generation,stamp:turn};operation=op;
    Promise.resolve().then(()=>{
     if(disposed||operation!==op||op.generation!==generation)return;
-    syncTurn();if(operation!==op||paused===turn||manual()||suspended())return;
+    syncTurn();if(operation!==op||paused===turn||manual()||suspended()||context.voice?.()?.active)return;
     const current=read();if(!current||current.manual||current.key!==d.key)return;
     const action=(current.choices||[]).find(c=>c.id===choice.id&&c.enabled!==false);
     if(action){consumed=d.key;return action.run();}

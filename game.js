@@ -11181,6 +11181,7 @@ window.CpuController?.attach({
     online:()=>Boolean(window.onlineGame?.isOnline),
     manual:()=>Boolean(localEnding || window.OfflineDividends?.snapshot().pending || !window.gameOpeningComplete),
     suspended:()=>document.visibilityState==='hidden',
+    voice:()=>window.GameSE?.voiceActivity(),
     progress:()=>[players[currentPlayer]?.position,window.GameActionInput?.peek()?.kind,window.GameActionInput?.peek()?.phase,diceMovementState.autoMoving,window.isSquareMovementInProgress,window.TurnHandoff?.isBlack()].join(':'),
     cancelInput:()=>{for(const reset of activeMapPresses)reset();window.cancelMapMouseDragUI?.();},
     matchId:()=>localSave?.snapshot()?.gameId,

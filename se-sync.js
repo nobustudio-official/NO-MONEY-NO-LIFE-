@@ -50,15 +50,39 @@
         let turnSoundWarmed = false;
         const buffers = new Map(), nodes = new Map(), generations = new WeakMap(), seen = new Set(), presentationSeen = new Set();
         const activeSE = new Set(), watchedSE = new WeakSet(), externalGains = new Set();
+        // Read-only voice activity for CPU scheduling; audio timing stays with its caller.
+        const voices = new Map();
+        let voiceSequence = 0;
+        function trackVoice(audio, phase) {
+            let path = String(audio?.src || audio?.currentSrc || '');
+            try { path = decodeURIComponent(path); } catch {}
+            if (!/(?:^|\/)sounds\/(?:ガイド|voices\/バイト)\//i.test(path)) return;
+            let entry = voices.get(audio);
+            if (!entry) { entry = { id: ++voiceSequence }; voices.set(audio, entry); }
+            entry.phase = phase;
+            if (phase === 'buffer') entry.startedAt = context.currentTime;
+            return entry;
+        }
+        function clearVoice(audio, entry) {
+            if (arguments.length === 1 || voices.get(audio) === entry) voices.delete(audio);
+        }
+        function voiceActivity() {
+            const key = [...voices].map(([audio, entry]) => {
+                const position = entry.phase === 'buffer' ? context.currentTime - entry.startedAt : entry.phase === 'media' ? audio.currentTime : 0;
+                return `${entry.id}:${entry.phase}:${Math.floor((Number(position) || 0) * 10)}`;
+            }).join('|');
+            return { active: voices.size > 0, key };
+        }
         const isConfirmSound = audio => audio === sounds.confirm || audio === sounds.textAdvance;
         // Shop taps remain audible during shop voices/rewards without blocking other UI taps.
         const isInterfaceSound = audio => isConfirmSound(audio) || audio === sounds.shopTap;
         function watchSE(audio) {
             if (!audio || typeof audio.addEventListener !== 'function') return;
             activeSE.add(audio);
+            trackVoice(audio, 'media');
             if (watchedSE.has(audio)) return;
             watchedSE.add(audio);
-            const clear = () => { activeSE.delete(audio); root.requestBGMRecovery?.('se-ended'); };
+            const clear = () => { activeSE.delete(audio); clearVoice(audio); root.requestBGMRecovery?.('se-ended'); };
             audio.addEventListener('ended', clear);
             audio.addEventListener('pause', () => { if (audio.paused) clear(); });
             audio.addEventListener('error', clear);
@@ -84,8 +108,9 @@
                     this.volume = volume();
                     watchSE(this);
                 }
+                const voice = voices.get(this);
                 const result = nativePlay.apply(this, args);
-                if (result && typeof result.catch === 'function') result.catch(() => activeSE.delete(this));
+                if (result && typeof result.catch === 'function') result.catch(() => { activeSE.delete(this); clearVoice(this, voice); });
                 return result;
             }});
             Object.defineProperty(mediaPrototype, 'pause', { configurable:true, writable:true, value:function (...args) {
@@ -140,6 +165,7 @@
         }
         function stopPlayback(audio) {
             activeSE.delete(audio);
+            clearVoice(audio);
             generations.set(audio, (generations.get(audio) || 0) + 1);
             const entry = nodes.get(audio);
             if (entry) {
@@ -160,11 +186,16 @@
         function volume() {
             return volumeLevel ?? defaultVolume;
         }
-        async function playLocal(audio, expiresAt = Infinity, { loopEnd = 0 } = {}) {
+        function playLocal(audio, ...args) {
+            const playback = playLocalAudio(audio, ...args), voice = voices.get(audio);
+            return playback.catch(error => { clearVoice(audio, voice); throw error; });
+        }
+        async function playLocalAudio(audio, expiresAt = Infinity, { loopEnd = 0 } = {}) {
             if (!audio) return;
             if (isConfirmSound(audio) && hasOtherSEPlaying(audio)) return;
             stop(audio);
             const generation = generations.get(audio);
+            const voice = trackVoice(audio, 'loading');
             if (!context || context.state !== 'running' || typeof root.fetch !== 'function') {
                 audio.volume = volume();
                 watchSE(audio);
@@ -175,14 +206,14 @@
             let buffer;
             try { buffer = await load(audio); }
             catch (error) {
-                if (generation !== generations.get(audio) || syncNow() > expiresAt) return;
+                if (generation !== generations.get(audio) || syncNow() > expiresAt) { clearVoice(audio, voice); return; }
                 audio.volume = volume();
                 watchSE(audio);
                 const playback = audio.play();
                 if (playback && typeof playback.catch === 'function') playback.catch(() => activeSE.delete(audio));
                 return playback;
             }
-            if (generation !== generations.get(audio) || syncNow() > expiresAt) return;
+            if (generation !== generations.get(audio) || syncNow() > expiresAt) { clearVoice(audio, voice); return; }
             const source = context.createBufferSource(), gain = context.createGain();
             source.buffer = buffer; gain.gain.value = volume();
             source.loop = Boolean(audio.loop || loopEnd > 0);
@@ -193,11 +224,13 @@
                 if (nodes.get(audio)?.source !== source) return;
                 nodes.delete(audio);
                 activeSE.delete(audio);
+                clearVoice(audio, voice);
                 source.disconnect(); gain.disconnect();
                 root.requestBGMRecovery?.('se-ended');
                 if (typeof audio.dispatchEvent === 'function' && root.Event) audio.dispatchEvent(new root.Event('ended'));
             };
             source.start();
+            trackVoice(audio, 'buffer');
         }
         function playShared(audio) {
             if (isConfirmSound(audio) && hasOtherSEPlaying(audio)) return Promise.resolve();
@@ -292,7 +325,7 @@
             if (tuneMobile) root.document.addEventListener('touchend', unlock, { capture: true, passive: true });
             root.document.addEventListener('keydown', unlock, { capture: true });
         }
-        return { play, playAndWait, waitForEnd, playShared, playLocal, stop, stopSound, attach, receive, unlock, setVolume, trackGain };
+        return { voiceActivity, play, playAndWait, waitForEnd, playShared, playLocal, stop, stopSound, attach, receive, unlock, setVolume, trackGain };
     }
     return { soundIds, create };
 });
