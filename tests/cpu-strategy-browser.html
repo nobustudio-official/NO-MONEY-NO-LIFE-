@@ -13,8 +13,22 @@
  await check('real asset panel rejects an affordable-looking asset outside the CPU budget',async()=>{
   config();p.money=100000;p.assets=[];let bought=0,closed=0;const run=driver();w.AssetShopUI.render({player:p,playerIndex:0,assets:[{id:1,name:'test',price:60000,yield:50,owner:null}],title:'資産店',canPurchase:true,ownerIcon:icon,onBuy:()=>bought++,onClose:()=>closed++,suppressGreeting:true});await until(()=>closed===1,run,'asset panel did not close');run.dispose();assert(bought===0&&p.money===100000,'CPU spent outside budget');
  });
- await check('discounted real asset panel purchases once, while owned assets are skipped',async()=>{
-  config(.5);p.money=100000;let bought=0,closed=0;const asset={id:1,name:'test',price:30000,yield:50,owner:null},run=driver();const render=()=>w.AssetShopUI.render({player:p,playerIndex:0,assets:[asset],title:'資産店',canPurchase:true,ownerIcon:icon,onBuy:()=>{bought++;asset.owner=0;p.assets=[1];p.money-=30000;render();return true;},onClose:()=>closed++,suppressGreeting:true,preserveOpenState:true});render();await until(()=>closed===1,run,'discount purchase did not finish');run.dispose();assert(bought===1&&p.money===70000,'asset bought twice or wrong price');
+ await check('the CPU buys a high-priced discounted asset once',async()=>{
+  config(.5);
+  p.money=400000;
+  p.assets=[];
+  const asset={id:1,name:'test',price:160000,yield:10,owner:null};
+  let bought=0,closed=0;
+  const run=driver();
+  const render=()=>w.AssetShopUI.render({
+   player:p,playerIndex:0,assets:[asset],title:'資産店',canPurchase:true,ownerIcon:icon,
+   onBuy:()=>{bought++;asset.owner=0;p.assets=[1];p.money-=asset.price;render();return true;},
+   onClose:()=>closed++,suppressGreeting:true,preserveOpenState:true
+  });
+  render();
+  await until(()=>closed===1,run,'discount purchase did not finish');
+  run.dispose();
+  assert(bought===1&&p.money===240000,'the CPU did not purchase the asset exactly once');
  });
  await check('inflation curbs spending in the existing asset panel',async()=>{
   config(1.5);p.money=100000;p.assets=[];let bought=0,closed=0;const run=driver();w.AssetShopUI.render({player:p,playerIndex:0,assets:[{id:1,name:'test',price:40000,yield:50,owner:null}],title:'資産店',canPurchase:true,ownerIcon:icon,onBuy:()=>bought++,onClose:()=>closed++,suppressGreeting:true});await until(()=>closed===1,run,'inflation panel did not close');run.dispose();assert(bought===0,'inflation budget ignored');

@@ -85,6 +85,10 @@ function marketPrice(base, exponent = currentMarketExponent()) {
     return Math.floor(tens + tolerance) * 10;
 }
 
+function shopBuybackPrice(base, exponent = currentMarketExponent()) {
+    return Math.floor(marketPrice(base, exponent) / 2);
+}
+
 function marketVariationLabel(exponent = currentMarketExponent()) {
     const raw = (2 ** Number(exponent || 0) - 1) * 100;
     const absolute = Math.abs(raw);
@@ -187,5 +191,5 @@ function calculateTotalAssetValue(player, assetContents = ASSET_CONTENTS, expone
 }
 
 if (typeof module !== "undefined" && module.exports) {
-    module.exports = { DIVIDEND_CYCLE, OUTCOME_MARKET_TURN, RANDOM_MARKET_START_TURN, marketEventTurnForBossDefeat, isMarketSeasonTurn, drawMarketSeason, drawScheduledMarketSeason, resetMarketSeason, advanceMarketSeason, marketSeasonMessage, marketSeasonSound, marketPrice, marketVariationLabel, canSellItem, calculateJobWage, calculateGoldSquareReward, calculateMonsterGoldReward, monopolizedAssetIds, calculateAssetDividend, calculateTotalAssetValue, calculateAssetHoldings };
+    module.exports = { DIVIDEND_CYCLE, OUTCOME_MARKET_TURN, RANDOM_MARKET_START_TURN, marketEventTurnForBossDefeat, isMarketSeasonTurn, drawMarketSeason, drawScheduledMarketSeason, resetMarketSeason, advanceMarketSeason, marketSeasonMessage, marketSeasonSound, marketPrice, shopBuybackPrice, marketVariationLabel, canSellItem, calculateJobWage, calculateGoldSquareReward, calculateMonsterGoldReward, monopolizedAssetIds, calculateAssetDividend, calculateTotalAssetValue, calculateAssetHoldings };
 }

@@ -2724,10 +2724,30 @@ function showGameScreen(
         });
     };
     let offlineFukubukuroEvent = null;
-    function randomFukubukuroCards(){
-        const pick=rank=>{const list=Object.entries(ITEM_CONTENTS).filter(([id,item])=>Number(id)!==15&&Number(item.rank)===rank).map(([id,item])=>({id:Number(id),name:String(item.name),rank}));
-            for(let i=list.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[list[i],list[j]]=[list[j],list[i]];}return list;};
-        return [...pick(1).slice(0,5),...pick(2).slice(0,1)];
+    function fukubukuroCandidates(rank) {
+        return Object.entries(ITEM_CONTENTS)
+            .filter(([id, item]) => ![15, 29].includes(Number(id)) && Number(item.rank) === rank)
+            .map(([id, item]) => ({ id: Number(id), name: String(item.name), rank }));
+    }
+    function randomFukubukuroCards() {
+        function pick(rank, count) {
+            const candidates = fukubukuroCandidates(rank);
+            for (let i = candidates.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
+            }
+            return candidates.slice(0, count);
+        }
+        return [...pick(1, 5), ...pick(2, 1)];
+    }
+    function restoreFukubukuroEvent(event) {
+        if (!event || event.status === 'result') return event;
+        // Replace retired candidates in legacy saves before any result is drawn.
+        const used = new Set(event.cards.map(card => Number(card.id)));
+        if (!used.has(15) && !used.has(29)) return event;
+        const replacements = fukubukuroCandidates(1).filter(card => !used.has(card.id));
+        const cards = event.cards.map(card => [15, 29].includes(Number(card.id)) ? replacements.shift() : card);
+        return { ...event, cards };
     }
     function grantFukubukuroItems(player,ids){
         ids.forEach(id=>{const item=ITEM_CONTENTS[Number(id)];if(!item)return;
@@ -11052,7 +11072,7 @@ function restoreLocalMatch(saved) {
     offlineUndergroundFlow = flow.underground; offlineUndergroundTurnKey = flow.undergroundTurnKey;
     offlineItemSealCheckKey = flow.itemSealCheckKey; completedUndergroundKey = flow.completedUndergroundKey;
     walletAnnouncementsTurnKey = flow.walletAnnouncementsTurnKey; offlinePonzi = flow.ponzi;
-    offlineFukubukuroEvent = flow.fukubukuro; localMugging = flow.mugging;
+    offlineFukubukuroEvent = restoreFukubukuroEvent(flow.fukubukuro); localMugging = flow.mugging;
     localEnding = flow.ending || null;
     activeHatatakiFlow = flow.hatataki ? { ...flow.hatataki, playedSoundIds: new Set(), busy: false,
         offlineTargets: flow.hatataki.offlineTargets.map(decodePlayer) } : null;

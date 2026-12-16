@@ -13,6 +13,23 @@ test('discounts, inflation and read forecasts change budgets, with a cash reserv
  assert.equal(rules.canPurchase({...row,category:'power',price:10000},{...base,economy:{turn:11,forecast:{kind:'crash',turn:12}}}),true);
  assert.equal(rules.canPurchase({...row,price:15000},{money:30000,openingMoney:100000,spent:0,economy:{multiplier:.5}}),false);
 });
+test('expensive shop purchases scale with cash in each market and forecast', () => {
+ const base = { money: 400000, openingMoney: 400000, spent: 0 };
+ for (const [market, price] of [
+  [{ multiplier: 1 }, 150000],
+  [{ multiplier: .5 }, 180000],
+  [{ multiplier: 1.5 }, 90000],
+  [{ multiplier: 1, turn: 10, forecast: { kind: 'boom', turn: 12 } }, 180000],
+  [{ multiplier: 1, turn: 10, forecast: { kind: 'crash', turn: 12 } }, 65000]
+ ]) {
+  const buy = { id: 'asset:1', purchase: true, category: 'asset', price };
+  const close = { id: 'close' };
+  const shop = { ...base, kind: 'shop', economy: market, choices: [buy, close] };
+  assert.equal(rules.choose(shop), buy);
+  assert.equal(rules.choose({ ...shop, spent: 100000, money: 300000 }), close);
+ }
+});
+
 test('only an actually read own book supplies private forecasts; humans stay unchanged',()=>{
  economy();const p=actor(),human={controlType:'human'};assert.equal(strategy.info(p).forecast,null);
  const hidden={marketOutcomeAt18:'crash',marketEventTurn:12};strategy.learnBook(human,30,hidden);assert.equal(human.cpuKnowledge,undefined);
@@ -61,7 +78,22 @@ function boardFixture(price=60000,owner=null){
  vm.runInNewContext(segment,context);return {p,assets,context,paths,get:()=>provider(),selected};
 }
 test('actual board provider and actual shop policy agree on affordability and ownership',()=>{
- for(const [price,owner,expected]of [[60000,null,false],[20000,0,false],[20000,null,true]]){const f=boardFixture(price,owner),d=f.get(),asset=d.choices.find(c=>c.id==='move:2');assert.equal(asset.canBuyAsset,expected);const buy={id:'asset:1',category:'asset',price,purchase:true},close={id:'close'};const actual=rules.choose({kind:'shop',money:f.p.money,openingMoney:f.p.money,spent:0,choices:owner==null?[buy,close]:[close]});assert.equal(actual===buy,expected);rules.choose(d).run();assert.deepEqual(f.selected,[3]);}
+ for (const [price, owner, money, expected] of [
+  [60000, null, 100000, false], [20000, 0, 100000, false],
+  [20000, null, 100000, true], [150000, null, 400000, true]
+ ]) {
+  const fixture = boardFixture(price, owner);
+  fixture.p.money = money;
+  const decision = fixture.get();
+  const asset = decision.choices.find(choice => choice.id === 'move:2');
+  assert.equal(asset.canBuyAsset, expected);
+  const buy = { id: 'asset:1', category: 'asset', price, purchase: true };
+  const close = { id: 'close' };
+  const choices = owner == null ? [buy, close] : [close];
+  assert.equal(rules.choose({ kind: 'shop', money, openingMoney: money, spent: 0, choices }) === buy, expected);
+  rules.choose(decision).run();
+  assert.deepEqual(fixture.selected, [3]);
+ }
 });
 test('ownership changing after a real turn invalidates the asset route advantage',()=>{
  const f=boardFixture(20000);assert.equal(f.get().choices[0].canBuyAsset,true);f.assets[1].owner=0;f.p.money-=20000;f.p.assets.push(1);const d=f.get();assert.equal(d.choices[0].canBuyAsset,false);assert.ok(d.choices[0].score<d.choices[1].score);

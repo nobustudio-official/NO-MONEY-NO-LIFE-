@@ -52,7 +52,10 @@
         const scene=category==='item'?SHOP_SCENE_CONTENTS:category==='magic'?MAGIC_SHOP_SCENE_CONTENTS:ASSET_SCENE_CONTENTS;
         const shopPopup=category==='item'?'shopPopup':category==='magic'?'magicShopPopup':'assetPurchasePopup';
         const branchByAsset=new Map();Object.entries(ASSET_BOXES||{}).forEach(([branchId,branch])=>(branch.contents||[]).forEach(assetId=>branchByAsset.set(Number(assetId),{id:Number(branchId),name:branch.name})));
-        const priceOf=entry=>marketPrice(entry.price);
+        // Online sales use the amount returned by the server at settlement.
+        const priceOf = category === 'asset' || window.onlineGame?.isOnline
+            ? entry => marketPrice(entry.price)
+            : entry => shopBuybackPrice(entry.price);
         const pendingKey=key=>playerIndex+':'+key;
         const opening = remote ? null : runtime.sync(screenType,player,'open',{category});
         const rowList=()=>{

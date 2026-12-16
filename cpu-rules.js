@@ -37,13 +37,16 @@
  function shopPolicy(info={}){
   const multiplier=Number(info.multiplier)||1,turn=Number(info.turn)||0;
   const forecast=info.forecast,soon=forecast&&forecast.turn>=turn&&forecast.turn-turn<=3;
-  let ratio=multiplier<1?.55:multiplier>1?.25:.4,cap=multiplier<1?125000:multiplier>1?70000:100000,reserve=multiplier>1?30000:20000;
-  if(soon&&forecast.kind==='boom'){ratio=Math.max(ratio,.55);cap=125000;}
-  if(soon&&forecast.kind==='crash'){ratio=Math.min(ratio,.2);cap=50000;}
-  return {ratio,cap,reserve,waitForCrash:Boolean(soon&&forecast.kind==='crash'&&forecast.turn-turn<=1)};
+  let ratio = multiplier < 1 ? .55 : multiplier > 1 ? .25 : .4;
+  const reserve = multiplier > 1 ? 30000 : 20000;
+  if (soon && forecast.kind === 'boom') ratio = Math.max(ratio, .55);
+  if (soon && forecast.kind === 'crash') ratio = Math.min(ratio, .2);
+  return { ratio, reserve, waitForCrash: Boolean(soon && forecast.kind === 'crash' && forecast.turn - turn <= 1) };
  }
  function canPurchase(choice,info){
-  const policy=shopPolicy(info.economy),price=Number(choice.price),budget=Math.min(policy.cap,Math.max(0,Number(info.openingMoney)*policy.ratio));
+  const policy = shopPolicy(info.economy);
+  const price = Number(choice.price);
+  const budget = Math.max(0, Number(info.openingMoney) * policy.ratio);
   return Boolean(choice.purchase&&price>0&&choice.useful!==false&&price<=Number(info.money)-policy.reserve&&price<=budget-(Number(info.spent)||0)
    &&!(choice.category==='asset'&&policy.waitForCrash));
  }
