@@ -37,17 +37,34 @@
         }
     }
 
-    function discharge(ctx, p) {
+    function discharge(ctx, p, floorRoom = Infinity) {
+        // Project the glow onto the ground when the lower HUD is close.
+        // Transparent ellipse edges and fading forward sparks avoid a hard cut.
+        const room = Number.isFinite(floorRoom) ? Math.max(4, floorRoom * .75) : Infinity;
+        const floorScale = Math.min(1, room / 430);
         const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, 430);
         glow.addColorStop(0, "#bddaff");
         glow.addColorStop(.33, "#bddaff60");
         glow.addColorStop(1, "#bddaff00");
         ctx.save();
         ctx.globalAlpha *= .8;
+        ctx.scale(1, floorScale);
         ctx.fillStyle = glow;
         ctx.fillRect(-430, -430, 860, 860);
         ctx.restore();
+        // Keep a small round flash at the actual landing point.
+        if (floorScale < 1) {
+            const radius = Math.min(42, room);
+            const core = ctx.createRadialGradient(0, 0, 0, 0, 0, radius);
+            core.addColorStop(0, "#fffdfb");
+            core.addColorStop(.3, "#bddaff");
+            core.addColorStop(1, "#bddaff00");
+            ctx.save(); ctx.globalAlpha *= .8; ctx.fillStyle = core;
+            ctx.fillRect(-radius, -radius, radius * 2, radius * 2); ctx.restore();
+        }
         ctx.globalAlpha *= fade((p - .38) / .62);
+        const sparkOpacity = ctx.globalAlpha;
+        const projectY = y => y <= room * .5 ? y : room * .5 + room * .5 * (1 - Math.exp(-(y - room * .5) / (room * .5)));
         ctx.strokeStyle = "#bfeaff";
         const spread = 42 + (1 - (1 - p) ** 3) * 912;
         for (let i = 0; i < 51; i++) {
@@ -55,10 +72,12 @@
             const x = Math.cos(angle), y = Math.sin(angle);
             const distance = (.15 + noise(i + 561)) * spread;
             const end = distance + noise(i * 17 + 13) * 98 * (1 - p) + 6;
+            const startY = projectY(y * distance), endY = projectY(y * end);
+            ctx.globalAlpha = sparkOpacity * (Number.isFinite(room) ? fade((Math.max(startY, endY) - room * .4) / (room * .6)) : 1);
             ctx.lineWidth = 2 + noise(i + 31) * 5;
             ctx.beginPath();
-            ctx.moveTo(x * distance, y * distance);
-            ctx.lineTo(x * end, y * end);
+            ctx.moveTo(x * distance, startY);
+            ctx.lineTo(x * end, endY);
             ctx.stroke();
         }
     }
@@ -68,13 +87,12 @@
         if (p < 0 || p >= 1) return;
         const scale = scene.unit / 48 * (spell.size / 100);
         const impact = scene.targetGround || scene.to;
-        // The specification aims near the target's body center. Reserve room
-        // for the round landing glow, not just the point where the bolts meet.
-        const preferredY = scene.to?.y ?? impact.y;
+        // Restore the low foot-level strike; adapt the discharge, not its anchor.
+        const footLift = scene.targetGround ? scene.unit * .75 : 0;
         const bottom = scene.thunderImpactBottom ?? scene.height;
-        const glowClearance = 430 * scale * .45 + scene.unit * .5;
-        const limit = Number.isFinite(bottom) ? bottom - glowClearance : Infinity;
-        const y = Math.max(0, Math.min(preferredY, limit));
+        const limit = Number.isFinite(bottom) ? bottom - scene.unit : Infinity;
+        const y = Math.max(0, Math.min(impact.y - footLift, limit));
+        const floorRoom = Number.isFinite(bottom) ? Math.max(0, bottom - y) / scale : Infinity;
         ctx.save();
         try {
             ctx.translate(impact.x, y);
@@ -84,7 +102,7 @@
             // Retain the visible proportion of the original 1170px bolt above the hit.
             strike(ctx, p, (y / scale) * (1170 / 751));
             ctx.globalAlpha = opacity;
-            discharge(ctx, p);
+            discharge(ctx, p, floorRoom);
         } finally {
             ctx.restore();
         }

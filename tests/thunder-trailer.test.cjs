@@ -36,21 +36,21 @@ test('the specified thunder is the default and keeps the shared clock and other 
 function recordingContext() {
     const stack = [];
     return {
-        globalAlpha: 1, globalCompositeOperation: 'source-over', lines: [], origins: [], strokes: [],
+        globalAlpha: 1, globalCompositeOperation: 'source-over', lines: [], origins: [], strokes: [], scales: [], gradients: [], alphas: [],
         save() { stack.push([this.globalAlpha, this.globalCompositeOperation]); },
         restore() { [this.globalAlpha, this.globalCompositeOperation] = stack.pop(); },
         translate(...xy) { this.origins.push(xy); },
         moveTo(x, y) { this.start = [x, y]; },
         lineTo(x, y) { this.lines.push([...this.start, x, y]); },
-        createRadialGradient() { return { addColorStop() {} }; },
+        createRadialGradient(...args) { this.gradients.push(args); return { addColorStop() {} }; },
         clearRect() { this.lines.length = this.origins.length = this.strokes.length = 0; },
-        beginPath() {}, stroke() { this.strokes.push([this.strokeStyle, this.lineWidth]); }, scale() {}, setTransform() {}, fillRect() {},
+        beginPath() {}, stroke() { this.strokes.push([this.strokeStyle, this.lineWidth]); this.alphas.push(this.globalAlpha); }, scale(...xy) { this.scales.push(xy); }, setTransform() {}, fillRect() {},
         rotate() {}, arc() {}, fill() {}, closePath() {},
         get depth() { return stack.length; }
     };
 }
 
-test('all six bolts converge at the specified body-center height and never travel from the caster', () => {
+test('all six bolts converge at the restored low foot height and never travel from the caster', () => {
     const { effects } = runtime();
     const spell = effects.getSpell(3), timing = effects.getTiming(3);
     const ctx = recordingContext();
@@ -61,10 +61,10 @@ test('all six bolts converge at the specified body-center height and never trave
         for (const t of [0, timing.release, timing.impact - 1, timing.duration]) paint(t);
         assert.equal(ctx.origins.length, 0);
         paint(timing.impact);
-        assert.deepEqual(ctx.origins, [[x, 130]]);
+        assert.deepEqual(ctx.origins, [[x, 177.5]]);
         for (let i = 0; i < 6; i++) {
             const bolt = ctx.lines.slice(18 * i, 18 * (i + 1));
-            assert.ok(bolt[0][1] <= -130);
+            assert.ok(bolt[0][1] <= -177.5);
             assert.ok(bolt.every(([, y1, , y2]) => y1 < y2));
             assert.ok(Math.abs(bolt.at(-1)[2]) < 16);
             assert.equal(bolt.at(-1)[3], 0);
@@ -109,11 +109,11 @@ test('battle clock triggers one impact, cleans up and honours reduced motion', a
     assert.equal(ctx.origins.length, 1); // casting circle only
     advance(1600);
     assert.equal(hits, 1);
-    assert.deepEqual(ctx.origins.at(-1), [300, 104]);
+    assert.deepEqual(ctx.origins.at(-1), [300, 184.5]);
     nodes['.battle-field'].getBoundingClientRect = box(0, 600).getBoundingClientRect;
     nodes['[data-battle-actor="enemy"] img'] = box(430, 100);
     advance(1700);
-    assert.deepEqual(ctx.origins.at(-1), [480, 104]);
+    assert.deepEqual(ctx.origins.at(-1), [480, 180.75]);
     advance(2530);
     assert.equal((await first).cancelled, false);
     assert.equal(frame, null);
@@ -156,10 +156,33 @@ test('thunder landing stays above the lower HUD and field clipping for either ta
             effects.effects[spell.effect](ctx, scene, timing.impact, spell, timing);
             const [actualX, y] = ctx.origins[0];
             assert.equal(actualX, x);
-            const roundClearance = 430 * (scene.unit / 48) * .45 + scene.unit * .5;
-            assert.ok(y <= (scene.thunderImpactBottom ?? scene.height) - roundClearance);
+            const bottom = scene.thunderImpactBottom ?? scene.height;
+            assert.ok(y <= bottom - scene.unit);
+            const scale = scene.unit / 48, room = (bottom - y) / scale * .75;
+            for (const [,y1,,y2] of ctx.lines.slice(6 * 18)) {
+                assert.ok(y1 <= room && y2 <= room, 'forward sparks stay clear of the HUD');
+            }
             assert.ok(y < scene.targetGround.y);
             for (let i = 0; i < 6; i++) assert.equal(ctx.lines[18 * i + 17][3], 0);
         }
+    }
+});
+
+
+test('the low strike keeps a round core and softly projects forward sparks clear of the HUD', () => {
+    const { effects } = runtime(), spell = effects.getSpell(3), timing = effects.getTiming(3);
+    for (const elapsed of [0, 80, 250, 600]) {
+        const ctx = recordingContext();
+        const scene = { unit: 10, height: 200, thunderImpactBottom: 160,
+            targetGround: { x: 300, y: 190 }, to: { x: 300, y: 104 } };
+        effects.effects[spell.effect](ctx, scene, timing.impact + elapsed, spell, timing);
+        assert.deepEqual(ctx.origins, [[300, 150]], 'landing stays at the restored low height');
+        assert.equal(ctx.gradients[0][5], 430, 'original horizontal glow size');
+        assert.ok(ctx.scales[1][0] === 1 && ctx.scales[1][1] > 0 && ctx.scales[1][1] < 1);
+        assert.ok(ctx.gradients[1][5] > 0 && ctx.gradients[1][5] < 42, 'small round landing core');
+        const sparks = ctx.lines.slice(6 * 18), alphas = ctx.alphas.slice(6 * 18 * 3);
+        assert.ok(sparks.every(([,y1,,y2]) => y1 <= 36 && y2 <= 36));
+        assert.ok(alphas.some(alpha => alpha < Math.max(...alphas)), 'forward particles fade gradually');
+        assert.equal(ctx.depth, 0);
     }
 });
