@@ -50,7 +50,7 @@ function recordingContext() {
     };
 }
 
-test('all six bolts converge slightly above the target feet and never travel from the caster', () => {
+test('all six bolts converge at the specified body-center height and never travel from the caster', () => {
     const { effects } = runtime();
     const spell = effects.getSpell(3), timing = effects.getTiming(3);
     const ctx = recordingContext();
@@ -61,10 +61,10 @@ test('all six bolts converge slightly above the target feet and never travel fro
         for (const t of [0, timing.release, timing.impact - 1, timing.duration]) paint(t);
         assert.equal(ctx.origins.length, 0);
         paint(timing.impact);
-        assert.deepEqual(ctx.origins, [[x, 177.5]]);
+        assert.deepEqual(ctx.origins, [[x, 130]]);
         for (let i = 0; i < 6; i++) {
             const bolt = ctx.lines.slice(18 * i, 18 * (i + 1));
-            assert.ok(bolt[0][1] <= -177.5);
+            assert.ok(bolt[0][1] <= -130);
             assert.ok(bolt.every(([, y1, , y2]) => y1 < y2));
             assert.ok(Math.abs(bolt.at(-1)[2]) < 16);
             assert.equal(bolt.at(-1)[3], 0);
@@ -109,11 +109,11 @@ test('battle clock triggers one impact, cleans up and honours reduced motion', a
     assert.equal(ctx.origins.length, 1); // casting circle only
     advance(1600);
     assert.equal(hits, 1);
-    assert.deepEqual(ctx.origins.at(-1), [300, 184.5]);
+    assert.deepEqual(ctx.origins.at(-1), [300, 104]);
     nodes['.battle-field'].getBoundingClientRect = box(0, 600).getBoundingClientRect;
     nodes['[data-battle-actor="enemy"] img'] = box(430, 100);
     advance(1700);
-    assert.deepEqual(ctx.origins.at(-1), [480, 180.75]);
+    assert.deepEqual(ctx.origins.at(-1), [480, 104]);
     advance(2530);
     assert.equal((await first).cancelled, false);
     assert.equal(frame, null);
@@ -156,7 +156,8 @@ test('thunder landing stays above the lower HUD and field clipping for either ta
             effects.effects[spell.effect](ctx, scene, timing.impact, spell, timing);
             const [actualX, y] = ctx.origins[0];
             assert.equal(actualX, x);
-            assert.ok(y <= (scene.thunderImpactBottom ?? scene.height) - scene.unit);
+            const roundClearance = 430 * (scene.unit / 48) * .45 + scene.unit * .5;
+            assert.ok(y <= (scene.thunderImpactBottom ?? scene.height) - roundClearance);
             assert.ok(y < scene.targetGround.y);
             for (let i = 0; i < 6; i++) assert.equal(ctx.lines[18 * i + 17][3], 0);
         }

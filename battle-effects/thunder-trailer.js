@@ -68,12 +68,13 @@
         if (p < 0 || p >= 1) return;
         const scale = scene.unit / 48 * (spell.size / 100);
         const impact = scene.targetGround || scene.to;
-        // Lift only thunder slightly above the feet. Keep its bright landing
-        // center clear of both the clipped field edge and the lower battle HUD.
-        const footLift = scene.targetGround ? scene.unit * .75 : 0;
+        // The specification aims near the target's body center. Reserve room
+        // for the round landing glow, not just the point where the bolts meet.
+        const preferredY = scene.to?.y ?? impact.y;
         const bottom = scene.thunderImpactBottom ?? scene.height;
-        const limit = Number.isFinite(bottom) ? bottom - scene.unit : Infinity;
-        const y = Math.max(0, Math.min(impact.y - footLift, limit));
+        const glowClearance = 430 * scale * .45 + scene.unit * .5;
+        const limit = Number.isFinite(bottom) ? bottom - glowClearance : Infinity;
+        const y = Math.max(0, Math.min(preferredY, limit));
         ctx.save();
         try {
             ctx.translate(impact.x, y);
