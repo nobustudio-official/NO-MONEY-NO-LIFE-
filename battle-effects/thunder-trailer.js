@@ -67,9 +67,13 @@
         const p = (time - timing.impact) / spell.tailMs;
         if (p < 0 || p >= 1) return;
         const scale = scene.unit / 48 * (spell.size / 100);
-        // Keep the whole strike and discharge on the target's ground anchor.
         const impact = scene.targetGround || scene.to;
-        const y = impact.y;
+        // Lift only thunder slightly above the feet. Keep its bright landing
+        // center clear of both the clipped field edge and the lower battle HUD.
+        const footLift = scene.targetGround ? scene.unit * .75 : 0;
+        const bottom = scene.thunderImpactBottom ?? scene.height;
+        const limit = Number.isFinite(bottom) ? bottom - scene.unit : Infinity;
+        const y = Math.max(0, Math.min(impact.y - footLift, limit));
         ctx.save();
         try {
             ctx.translate(impact.x, y);

@@ -14,7 +14,7 @@
         ice: Object.freeze({ name: "ブリザド", magicId: 2, revision: 9, effect: "ice-pillars", effectName: "突き上げる氷晶と命中時の浮き上がり",
             motion: null, flightMs: 110, tailMs: 960, size: 100, color: "#8edfff",
             impactProgress: .46, hitMotion: "launch-up", imageOpacity: .85 }),
-        thunder: Object.freeze({ name: "サンダー", magicId: 3, revision: 9, effect: "thunder-trailer", effectName: "頭上から降り注ぐ青白い落雷",
+        thunder: Object.freeze({ name: "サンダー", magicId: 3, revision: 10, effect: "thunder-trailer", effectName: "頭上から降り注ぐ青白い落雷",
             motion: null, flightMs: 140, tailMs: 930, size: 100, color: "#87bfff",
             castingColor: "#756cff", castingInk: "#d4f5ff", hitMotion: "shock-down" }),
         meteor: Object.freeze({ name: "メテオ", magicId: 5, revision: 1, effect: "meteor-image", effectName: "炎と岩が画面外上方から飛来し爆風を起こす",
@@ -211,6 +211,11 @@
                             unit: Math.max(10, bounds.width * .025), from, to,
                             targetGround: { x: target.x + target.width * .5, y: target.y + target.height * .96 },
                             targetHead: { x: target.x + target.width * .5, y: target.y + target.height * .22 } };
+                        if (spell.effect === "thunder-trailer") {
+                            const hud = popup.querySelector(".battle-lower-hud")?.getBoundingClientRect();
+                            geometry.thunderImpactBottom = hud?.height > 0
+                                ? Math.max(0, Math.min(bounds.height, hud.top - bounds.top)) : bounds.height;
+                        }
                     }
                 }
                 if (time >= 0 && geometry && width && height) {
