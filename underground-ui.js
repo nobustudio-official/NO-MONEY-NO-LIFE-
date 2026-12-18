@@ -679,6 +679,7 @@
             run:()=>click(button.dataset.action)
         }));
         if(flow.stage==='roll')choices.push({id:'roll',run:()=>click()});
+        else if(flow.stage==='rolling')choices.push({id:'stop',run:()=>click()});
         return {kind:'underground',owner:latest.activePlayerIndex,key,choices};
     },80);
     window.UndergroundUI = { render, turnEndFailed, suspend, handleDiceButton, prepareTurnHandoff };
