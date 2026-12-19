@@ -25,6 +25,7 @@ window.isSquareMovementInProgress = false;
 const MAP_TYPE_ICON_PATHS = {
     start: "images/map/space-icons/optimized/start-70pct.webp",
     money: "images/map/space-icons/optimized/gold-70pct.webp",
+    casino: "images/map/space-icons/optimized/casino-70pct.webp",
     job: "images/map/space-icons/optimized/job-70pct.webp",
     shop: "images/map/space-icons/optimized/shop-70pct.webp",
     worst: "images/map/space-icons/optimized/worst-70pct.webp",
@@ -37,12 +38,18 @@ const MAP_TYPE_ICON_PATHS = {
 const BOSS_MAP_ICON_PATH =
     "images/map/space-icons/optimized/boss-70pct.webp";
 
+function getMapSquareType(square) {
+    // Legacy online games still resolve this square as money on the server.
+    return square.type === "casino" && window.onlineGame?.isOnline ? "money" : square.type;
+}
+
 const DICE_MOVEMENT_ARROW_PATH =
     "images/ui/icons/interface/yajirushi.webp";
 
 const MAP_TYPE_ICON_FALLBACKS = {
     start: "🏕️",
     money: "💰",
+    casino: "🎲",
     job: "💼",
     shop: "🏪",
     worst: "💀",
@@ -1089,6 +1096,7 @@ const GAME_LOADING_ASSETS = [
     "images/backgrounds/scenes/王都ロビー.webp",
     "images/map/space-icons/optimized/start-70pct.webp",
     "images/map/space-icons/optimized/gold-70pct.webp",
+    "images/map/space-icons/optimized/casino-70pct.webp",
     "images/map/space-icons/optimized/job-70pct.webp",
     "images/map/space-icons/optimized/shop-70pct.webp",
     "images/map/space-icons/optimized/worst-70pct.webp",
@@ -1171,7 +1179,7 @@ function loadMapData() {
         const script =
             document.createElement("script");
 
-        script.src = "map.js?v=asset-type-ids-20261110";
+        script.src = "map.js?v=capital-casino-1";
 
         script.onload =
             function () {
@@ -2024,6 +2032,7 @@ function showGameScreen(
 ) {
     let localSave = null;
     let localMugging = null;
+    let offlineCasinoFlow = null;
     let localEnding = null;
     let resumeResolve, resumeReject;
     const localResumeReady = localResume ? new Promise((resolve, reject) => { resumeResolve = resolve; resumeReject = reject; }) : null;
@@ -3792,15 +3801,16 @@ squareIcon.className =
 const isBossSquare =
     square.id === currentBossSquareId;
 
+const squareType = getMapSquareType(square);
 const iconPath =
     isBossSquare
         ? BOSS_MAP_ICON_PATH
-        : MAP_TYPE_ICON_PATHS[square.type];
+        : MAP_TYPE_ICON_PATHS[squareType];
 
 const fallbackIcon =
     isBossSquare
         ? "👹"
-        : (MAP_TYPE_ICON_FALLBACKS[square.type] || square.icon || "❔");
+        : (MAP_TYPE_ICON_FALLBACKS[squareType] || square.icon || "❔");
 
 squareIcon.dataset.lowDetailFallback = fallbackIcon;
 
@@ -8433,6 +8443,35 @@ bossCounterEnabled = true;
 // マスイベント
 // =========================
 
+function showCasinoEvent(player) {
+    window.GameActionInput?.beginMenuAction("square-event", `${currentTurn}:${currentPlayer}`);
+    const rules = window.CasinoRules;
+    offlineCasinoFlow ??= rules.prepare(player.money);
+    localSave?.checkpoint("casino");
+
+    function commit(transaction) {
+        if (!transaction) return null;
+        player.money = transaction.balance;
+        offlineCasinoFlow = transaction.round;
+        localSave?.checkpoint("casino");
+        updatePlayerStatusUI(player);
+        return offlineCasinoFlow;
+    }
+
+    window.CasinoPresentation.show({
+        name: player.name,
+        owner: players.indexOf(player),
+        balance: player.money,
+        round: offlineCasinoFlow,
+        onRoll: stake => commit(rules.deal(offlineCasinoFlow, player.money, stake)),
+        onSettle: () => commit(rules.settle(offlineCasinoFlow, player.money)),
+        onClose: () => {
+            offlineCasinoFlow = null;
+            finishTurn(player);
+        }
+    });
+}
+
 function handleSquareEvent(
     player,
     arrivalAnnounced = false
@@ -8471,7 +8510,8 @@ console.log(
 
     }
 
-    if (['money', 'treasure', 'asset', 'shop', 'magic_shop'].includes(currentSquare.type)) {
+    const squareType = getMapSquareType(currentSquare);
+    if (['money', 'treasure', 'asset', 'shop', 'magic_shop', 'casino'].includes(squareType)) {
         window.GameActionInput?.beginMenuAction('square-event', `${currentTurn}:${currentPlayer}`);
     }
 
@@ -8479,8 +8519,8 @@ console.log(
         window.GameSE?.play?.('squareArrival',{shared:true}).catch(error=>console.warn('[SE] 到着音を再生できません:',error));
     }
     if (!arrivalAnnounced && Number(player.position) !== Number(currentBossSquareId)) {
-        const names = {start:'スタート',money:'お金',treasure:'宝箱',job:'バイト',asset:'資産',shop:'アイテム',magic_shop:'魔法',monster:'モンスター',worst:'最悪'};
-        const name = names[currentSquare.type];
+        const names = {start:'スタート',money:'お金',casino:'カジノ',treasure:'宝箱',job:'バイト',asset:'資産',shop:'アイテム',magic_shop:'魔法',monster:'モンスター',worst:'最悪'};
+        const name = names[squareType];
         if (name) {
             showEventPopup('', name+'マスに止まった！', function () { handleSquareEvent(player, true); }, {subjectIndex:players.indexOf(player),sound:'squareArrival'});
             return;
@@ -8488,8 +8528,12 @@ console.log(
     }
 
     switch (
-        currentSquare.type
+        squareType
     ) {
+
+        case "casino":
+            showCasinoEvent(player);
+            break;
 
 
 // =========================
@@ -11033,7 +11077,7 @@ function captureLocalMatch() {
             guidebookWithdrawalsSeen, guidebookDraft, underground: offlineUndergroundFlow,
             undergroundTurnKey: offlineUndergroundTurnKey, itemSealCheckKey: offlineItemSealCheckKey,
             completedUndergroundKey, walletAnnouncementsTurnKey, ponzi: offlinePonzi,
-            fukubukuro: offlineFukubukuroEvent, mugging: localMugging, ending: localEnding,
+            fukubukuro: offlineFukubukuroEvent, casino: offlineCasinoFlow, mugging: localMugging, ending: localEnding,
             assetStore: activeAssetPurchaseView ? { assetIds: activeAssetPurchaseView.assetIds,
                 pendingMonopolyEvents: activeAssetPurchaseView.pendingMonopolyEvents } : null,
             hatataki: activeHatatakiFlow && !activeHatatakiFlow.online ? { ...activeHatatakiFlow,
@@ -11073,6 +11117,7 @@ function restoreLocalMatch(saved) {
     offlineItemSealCheckKey = flow.itemSealCheckKey; completedUndergroundKey = flow.completedUndergroundKey;
     walletAnnouncementsTurnKey = flow.walletAnnouncementsTurnKey; offlinePonzi = flow.ponzi;
     offlineFukubukuroEvent = restoreFukubukuroEvent(flow.fukubukuro); localMugging = flow.mugging;
+    offlineCasinoFlow = flow.casino || null;
     localEnding = flow.ending || null;
     activeHatatakiFlow = flow.hatataki ? { ...flow.hatataki, playedSoundIds: new Set(), busy: false,
         offlineTargets: flow.hatataki.offlineTargets.map(decodePlayer) } : null;
@@ -11124,6 +11169,7 @@ function resumeLocalStep(saved) {
             else renderGuidebook(guidebookState());
             break;
         case 'ponzi': if (!window.startPonziTurn(player, () => beginPlayerTurn(player))) beginPlayerTurn(player); break;
+        case 'casino': showCasinoEvent(player); break;
         case 'fukubukuro': showFukubukuroEvent(player, offlineFukubukuroEvent); break;
         case 'hatataki': renderHatatakiFlow(); break;
         case 'mugging': presentBridgeMugging(player, localMugging, false); break;
@@ -11138,7 +11184,7 @@ if (!window.onlineGame?.isOnline && window.LocalMatchRecovery) {
     window.localMatchRuntime = adapter;
     window.addEventListener('local-action-finished', () => queueMicrotask(() => {
         if (localEnding || diceMovementState.active || window.isSquareMovementInProgress || rouletteButton.disabled || inventoryButton.disabled
-            || window.TurnHandoff?.isActive() || activeHatatakiFlow || localMugging || offlineFukubukuroEvent
+            || window.TurnHandoff?.isActive() || activeHatatakiFlow || localMugging || offlineFukubukuroEvent || offlineCasinoFlow
             || window.PonziPresentation?.isOpen() || window.PonziRules?.pending({ players, currentTurn, activePlayerIndex: currentPlayer, ponzi: offlinePonzi })
             || (offlineUndergroundFlow && offlineUndergroundFlow.stage !== 'done') || offlineImmunityExpiry
             || offlineGuidebookState().guidebook?.view || window.SpecialRewardRules.pending(offlineSpecialReward)) return;

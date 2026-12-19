@@ -1,0 +1,181 @@
+/* Casino geometry only. The event frame, dialogue and roll button use the game styles. */
+#casinoPresentation {
+    position: fixed;
+    inset: 0;
+    z-index: 39999;
+    container-type: size;
+    --footer-height: clamp(50px, 17cqh, 74px);
+    color: #fcfcfc;
+    font: 600 22px/1.5 "Yu Gothic", Meiryo, sans-serif;
+}
+.casino-scene {
+    isolation: isolate;
+    position: fixed;
+    inset: 14% 8px 8px;
+    background: linear-gradient(180deg, #111b2785 0%, transparent 28%, transparent 70%, #091c1b75 100%), url("images/backgrounds/scenes/casino.webp") center / cover;
+    box-shadow: 0 7px 18px #101e26a8;
+}
+.casino-header {
+    position: absolute;
+    inset: 0 0 auto;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 6px clamp(12px, 2.3cqw, 24px);
+    background: linear-gradient(180deg, #102435e8, #10243582 75%, transparent);
+}
+.casino-header h2 {
+    flex-shrink: 0;
+    margin: 3px 0 0;
+    color: #fff7e4;
+    font-size: clamp(17px, 2.5cqw, 24px);
+    line-height: 1.1;
+    text-shadow: 0 2px 6px #07131f;
+}
+.casino-stake {
+    padding: 3px 9px;
+    border: 1px solid #ccae7b7a;
+    border-radius: 7px;
+    background: #112c3de8;
+    font-size: clamp(11px, 1.48cqw, 15px);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+.casino-stake-summary {
+    display: flex;
+    justify-content: space-between;
+    gap: clamp(10px, 2.35cqw, 24px);
+}
+.casino-stake-picker {
+    display: grid;
+    grid-template-columns: 32px minmax(60px, 1fr) 32px;
+    align-items: center;
+    gap: 8px;
+    margin-top: 3px;
+}
+.casino-stake-picker[hidden] { display: none; }
+.casino-stake-picker button {
+    height: 27px;
+    padding: 0;
+    border: 1px solid #ccae7b;
+    border-radius: 7px;
+    background: #234b68;
+    color: #fff;
+    font: 700 16px/1 "Yu Gothic", Meiryo, sans-serif;
+    cursor: pointer;
+}
+.casino-stake-picker :disabled { opacity: .5; cursor: default; }
+.casino-stake-picker input {
+    appearance: none;
+    width: 100%;
+    height: 23px;
+    margin: 0;
+    background: transparent;
+    touch-action: none;
+    cursor: pointer;
+}
+.casino-stake-picker input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: #fcfcfc; }
+.casino-stake-picker input::-moz-range-track { height: 4px; border-radius: 2px; background: #fcfcfc; }
+.casino-stake-picker input::-webkit-slider-thumb { appearance: none; width: 14px; height: 14px; margin-top: -5px; border-radius: 50%; background: #fcfcfc; }
+.casino-stake-picker input::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: #fcfcfc; }
+.casino-stake strong {
+    margin-inline-start: 4px;
+    color: #f2d58d;
+}
+.casino-dealer {
+    position: absolute;
+    inset: 9% 0 40%;
+    overflow: hidden;
+    pointer-events: none;
+    mask-image: linear-gradient(#000 95%, transparent 100%);
+}
+.casino-dealer img {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    height: 149%;
+    width: auto;
+    max-width: none;
+    transform: translateX(-50%);
+    filter: drop-shadow(0 3px 8px #23160fba);
+}
+.ug-dice.casino-dice {
+    inset: 39% 9% calc(var(--footer-height) + 10px);
+    grid-template-columns: 1fr minmax(85px, 18%) 1fr;
+    gap: 0;
+}
+.casino-side:last-child { grid-column: 3; }
+.casino-participant {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    height: 26px;
+    flex: none;
+    margin-bottom: 16px;
+    translate: 0 calc(-1 * clamp(24px, 10cqh, 45px));
+    gap: 8px;
+    padding: 0 8px;
+    border: 1px solid #ccae7bab;
+    border-radius: 8px;
+    background: linear-gradient(125deg, #18384fee, #10293cf4);
+    box-shadow: 0 2px 5px #08151e60;
+    font-size: clamp(11px, 1.65cqw, 15px);
+    white-space: nowrap;
+}
+.casino-participant output[hidden] { display: none; }
+.casino-participant output:not(:empty) {
+    height: 100%;
+    min-height: 0;
+    min-width: 61px;
+    padding: 0 6px;
+    font-size: clamp(12px, 1.85cqw, 17px);
+    line-height: 1.15;
+    border: 0;
+    border-left: 1px solid #ccae7b80;
+    border-radius: 0;
+    background: transparent;
+}
+.casino-side.is-winner .casino-participant {
+    box-shadow: 0 0 0 1px #f7e19880, 0 2px 12px #1c180ac0;
+    border-color: #f7e198;
+}
+.ug-dice.casino-dice canvas {
+    display: block;
+    flex: 1 1 0;
+    min-width: 0;
+    height: 0;
+}
+#casinoPresentation .casino-caption {
+    position: absolute;
+    inset: auto 6% 7px;
+    width: auto;
+    height: var(--footer-height);
+    min-height: 0;
+    max-height: none;
+    grid-template-rows: auto auto;
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 3px;
+    padding: 5px clamp(10px, 1.8cqw, 18px);
+}
+#casinoPresentation .casino-caption .telop-standard-speaker { grid-column: 1; }
+#casinoPresentation .casino-caption .telop-standard-copy {
+    grid-column: 1;
+    padding: 0;
+    max-height: none;
+    overflow: visible;
+    font-size: clamp(11px, 1.64cqw, 15px);
+}
+.casino-scene > .ug-roll {
+    z-index: 2;
+    font-size: 14px;
+    font-weight: 700;
+    color: #fcfcfc;
+    cursor: pointer;
+}
+#casinoPresentation :is(button, input):focus-visible {
+    outline: 2px solid #fff0b9;
+    outline-offset: 2px;
+}

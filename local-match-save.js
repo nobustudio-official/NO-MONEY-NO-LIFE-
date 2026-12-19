@@ -7,7 +7,7 @@
     'use strict';
     const VERSION = 1;
     const PHASES = new Set(['ready', 'turn-start', 'movement', 'arrival', 'finish-turn',
-        'notice', 'store', 'asset-store', 'dividend', 'guidebook', 'underground', 'ponzi', 'fukubukuro', 'hatataki', 'mugging', 'boss-choice', 'ending']);
+        'notice', 'store', 'asset-store', 'dividend', 'guidebook', 'underground', 'ponzi', 'fukubukuro', 'casino', 'hatataki', 'mugging', 'boss-choice', 'ending']);
     const copy = value => JSON.parse(JSON.stringify(value));
     const finite = value => typeof value === 'number' && Number.isFinite(value);
     const integer = value => Number.isInteger(value) && value >= 0;
@@ -49,6 +49,8 @@
         for (const phase of ['underground', 'ponzi', 'mugging', 'hatataki']) {
             if (step.phase === phase && (!s.flows[phase] || typeof s.flows[phase] !== 'object')) throw new Error('イベントの保存情報が壊れています。');
         }
+        if (step.phase === 'casino' && !(typeof module === 'object' && module.exports
+            ? require('./casino-rules.js') : window.CasinoRules)?.isValid(s.flows.casino)) throw new Error('カジノの保存情報が壊れています。');
         if (step.phase === 'hatataki' && !Array.isArray(s.flows.hatataki.offlineTargets)) throw new Error('アイテムの保存情報が壊れています。');
         if (step.phase === 'fukubukuro' && (!s.flows.fukubukuro || !['ready', 'rolling', 'result'].includes(s.flows.fukubukuro.status)
             || !Array.isArray(s.flows.fukubukuro.cards) || s.flows.fukubukuro.cards.length !== 6)) throw new Error('福袋の保存情報が壊れています。');

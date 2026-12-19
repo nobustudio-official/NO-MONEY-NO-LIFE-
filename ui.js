@@ -1071,6 +1071,7 @@ function buildFixedSquareDetail(
     // マスのタイトル
     // =========================
 
+    const squareType = typeof getMapSquareType === "function" ? getMapSquareType(square) : square.type;
     const fixedNames = {
 
         start:
@@ -1078,6 +1079,9 @@ function buildFixedSquareDetail(
 
         money:
             "お金マス",
+
+        casino:
+            "カジノマス",
 
         monster:
             "モンスターマス",
@@ -1117,6 +1121,9 @@ function buildFixedSquareDetail(
         money:
             "ゴールドをランダムで獲得できます。",
 
+        casino:
+            "ディーラーと3つのサイコロの合計で勝負します。掛け金は10,000G単位で選べます。勝つと掛け金の2倍を受け取り、負けると掛け金を失います。引き分けなら掛け金が戻ります。",
+
         monster:
             "モンスターとの戦闘が発生します。<br>モンスターの種類はランダムです。<br>倒したあとは魔力またはゴールドの獲得が可能です。",
 
@@ -1147,7 +1154,7 @@ function buildFixedSquareDetail(
 
     const title =
         fixedNames[
-            square.type
+            squareType
         ] ||
         "マス";
 
@@ -1158,7 +1165,7 @@ function buildFixedSquareDetail(
 
     const description =
         fixedDescriptions[
-            square.type
+            squareType
         ] ||
         "";
 
