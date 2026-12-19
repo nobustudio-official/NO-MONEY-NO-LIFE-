@@ -8,11 +8,11 @@ let currentBGMVolume = BGM_VOLUME;
 const SE_VOLUME = 0.50;
 const bgmStates = new Map();
 
-function createBGM(path) {
+function createBGM(path, { immediate = false } = {}) {
     const audio = new Audio();
     audio.preload = "none";
     audio.src = path;
-    bgmStates.set(audio, { gain: null, enabled: false, version: 0, level: BGM_VOLUME, onStarted: null });
+    bgmStates.set(audio, { gain: null, enabled: false, version: 0, level: BGM_VOLUME, onStarted: null, immediate });
     audio.addEventListener?.('pause', () => {
         if (requestedBGM === audio && bgmStates.get(audio).enabled) requestBGMRecovery();
     });
@@ -58,11 +58,12 @@ function cancelBGMSwitch() {
 
 // Do not preload or seek the destination while another song is playing.
 // Safari may otherwise expose the outgoing playback position in the new song.
-// Fade and pause the outgoing song before preparing the destination at zero.
+// Pause the outgoing song before preparing the destination at zero.
 // This queue owns audio only; callers never wait for it to advance the game.
-function requestBGMSwitch(audio, { gainNode = null, gainSetter, areaKey = null, resume = false, startAt = null, duration = BGM_SWITCH_FADE_MS } = {}) {
+function requestBGMSwitch(audio, { gainNode = null, gainSetter, areaKey = null, resume = false, startAt = null, duration } = {}) {
     resumeBGMContext();
     const state = bgmStates.get(audio);
+    const fadeDuration = duration ?? (state.immediate ? 0 : BGM_SWITCH_FADE_MS);
     if (requestedBGM === audio && (bgmSwitch || state.enabled && (!audio.paused || pendingBGMPlayback?.audio === audio))) {
         bgmSwitch?.advance?.();
         return;
@@ -124,7 +125,12 @@ function requestBGMSwitch(audio, { gainNode = null, gainSetter, areaKey = null, 
                     const ranges = audio.seekable;
                     const canSeek = !startAt || startPosition === 0 || !ranges || Array.from({length:ranges.length}, (_,i) => i)
                         .some(i => startPosition >= ranges.start(i) && startPosition <= ranges.end(i));
-                    if (canSeek) { audio.currentTime = startPosition; cued = true; }
+                    if (canSeek) {
+                        // A boss track already at zero can use the initial buffer
+                        // without triggering a second media seek.
+                        if (!state.immediate || startPosition !== 0 || audio.currentTime !== 0) audio.currentTime = startPosition;
+                        cued = true;
+                    }
                 } catch { return; }
             }
             // Latch seek completion. Playback naturally advances beyond zero;
@@ -156,18 +162,18 @@ function requestBGMSwitch(audio, { gainNode = null, gainSetter, areaKey = null, 
         // Mobile preload may stop at metadata (or not start at all). A silent
         // play request drives loading and is immediately eligible for the
         // existing gesture retry path if autoplay permission is rejected.
-        if (!cued) { try { audio.currentTime = startPosition; } catch {} }
+        if (!cued && (!state.immediate || startPosition !== 0 || audio.currentTime !== 0)) { try { audio.currentTime = startPosition; } catch {} }
         playBGM(audio);
     }
     const startedAt = performance.now();
     const tick = now => {
         if (!current()) return;
-        progress = Math.min(1, (now - startedAt) / duration);
+        progress = Math.min(1, (now - startedAt) / fadeDuration);
         applyBGMSwitchMix();
         if (progress < 1) requestAnimationFrame(tick);
         else beginIncoming();
     };
-    if (duration > 0 && outgoing.some(([track, entry]) => entry.level > 0 && weights.get(track) > 0)) requestAnimationFrame(tick);
+    if (fadeDuration > 0 && outgoing.some(([track, entry]) => entry.level > 0 && weights.get(track) > 0)) requestAnimationFrame(tick);
     else beginIncoming();
 }
 
@@ -300,7 +306,7 @@ function setupBGM(
     gainSetter,
     options = {}
 ) {
-    // Event music uses the same fade, decoder reset and silent seek gate as area music.
+    // Event music shares the decoder reset and silent seek gate with area music.
     // No caller needs to wait for audio preparation to advance the game.
     requestBGMSwitch(bgm, { gainNode, gainSetter, ...options });
 }
@@ -522,14 +528,14 @@ undergroundBGM.preload = "none";
 
 //凱旋
 const bossVictoryBGM =
-    createBGM("BGM/凱旋.mp3");
+    createBGM("BGM/凱旋.mp3", { immediate: true });
 bossVictoryBGM.loop = true;
 bossVictoryBGM.volume = BGM_VOLUME;
 bossVictoryBGM.preload = "none";
 
 //ボス戦
 const bossBattleBGM =
-    createBGM("BGM/ボス戦.mp3");
+    createBGM("BGM/ボス戦.mp3", { immediate: true });
 
 bossBattleBGM.loop = true;
 bossBattleBGM.volume = BGM_VOLUME;
@@ -549,7 +555,7 @@ function setupBossBattleBGM() {
 
 //魔王-fast
 const maouFastBGM =
-    createBGM("BGM/魔王-fast.mp3");
+    createBGM("BGM/魔王-fast.mp3", { immediate: true });
 
 maouFastBGM.loop = true;
 maouFastBGM.volume = BGM_VOLUME;
@@ -557,7 +563,7 @@ maouFastBGM.preload = "none";
 
 //魔王-final
 const maouFinalBGM =
-    createBGM("BGM/魔王-final.mp3");
+    createBGM("BGM/魔王-final.mp3", { immediate: true });
 
 maouFinalBGM.loop = true;
 maouFinalBGM.volume = BGM_VOLUME;
@@ -565,7 +571,7 @@ maouFinalBGM.preload = "none";
 
 //魔王-end
 const maouEndBGM =
-    createBGM("BGM/魔王-end.mp3");
+    createBGM("BGM/魔王-end.mp3", { immediate: true });
 
 maouEndBGM.loop = true;
 maouEndBGM.volume = BGM_VOLUME;
@@ -630,7 +636,8 @@ function transitionAreaBGM(key, duration = BGM_SWITCH_FADE_MS, {resume = false} 
     const targetKey = AREA_BGM_TRACKS[key] ? key : 'adventure';
     if (pausedAreaBGM) { pausedAreaBGM.key = targetKey; return; }
     resumeBGMContext();
-    if (requestedBGM === bossBattleBGM || !bossBattleBGM.paused || pendingBGMPlayback?.audio === bossBattleBGM) return;
+    if (requestedBGM === bossBattleBGM || requestedBGM === bossVictoryBGM
+        || !bossBattleBGM.paused || pendingBGMPlayback?.audio === bossBattleBGM) return;
     const target = AREA_BGM_TRACKS[targetKey];
     requestBGMSwitch(target.audio, { gainNode:target.getGain(), gainSetter:target.setGain, areaKey:targetKey, resume, duration });
 }

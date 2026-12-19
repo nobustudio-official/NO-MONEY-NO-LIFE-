@@ -3,7 +3,7 @@
 const fs=require('node:fs'),path=require('node:path'),Module=require('node:module');
 const root=path.resolve(__dirname,'..'),read=fs.readFile.bind(fs);
 fs.readFile=function(file,...args){
- if(['ボス戦.mp3','配当.mp3'].some(name=>path.relative(root,String(file))===path.join('BGM',name))){const callback=args.at(-1);args[args.length-1]=(error,data)=>setTimeout(()=>callback(error,data),1200);}
+ if(['ボス戦.mp3','凱旋.mp3','配当.mp3'].some(name=>path.relative(root,String(file))===path.join('BGM',name))){const callback=args.at(-1);args[args.length-1]=(error,data)=>setTimeout(()=>callback(error,data),1200);}
  return read(file,...args);
 };
 // GitHub Pages serves seekable byte ranges. Model that here so restored ending

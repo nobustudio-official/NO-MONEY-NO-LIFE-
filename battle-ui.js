@@ -2771,14 +2771,6 @@ function enableBattleActions() {
     if (activeBattle.isBoss && activeBattle.monsterHP <= 0) window.Missions?.record(activeBattle.player, 'boss-defeated', {boss:true,hp:0});
 
 // =========================
-// ボス戦BGM停止
-// =========================
-
-pauseBGM(bossBattleBGM);
-
-bossBattleBGM.currentTime = 0;
-
-// =========================
 // ボスカウンター停止
 // =========================
 
@@ -2799,6 +2791,7 @@ bossCounterEnabled = false;
         typeof window.handleSpecialBossDefeat === "function"
     ) {
 
+        pauseBGM(bossBattleBGM);
         window.handleSpecialBossDefeat(
             activeBattle,
             boss
@@ -2815,6 +2808,8 @@ bossCounterEnabled = false;
        // =========================
     // ボス撃破ログを表示
     // =========================
+
+    setupBGM(bossVictoryBGM, bossVictoryBGMGain, setBossVictoryBGMGain);
 
     activeBattle.phase =
         "waitBossReward";
@@ -3521,21 +3516,15 @@ showBattleMessage(
         if (!activeBattle.isOnlineObserver && snapshot.phase === "playerAction") enableBattleActions();
         else disableBattleActions();
 
-        if (snapshot.kind === "boss" && ["waitBossReward", "bossRewards"].includes(snapshot.phase)) {
-            pauseBGM(bossBattleBGM);
-            bossBattleBGM.currentTime = 0;
+        if ((snapshot.kind === "boss" && snapshot.phase === "waitBossReward")
+            || ["bossRewards", "bossCeremony"].includes(snapshot.phase)) {
+            setupBGM(bossVictoryBGM, bossVictoryBGMGain, setBossVictoryBGMGain);
         }
         if (snapshot.phase === "bossRewards") {
-            if (!activeBattle.victoryMusicStarted) {
-                setupBGM(bossVictoryBGM, bossVictoryBGMGain, setBossVictoryBGMGain);
-                activeBattle.victoryMusicStarted = true;
-            }
             renderOnlineBossRewards(snapshot);
             return;
         }
         if (snapshot.phase === 'bossCeremony') {
-            pauseBGM(bossBattleBGM);
-            if (!activeBattle.victoryMusicStarted) { setupBGM(bossVictoryBGM, bossVictoryBGMGain, setBossVictoryBGMGain); activeBattle.victoryMusicStarted = true; }
             window.BossAftermath.renderOnline(snapshot, players, async function(action) {
                 const sync = window.onlineGame?.sync;
                 const response = await sync.actBossCeremony({ battleId:snapshot.battleId, action, requestId:createOnlineSyncEventId('boss-ceremony-'+action) });
