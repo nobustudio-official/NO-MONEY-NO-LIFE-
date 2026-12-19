@@ -12935,7 +12935,7 @@ window.MapWorkshopData = {
       },
       {
         "id": 385,
-        "type": "casino",
+        "type": "money",
         "x": 6000,
         "y": 4200,
         "next": []

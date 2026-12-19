@@ -1179,7 +1179,7 @@ function loadMapData() {
         const script =
             document.createElement("script");
 
-        script.src = "map.js?v=capital-casino-1";
+        script.src = "map.js?v=capital-money-1";
 
         script.onload =
             function () {

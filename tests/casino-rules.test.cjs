@@ -6,15 +6,16 @@ const vm = require('node:vm');
 const casino = require('../casino-rules');
 const map = require('../map');
 
-test('only the money square directly connected to the royal capital start is replaced', () => {
+test('the royal capital start connects to the restored money square', () => {
     const start = map.find(square => square.id === 139);
     const square = map.find(square => square.id === 385);
     assert.deepEqual(start.next, [385]);
     assert.deepEqual(square.next, [139, 435, 386, 387]);
-    assert.deepEqual(map.filter(node => node.type === 'casino'), [square]);
+    assert.equal(square.type, 'money');
+    assert.equal(map.some(node => node.type === 'casino'), false);
     const sandbox = { window: {} };
     vm.runInNewContext(readFileSync(path.join(__dirname, '../map-workshop-data.js'), 'utf8'), sandbox);
-    assert.equal(sandbox.window.MapWorkshopData.draft.nodes.find(node => node.id === square.id).type, 'casino');
+    assert.equal(sandbox.window.MapWorkshopData.draft.nodes.find(node => node.id === square.id).type, 'money');
 });
 
 for (const { name, stake, faces, expected, payout } of [
