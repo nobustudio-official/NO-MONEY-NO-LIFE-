@@ -4526,6 +4526,7 @@ GAME OVER
 
     .map-low-detail-icon { display:none; }
     #mapBoard.map-low-detail-active .map-space-icon { display:none; }
+    #mapBoard.map-low-detail-active .map-node[data-map-type="casino"]:not(.boss-node) { background: #006747; }
     #mapBoard.map-low-detail-active .map-node:not(.boss-node) .square-icon { font-size: 0; }
     #mapBoard.map-low-detail-active .map-node:not(.boss-node) .map-low-detail-icon { display:none; }
     #mapBoard.map-low-detail-active .map-node.boss-node .map-space-icon {
