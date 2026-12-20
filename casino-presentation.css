@@ -15,77 +15,9 @@
     background: linear-gradient(180deg, #111b2785 0%, transparent 28%, transparent 70%, #091c1b75 100%), url("images/backgrounds/scenes/casino.webp") center / cover;
     box-shadow: 0 7px 18px #101e26a8;
 }
-.casino-header {
-    position: absolute;
-    inset: 0 0 auto;
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    gap: 12px;
-    padding: 6px clamp(12px, 2.3cqw, 24px);
-    background: linear-gradient(180deg, #102435e8, #10243582 75%, transparent);
-}
-.casino-header h2 {
-    flex-shrink: 0;
-    margin: 3px 0 0;
-    color: #fff7e4;
-    font-size: clamp(17px, 2.5cqw, 24px);
-    line-height: 1.1;
-    text-shadow: 0 2px 6px #07131f;
-}
-.casino-stake {
-    padding: 3px 9px;
-    border: 1px solid #ccae7b7a;
-    border-radius: 7px;
-    background: #112c3de8;
-    font-size: clamp(11px, 1.48cqw, 15px);
-    white-space: nowrap;
-    font-variant-numeric: tabular-nums;
-}
-.casino-stake-summary {
-    display: flex;
-    justify-content: space-between;
-    gap: clamp(10px, 2.35cqw, 24px);
-}
-.casino-stake-picker {
-    display: grid;
-    grid-template-columns: 32px minmax(60px, 1fr) 32px;
-    align-items: center;
-    gap: 8px;
-    margin-top: 3px;
-}
-.casino-stake-picker[hidden] { display: none; }
-.casino-stake-picker button {
-    height: 27px;
-    padding: 0;
-    border: 1px solid #ccae7b;
-    border-radius: 7px;
-    background: #234b68;
-    color: #fff;
-    font: 700 16px/1 "Yu Gothic", Meiryo, sans-serif;
-    cursor: pointer;
-}
-.casino-stake-picker :disabled { opacity: .5; cursor: default; }
-.casino-stake-picker input {
-    appearance: none;
-    width: 100%;
-    height: 23px;
-    margin: 0;
-    background: transparent;
-    touch-action: none;
-    cursor: pointer;
-}
-.casino-stake-picker input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: #fcfcfc; }
-.casino-stake-picker input::-moz-range-track { height: 4px; border-radius: 2px; background: #fcfcfc; }
-.casino-stake-picker input::-webkit-slider-thumb { appearance: none; width: 14px; height: 14px; margin-top: -5px; border-radius: 50%; background: #fcfcfc; }
-.casino-stake-picker input::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: #fcfcfc; }
-.casino-stake strong {
-    margin-inline-start: 4px;
-    color: #f2d58d;
-}
 .casino-dealer {
     position: absolute;
-    inset: 9% 0 40%;
+    inset: 14% 0 34%;
     overflow: hidden;
     pointer-events: none;
     mask-image: linear-gradient(#000 95%, transparent 100%);
@@ -100,54 +32,6 @@
     transform: translateX(-50%);
     filter: drop-shadow(0 3px 8px #23160fba);
 }
-.ug-dice.casino-dice {
-    inset: 39% 9% calc(var(--footer-height) + 10px);
-    grid-template-columns: 1fr minmax(85px, 18%) 1fr;
-    gap: 0;
-}
-.casino-side:last-child { grid-column: 3; }
-.casino-participant {
-    position: relative;
-    z-index: 1;
-    display: flex;
-    align-items: center;
-    box-sizing: border-box;
-    height: 26px;
-    flex: none;
-    margin-bottom: 16px;
-    translate: 0 calc(-1 * clamp(24px, 10cqh, 45px));
-    gap: 8px;
-    padding: 0 8px;
-    border: 1px solid #ccae7bab;
-    border-radius: 8px;
-    background: linear-gradient(125deg, #18384fee, #10293cf4);
-    box-shadow: 0 2px 5px #08151e60;
-    font-size: clamp(11px, 1.65cqw, 15px);
-    white-space: nowrap;
-}
-.casino-participant output[hidden] { display: none; }
-.casino-participant output:not(:empty) {
-    height: 100%;
-    min-height: 0;
-    min-width: 61px;
-    padding: 0 6px;
-    font-size: clamp(12px, 1.85cqw, 17px);
-    line-height: 1.15;
-    border: 0;
-    border-left: 1px solid #ccae7b80;
-    border-radius: 0;
-    background: transparent;
-}
-.casino-side.is-winner .casino-participant {
-    box-shadow: 0 0 0 1px #f7e19880, 0 2px 12px #1c180ac0;
-    border-color: #f7e198;
-}
-.ug-dice.casino-dice canvas {
-    display: block;
-    flex: 1 1 0;
-    min-width: 0;
-    height: 0;
-}
 #casinoPresentation .casino-caption {
     position: absolute;
     inset: auto 6% 7px;
@@ -155,27 +39,138 @@
     height: var(--footer-height);
     min-height: 0;
     max-height: none;
-    grid-template-rows: auto auto;
+    grid-template-rows: 1fr;
+    align-items: center;
     grid-template-columns: minmax(0, 1fr);
     row-gap: 3px;
     padding: 5px clamp(10px, 1.8cqw, 18px);
 }
-#casinoPresentation .casino-caption .telop-standard-speaker { grid-column: 1; }
 #casinoPresentation .casino-caption .telop-standard-copy {
     grid-column: 1;
+    grid-row: 1;
     padding: 0;
     max-height: none;
     overflow: visible;
     font-size: clamp(11px, 1.64cqw, 15px);
 }
-.casino-scene > .ug-roll {
-    z-index: 2;
-    font-size: 14px;
-    font-weight: 700;
-    color: #fcfcfc;
-    cursor: pointer;
+
+/* Casino choices and stake controls follow the job and Ponzi event layouts. */
+#casino-cho .job-choices{position:absolute;left:0;right:0;top:18%;width:auto;display:grid;grid-template-columns:18.5% 1fr 18.5%;gap:0;margin:0;pointer-events:none;z-index:3;transform:none}
+#casino-cho .job-choices .br-card-slot:first-child{grid-column:1}
+#casino-cho .job-choices .br-card-slot:last-child{grid-column:3}
+#casino-cho .job-choices .br-card-slot,#casino-cho .job-choices button{animation:none;translate:none}
+#casino-cho .job-choices button{--reward-accent:#f2d58d;flex:none;width:100%;height:100%;min-height:0;pointer-events:auto;padding:0 6px;color:#fcfcfc;font:600 clamp(12px,1.7vw,22px)/1.1 "Yu Gothic","Meiryo",sans-serif;white-space:nowrap;cursor:pointer}
+#casino-cho .job-choices .br-card-front{display:block;width:100%;font:inherit;color:inherit;margin:0;white-space:nowrap}
+#casino-cho .job-choices button:hover,#casino-cho .job-choices button:focus-visible,#casino-cho .job-choices button:active{background:rgba(16,25,35,.95)}
+#casino-cho .job-choices .job-none-button{--reward-accent:#c4ccd4;box-shadow:0 10px 20px #071c344d,inset 0 0 0 5px #101923,inset 0 0 0 6px #c4ccd433}
+#casino-cho .job-choices .job-none-button:hover,#casino-cho .job-choices .job-none-button:focus-visible{outline-color:#c4ccd4}
+#casino-cho .job-choices button:disabled{cursor:default}
+#casino-cho .ponzi-amount-panel{position:absolute;z-index:4;left:50%;transform:translate(-50%,-100%);box-sizing:border-box;padding:12px 14px;border:1px solid #ccae7b;border-radius:12px;background:linear-gradient(125deg,#18384ff2,#10293cf5);color:#fcfcfc}
+#casino-cho .ponzi-amount-panel[hidden]{display:none}
+#casino-cho .ponzi-amount-row{display:flex;align-items:center;gap:12px}
+#casino-cho .ponzi-amount-row button{flex:none;width:52px;height:36px;padding:0;border:1px solid #ccae7b;border-radius:8px;background:#234b68;color:#fff;font:700 22px "Yu Gothic",sans-serif;cursor:pointer}
+#casino-cho .ponzi-amount-row input{flex:1;min-width:0;width:0;height:36px;box-sizing:border-box;padding:4px 10px;border:1px solid #ccae7b;border-radius:8px;background:#102b43;color:#fff;text-align:right;font:700 clamp(14px,2vw,20px) "Yu Gothic",sans-serif;font-variant-numeric:tabular-nums}
+#casino-cho .ponzi-amount-slider{display:block;width:100%;height:22px;margin:2px 0 0;padding:0;appearance:none;background:transparent;cursor:pointer;touch-action:none}
+#casino-cho .ponzi-amount-slider::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:#fcfcfc}
+#casino-cho .ponzi-amount-slider::-moz-range-track{height:4px;border-radius:2px;background:#fcfcfc}
+#casino-cho .ponzi-amount-slider::-webkit-slider-thumb{appearance:none;width:14px;height:14px;margin-top:-5px;border:0;border-radius:50%;background:#fcfcfc}
+#casino-cho .ponzi-amount-slider::-moz-range-thumb{width:14px;height:14px;border:0;border-radius:50%;background:#fcfcfc}
+#casino-cho .ponzi-amount-slider:focus-visible{outline:2px solid #f2d58d;outline-offset:2px}
+#casino-cho .ponzi-amount-panel :disabled{opacity:.5;cursor:default}
+
+#casino-cho [hidden]{display:none!important}
+#casino-cho{font:600 clamp(12px,1.7cqw,17px)/1.45 'Yu Gothic',Meiryo,sans-serif}
+#casino-cho .rim{background:linear-gradient(#264b63,#132d43);border:1px solid #d2b57e;color:#fff9e9;border-radius:9px;box-shadow:0 2px 6px #07172888,inset 0 1px #ffffff1a;font:inherit;padding:5px 18px;cursor:pointer;min-height:32px}
+#casino-cho .rim:hover{background:#315875}
+#casino-rules{position:absolute;z-index:5;top:5px;left:50%;transform:translateX(-50%);min-width:100px}
+#casino-cho .job-choices{bottom:calc(var(--footer-height) + 15px);left:6%;right:6%;height:auto}
+#casino-cho .job-choices .br-card-slot{height:100%}
+#casino-cho .ponzi-amount-panel{width:min(40cqw,560px);font-variant-numeric:tabular-nums}
+#casino-cho .ponzi-amount-row{gap:clamp(4px,1cqw,10px)}
+#casino-cho .ponzi-amount-row button{width:clamp(30px,5.9cqw,52px)}
+#casino-cho .stake-field{flex:1;min-width:0;display:flex;align-items:center;position:relative;font:700 clamp(14px,2cqw,20px)/1 "Yu Gothic",Meiryo,sans-serif}
+#casino-cho .ponzi-amount-row .stake-field input{width:100%;font:inherit;padding-inline:.35em 1.55em}
+#casino-cho .stake-field span{position:absolute;right:.55em;pointer-events:none;color:#fff;user-select:none}
+.casino-dealer{top:14%;bottom:34%;mask-image:linear-gradient(#000 85%,transparent)}
+.casino-dealer img{height:130%}
+#casino-popup{position:fixed;margin:auto;padding:clamp(12px,3cqh,23px) clamp(18px,3.6cqw,36px);border:2px solid #dbbd79;border-radius:15px;background:linear-gradient(145deg,#173850,#0b1e30);width:min(630px,88cqw);color:#fff;box-shadow:0 10px 40px #08101b99;line-height:1.55;max-height:92dvh;overflow:auto;font:inherit;text-align:center}
+#casino-popup::backdrop{background:#040e1cb3}
+#casino-popup h2{font-size:1.3em;margin:0;color:#ffdd95}
+#casino-popup p{margin:9px 0}
+#casino-popup strong{color:#ffda8d}
+#casino-help p{text-align:center;font-size:clamp(11px,1.7cqw,16px)}
+#casino-cho .job-choices .br-card-front{display:flex;align-items:center;justify-content:center;text-align:center;gap:clamp(3px,1.7cqh,10px);line-height:1.1;font-size:clamp(12px,1.85cqw,19px)}
+#casino-cho .job-choices .br-card-front strong{font-size:clamp(24px,4.2cqw,42px);font-weight:700;line-height:1.12}
+@container(max-height:290px){
+#casino-cho .job-choices .br-card-front strong{font-size:22px}
+#casino-cho .job-choices .br-card-front{gap:3px}
 }
-#casinoPresentation :is(button, input):focus-visible {
-    outline: 2px solid #fff0b9;
-    outline-offset: 2px;
+#casino-cho .samples,#casino-cho .actions{display:flex;gap:12px;justify-content:center}
+#casino-cho .samples b{border:1px solid #c9ac70;border-radius:9px;flex:1;background:#0b2031;padding:5px;color:#ffde94}
+#casino-cho .samples b+b{border-color:#c4ccd4;color:#dae9f7}
+#casino-cho .samples small{display:block;font-size:.92em;color:white}
+#casino-popup .rim{min-width:105px}
+#casino-cho .actions{margin-top:12px}
+#casino-show{position:absolute;inset:0;pointer-events:none}
+#casino-scenery{position:absolute;inset:0;background:inherit;pointer-events:none;will-change:transform}
+#casino-scenery .casino-dealer{transition:translate .46s ease}
+.casino-scene.in-play .casino-dealer{translate:0 -10%}
+#casino-cho #casino-reveal .br-card-front{font-size:clamp(12px,1.84cqw,19px)}
+#casino-cho .job-choices :is(#casino-reveal,#casino-leave):not([hidden]){animation:casinoDealIn .23s ease-out both}
+@keyframes casinoDealIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+#casino-table,#casino-cover,#casino-unveiled{position:absolute;inset:0;pointer-events:none}
+#casino-unveiled{z-index:2;clip-path:inset(100% 0 0)}
+#casino-cover{z-index:3}
+#casino-tray,#casino-cup{position:absolute;left:50%;width:var(--width);margin-left:calc(var(--width)*-.5)}
+#casino-tray{--width:calc(var(--unit)*1.49);height:calc(var(--unit)*.41);top:calc(var(--area)*.806 - var(--unit)*.171);border-radius:50%;
+ background:linear-gradient(90deg,#201113,#723016 19%,#361911 40%,#231315 79%,#672914 93%,#170c0c);
+ border:1px solid #e1a457;box-shadow:0 4px 0 #261312,0 6px 0 #855020,0 9px 0 #1b0e09,0 11px 12px #1b0a0ca8}
+#casino-tray:before{content:"";position:absolute;inset:4% 2%;border:1px solid #be8f4c;border-radius:50%;background:radial-gradient(ellipse,#273941,#17262a 60%,#081316 88%);box-shadow:inset 0 1px 5px #160a09}
+#casino-cho .inlay{position:absolute;inset:11% 6%;border:1px solid #ccac6255;border-radius:50%}
+#casino-cho .inlay:after,#casino-cho .inlay:before{position:absolute;top:50%;left:5%;content:"✤";opacity:var(--flower-opacity,1);font-size:calc(var(--unit)*.07);color:#ccae72aa;transform:translate(-50%,-50%)}
+#casino-cho .inlay:after{left:95%}
+#casino-cup{--width:calc(var(--unit)*.735);top:calc(var(--area)*.806 - var(--unit)*.281);z-index:4;transform-origin:50% 90%;filter:drop-shadow(0 3px 3px #130402ac)}
+#casino-cup svg{width:100%;display:block;overflow:visible}
+#casino-dice{position:absolute;left:0;top:0;display:block;width:100%;height:100%;z-index:2}
+.casino-scene>.casino-caption{z-index:6}
+.casino-scene.looking .casino-caption{opacity:0;pointer-events:none}
+.casino-scene>.casino-caption{transition:opacity .3s}
+.casino-scene.looking #casino-tray{box-shadow:0 5px 12px #160b09}
+#casino-cho .parity-call{position:absolute;top:var(--call-y);transform:translate(-50%,-50%);z-index:5;
+ display:grid;grid-template-columns:var(--line) 1em var(--line);grid-template-rows:auto 1.18em;column-gap:.23em;align-items:center;justify-content:center;justify-items:center;
+ font-size:var(--call-size);width:4.8em;background:radial-gradient(ellipse closest-side,#351104e6,transparent);pointer-events:none}
+#casino-selection{z-index:4;left:calc(50% - var(--call-offset))}
+#casino-parity{left:calc(50% + var(--call-offset))}
+#casino-cho .parity-call span{grid-column:1/-1;grid-row:1;font:700 max(11px,calc(var(--unit)*.064))/1.25 "Yu Gothic",Meiryo,sans-serif;letter-spacing:.08em;color:#fff4cf;text-shadow:0 1px 2px #210b00,0 0 5px #210b00,0 0 8px #210b00;white-space:nowrap}
+#casino-cho .parity-call:before{grid-column:1;grid-row:2}
+#casino-cho .parity-call strong{grid-column:2;grid-row:2;color:#ffdf85;background:linear-gradient(#fff7cb 10%,#ffe09a 42%,#f5b342 76%,#ffd37a);background-clip:text;-webkit-text-fill-color:transparent;-webkit-text-stroke:.012em #fff2b0;filter:drop-shadow(0 2px 0 #49210a) drop-shadow(0 2px 3px #200c00);font:900 1em/1.18 "Yu Mincho","BIZ UDMincho","Meiryo",serif}
+#casino-cho .parity-call:before,#casino-cho .parity-call:after{content:"";width:100%;height:.16em;background:linear-gradient(90deg,#d6a45200,#ffde83 72%,#fff4ba);clip-path:polygon(0 45%,80% 40%,86% 0,92% 40%,100% 50%,92% 60%,86% 100%,80% 60%,0 55%)}
+#casino-cho .parity-call:after{grid-column:3;grid-row:2;transform:scaleX(-1)}
+
+@container (max-height:360px){
+#casino-cho .ponzi-amount-panel{padding:5px 9px}
+#casino-cho .ponzi-amount-row :is(button,input){height:29px}
+#casino-cho .ponzi-amount-slider{height:17px}
+#casino-rules{top:3px;padding-block:2px;min-height:27px}
+.casino-dealer img{height:120%}
 }
+#casino-cho dialog{background:linear-gradient(145deg,#173850,#0b1e30)}
+#casino-cho #casino-popup{background:linear-gradient(145deg,#173850,#0b1e30);opacity:1}
+#casino-cho .ponzi-amount-panel{padding-block:7px}
+#casino-cho .job-choices .br-card-slot{min-height:0}
+#casino-cho .job-choices button{box-sizing:border-box;min-height:0}
+#casino-cho #casino-rules{padding-block:2px}
+@container(max-height:360px){
+ #casino-cho .ponzi-amount-panel{padding-block:4px}
+ #casino-cho #casino-rules{min-height:26px;top:2px}
+ #casino-cho .ponzi-amount-row :is(button,input){height:27px}
+ #casino-cho .ponzi-amount-slider{height:16px}
+}
+@container(max-height:290px){
+ #casino-cho .ponzi-amount-panel{padding-block:2px}
+ #casino-cho .ponzi-amount-row :is(button,input){height:24px}
+ #casino-cho .ponzi-amount-slider{height:14px}
+}
+body:has(dialog[open]) #casino-rules{visibility:hidden}
+#casino-cho .rim,#casino-cho .job-choices button{-webkit-tap-highlight-color:transparent}
+#casino-cho .rim:active{background:#385d73}

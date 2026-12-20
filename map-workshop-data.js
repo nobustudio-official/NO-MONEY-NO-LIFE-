@@ -13080,7 +13080,7 @@ window.MapWorkshopData = {
       },
       {
         "id": 405,
-        "type": "monster",
+        "type": "casino",
         "x": 4820,
         "y": 3500,
         "next": []

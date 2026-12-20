@@ -190,7 +190,7 @@
             const playback = playLocalAudio(audio, ...args), voice = voices.get(audio);
             return playback.catch(error => { clearVoice(audio, voice); throw error; });
         }
-        async function playLocalAudio(audio, expiresAt = Infinity, { loopEnd = 0 } = {}) {
+        async function playLocalAudio(audio, expiresAt = Infinity, { loopEnd = 0, offset = 0 } = {}) {
             if (!audio) return;
             if (isConfirmSound(audio) && hasOtherSEPlaying(audio)) return;
             stop(audio);
@@ -199,6 +199,7 @@
             if (!context || context.state !== 'running' || typeof root.fetch !== 'function') {
                 audio.volume = volume();
                 watchSE(audio);
+                if (offset > 0) audio.currentTime = offset;
                 const playback = audio.play();
                 if (playback && typeof playback.catch === 'function') playback.catch(() => activeSE.delete(audio));
                 return playback;
@@ -209,6 +210,7 @@
                 if (generation !== generations.get(audio) || syncNow() > expiresAt) { clearVoice(audio, voice); return; }
                 audio.volume = volume();
                 watchSE(audio);
+                if (offset > 0) audio.currentTime = offset;
                 const playback = audio.play();
                 if (playback && typeof playback.catch === 'function') playback.catch(() => activeSE.delete(audio));
                 return playback;
@@ -229,7 +231,8 @@
                 root.requestBGMRecovery?.('se-ended');
                 if (typeof audio.dispatchEvent === 'function' && root.Event) audio.dispatchEvent(new root.Event('ended'));
             };
-            source.start();
+            if (offset > 0) source.start(0, offset);
+            else source.start();
             trackVoice(audio, 'buffer');
         }
         function playShared(audio) {

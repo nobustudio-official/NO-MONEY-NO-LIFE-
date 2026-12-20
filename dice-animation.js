@@ -85,7 +85,7 @@
   const r=canvas.getBoundingClientRect(),ratio=Math.min(2,devicePixelRatio||1);
   if(canvas.width!==Math.round(r.width*ratio)||canvas.height!==Math.round(r.height*ratio)){canvas.width=Math.round(r.width*ratio);canvas.height=Math.round(r.height*ratio);}
   ctx.setTransform(ratio,0,0,ratio,0,0);ctx.clearRect(0,0,r.width,r.height);
-  const columns=Math.min(count(),r.width<420?3:5),rows=Math.ceil(count()/columns),cell=Math.min(r.width/columns,rows>2?80:120),size=Math.min(1.05,cell/110,rows>2?.64:1)*(state.diceScale||1);
+  const columns=Math.min(count(),r.width<420?3:5),rows=Math.ceil(count()/columns),cell=state.spacing??Math.min(r.width/columns,rows>2?80:120),size=Math.min(1.05,cell/110,rows>2?.64:1)*(state.diceScale||1);
   // Launch the whole group from the upper-right area, then land at screen center.
   throwLeft=state.cornerLaunch ? .5*Math.max(0,Math.min(r.width*.27,r.width/2-(columns-1)*cell/2-70))/size : THROW_LEFT;
   const verticalRoom=state.canvasLanding?Math.max(0,r.height*.55-(rows-1)*(rows>2?76:116)/2-60):Infinity;

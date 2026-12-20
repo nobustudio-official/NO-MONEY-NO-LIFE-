@@ -1179,7 +1179,7 @@ function loadMapData() {
         const script =
             document.createElement("script");
 
-        script.src = "map.js?v=capital-money-1";
+        script.src = "map.js?v=cho-han-405-1";
 
         script.onload =
             function () {
@@ -2033,6 +2033,7 @@ function showGameScreen(
     let localSave = null;
     let localMugging = null;
     let offlineCasinoFlow = null;
+    let casinoArrivalPending = false;
     let localEnding = null;
     let resumeResolve, resumeReject;
     const localResumeReady = localResume ? new Promise((resolve, reject) => { resumeResolve = resolve; resumeReject = reject; }) : null;
@@ -8444,6 +8445,7 @@ bossCounterEnabled = true;
 // =========================
 
 function showCasinoEvent(player) {
+    if (casinoArrivalPending || document.getElementById("casinoPresentation")) return;
     window.GameActionInput?.beginMenuAction("square-event", `${currentTurn}:${currentPlayer}`);
     const rules = window.CasinoRules;
     offlineCasinoFlow ??= rules.prepare(player.money);
@@ -8463,7 +8465,7 @@ function showCasinoEvent(player) {
         owner: players.indexOf(player),
         balance: player.money,
         round: offlineCasinoFlow,
-        onRoll: stake => commit(rules.deal(offlineCasinoFlow, player.money, stake)),
+        onRoll: (stake, pick) => commit(rules.deal(offlineCasinoFlow, player.money, stake, pick)),
         onSettle: () => commit(rules.settle(offlineCasinoFlow, player.money)),
         onClose: () => {
             offlineCasinoFlow = null;
@@ -8511,6 +8513,7 @@ console.log(
     }
 
     const squareType = getMapSquareType(currentSquare);
+    if (squareType === "casino" && (casinoArrivalPending || document.getElementById("casinoPresentation"))) return;
     if (['money', 'treasure', 'asset', 'shop', 'magic_shop', 'casino'].includes(squareType)) {
         window.GameActionInput?.beginMenuAction('square-event', `${currentTurn}:${currentPlayer}`);
     }
@@ -8522,7 +8525,18 @@ console.log(
         const names = {start:'スタート',money:'お金',casino:'カジノ',treasure:'宝箱',job:'バイト',asset:'資産',shop:'アイテム',magic_shop:'魔法',monster:'モンスター',worst:'最悪'};
         const name = names[squareType];
         if (name) {
-            showEventPopup('', name+'マスに止まった！', function () { handleSquareEvent(player, true); }, {subjectIndex:players.indexOf(player),sound:'squareArrival'});
+            const isCasino = squareType === 'casino';
+            if (isCasino) casinoArrivalPending = true;
+            showEventPopup('', name+'マスに止まった！', function () {
+                if (!isCasino) return handleSquareEvent(player, true);
+                // Let the browser paint the dismissed announcement before mounting the casino.
+                // The same guard covers a restored arrival or a second tap during this handoff.
+                const popup = document.getElementById('eventPopup');
+                requestAnimationFrame(() => requestAnimationFrame(() => {
+                    casinoArrivalPending = false;
+                    if (popup?.isConnected && player === players[currentPlayer]) handleSquareEvent(player, true);
+                }));
+            }, {subjectIndex:players.indexOf(player),sound:'squareArrival'});
             return;
         }
     }
