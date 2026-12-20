@@ -93,13 +93,19 @@
         return state.undergroundFlow = { turnKey: key(state), step: (state.undergroundFlow?.step || 0) + 1, stage, playerIndex: state.activePlayerIndex };
     }
 
+    function clearRepaidDebt(player) {
+        if (!(player.debtTurns > 0 && player.money >= 0)) return false;
+        player.debtTurns = 0;
+        return true;
+    }
+
     function startTurn(state) {
         const player = state.players[state.activePlayerIndex];
         state.undergroundFlow = null;
         if (player.underground) {
             player.underground.turns++;
             makeFlow(state, 'roll');
-        } else if (player.debtTurns > 0) {
+        } else if (player.debtTurns > 0 && !clearRepaidDebt(player)) {
             makeFlow(state, 'reminder');
         }
     }
@@ -407,5 +413,5 @@
         return true;
     }
 
-    return { act, startTurn, endTurn, track, neighbors, reachable, canResetMove, amounts, drawPenica, stake, total, ownsImmunity, holdsMonopolizedBranch };
+    return { act, startTurn, endTurn, clearRepaidDebt, track, neighbors, reachable, canResetMove, amounts, drawPenica, stake, total, ownsImmunity, holdsMonopolizedBranch };
 });

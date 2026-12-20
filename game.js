@@ -11114,6 +11114,9 @@ function restoreLocalMatch(saved) {
     offlineSpecialReward = flow.specialReward; offlineImmunityExpiry = flow.immunityExpiry; offlineImmunityReady = flow.immunityReady;
     guidebookWithdrawalsSeen = flow.guidebookWithdrawalsSeen || 0; guidebookDraft = flow.guidebookDraft;
     offlineUndergroundFlow = flow.underground; offlineUndergroundTurnKey = flow.undergroundTurnKey;
+    if (offlineUndergroundFlow?.stage === "reminder" && window.UndergroundRules.clearRepaidDebt(players[currentPlayer])) {
+        offlineUndergroundFlow = null;
+    }
     offlineItemSealCheckKey = flow.itemSealCheckKey; completedUndergroundKey = flow.completedUndergroundKey;
     walletAnnouncementsTurnKey = flow.walletAnnouncementsTurnKey; offlinePonzi = flow.ponzi;
     offlineFukubukuroEvent = restoreFukubukuroEvent(flow.fukubukuro); localMugging = flow.mugging;
@@ -11159,7 +11162,8 @@ function resumeLocalStep(saved) {
         case 'asset-store': window.GameActionInput.beginMenuAction('square-event', `${currentTurn}:${currentPlayer}`); showAssetPurchasePopup(player, details.assetIds, () => finishTurn(player), true); break;
         case 'dividend': window.OfflineDividends.resume(players, () => { players.forEach(updatePlayerStatusUI); renderPlayers(); }, completeLocalDividend, maxTurns); break;
         case 'underground':
-            if (offlineUndergroundFlow?.stage === 'done') finishTurn(player);
+            if (!offlineUndergroundFlow) beginPlayerTurn(player);
+            else if (offlineUndergroundFlow.stage === 'done') finishTurn(player);
             else applyOfflineUnderground(getOfflineUndergroundState());
             break;
         case 'guidebook':
