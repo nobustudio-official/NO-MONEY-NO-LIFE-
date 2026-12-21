@@ -1179,7 +1179,7 @@ function loadMapData() {
         const script =
             document.createElement("script");
 
-        script.src = "map.js?v=cho-han-405-1";
+        script.src = "map.js?v=forest-jobs-1";
 
         script.onload =
             function () {

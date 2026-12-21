@@ -3988,7 +3988,7 @@ const MAP_DATA = [
       748,
       750
     ],
-    "jobId": 8
+    "jobId": 7
   },
   {
     "id": 750,
@@ -4125,7 +4125,7 @@ const MAP_DATA = [
       760,
       762
     ],
-    "jobId": 8
+    "jobId": 7
   },
   {
     "id": 762,

@@ -15347,7 +15347,7 @@ window.MapWorkshopData = {
         "x": 4460,
         "y": 2700,
         "next": [],
-        "jobId": 8
+        "jobId": 7
       },
       {
         "id": 750,
@@ -15444,7 +15444,7 @@ window.MapWorkshopData = {
         "x": 5280,
         "y": 1160,
         "next": [],
-        "jobId": 8
+        "jobId": 7
       },
       {
         "id": 762,
