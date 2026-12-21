@@ -8448,6 +8448,12 @@ function showCasinoEvent(player) {
     if (casinoArrivalPending || document.getElementById("casinoPresentation")) return;
     window.GameActionInput?.beginMenuAction("square-event", `${currentTurn}:${currentPlayer}`);
     const rules = window.CasinoRules;
+    // A paid round must still be resumed even if its remaining balance is below the minimum.
+    if ((!offlineCasinoFlow || ['ready', 'short'].includes(offlineCasinoFlow.stage)) && player.money < rules.stakeStep) {
+        offlineCasinoFlow = null;
+        showEventPopup("", "掛け金" + rules.stakeStep.toLocaleString("ja-JP") + "Gに満たないため、カジノで勝負できません。", () => finishTurn(player));
+        return;
+    }
     offlineCasinoFlow ??= rules.prepare(player.money);
     localSave?.checkpoint("casino");
 
