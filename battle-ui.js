@@ -1998,9 +1998,9 @@ function resolveOfflineMagicEffect(player, monster, magic) {
 
     if (activeBattle.isBoss) {
         currentBossHP = activeBattle.monsterHP;
-        // Cue on the killing hit. Reward input still waits for the damage animation.
+        // Keep the defeat animation silent. finishBossBattle cues the victory music with the log.
         if (beforeHP > 0 && currentBossHP === 0 && !monster.specialBoss) {
-            setupBGM(bossVictoryBGM, bossVictoryBGMGain, setBossVictoryBGMGain);
+            pauseBGM(bossBattleBGM);
         }
         activeBattle.player.bossDamage += Math.min(Math.max(0, beforeHP), Math.max(0, Number(damage)));
     }

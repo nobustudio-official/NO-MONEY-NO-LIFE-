@@ -739,9 +739,30 @@ test('the local boss defeat log cues victory before the reward advances and area
     const f = runtime();
     const battle = read('battle-ui.js');
     const defeat = battle.slice(battle.indexOf('function finishBossBattle('), battle.indexOf('function getCurrentBossRewards('));
-    f.run('let activeBattle={isBoss:true,monsterHP:0,monster:{},player:{},lastDamage:100};let bossCounterEnabled=true;'+
-        'const formatBattleNumber=String,disableBattleActions=()=>{},showBattleMessage=()=>{};'+ defeat +
-        ';setupBossBattleBGM();finishBossBattle();');
+    const attack = battle.slice(battle.indexOf('function resolveOfflineMagicEffect('), battle.indexOf('function enemyCounterAttack('));
+    f.context.console.log = () => {};
+    f.run(`
+        let activeBattle = {isBoss:true, monsterHP:100, monster:{}, player:{bossDamage:0}};
+        let bossCounterEnabled = true, currentBossHP = 100, finishFlash;
+        const MAGIC_CONTENTS = {}, calculateMagicDamage = () => 100, renderBattleMain = () => {};
+        const flashMonsterOnDamage = done => { finishFlash = done; };
+        const formatBattleNumber = String, disableBattleActions = () => {}, showBattleMessage = () => {};
+        ${attack}
+        ${defeat}
+        setupBossBattleBGM();
+        prepareBossVictoryBGM();
+    `);
+    await flush();
+    assert.equal(f.track('ボス戦').paused, false);
+    f.run('resolveOfflineMagicEffect(activeBattle.player, activeBattle.monster, {type:"attack"})');
+    await flush();
+    assert.equal(f.run('currentBossHP'), 0);
+    assert.equal(f.track('ボス戦').paused, true);
+    f.tap();
+    await flush();
+    assert.equal(f.track('ボス戦').attempts, 1);
+    assert.equal(f.track('凱旋').attempts, 0, 'keep the defeat animation silent until the defeat log');
+    f.run('finishFlash()');
     assert.equal(f.run('activeBattle.phase'),'waitBossReward');
     assert.equal(f.track('凱旋').attempts,1);
     assert.equal(f.track('ボス戦').paused,true);
