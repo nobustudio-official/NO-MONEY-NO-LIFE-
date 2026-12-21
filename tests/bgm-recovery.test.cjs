@@ -750,3 +750,93 @@ test('the local boss defeat log cues victory before the reward advances and area
     assert.equal(f.track('草原').attempts,0);
     assert.equal(f.track('凱旋').attempts,1);
 });
+
+const cueVictory = 'setupBGM(bossVictoryBGM, bossVictoryBGMGain, setBossVictoryBGMGain)';
+
+test('the boss fight can warm victory once without interrupting combat or reloading at defeat', async () => {
+    const f = runtime(), victory = f.track('凱旋');
+    let loads = 0;
+    victory.load = () => { loads++; victory.readyState = 4; };
+    f.run('setupBossBattleBGM(); prepareBossVictoryBGM(); prepareBossVictoryBGM()');
+    await flush();
+    assert.equal(f.track('ボス戦').paused, false);
+    assert.equal(victory.attempts, 0);
+    assert.equal(victory.preload, 'auto');
+    f.run(cueVictory);
+    await flush();
+    f.run(cueVictory);
+    assert.equal(loads, 1);
+    assert.equal(victory.attempts, 1);
+    assert.equal(victory.paused, false);
+    assert.equal(victory.muted, false);
+    assert.equal(f.track('ボス戦').paused, true);
+});
+
+function victoryTimerFixture() {
+    const f = runtime(), victory = f.track('凱旋'), timers = new Set();
+    f.context.setTimeout = (callback, delay) => {
+        const timer = { callback, delay };
+        timers.add(timer);
+        return timer;
+    };
+    f.context.clearTimeout = timer => timers.delete(timer);
+    reject(victory);
+    f.run(cueVictory);
+    return { f, victory, timers };
+}
+
+test('CPU victory retries rejected playback without a tap or an SE ending', async () => {
+    const { victory, timers } = victoryTimerFixture();
+    await flush();
+    for (const delay of [100, 200, 400]) {
+        assert.equal(timers.size, 1);
+        const [timer] = timers;
+        assert.equal(timer.delay, delay);
+        if (delay === 400) victory.behavior = null;
+        timer.callback();
+        await flush();
+    }
+    assert.equal(victory.attempts, 4);
+    assert.equal(victory.paused, false);
+    assert.equal(timers.size, 0);
+});
+
+test('leaving the reward scene cancels pending victory retries', async () => {
+    const { f, victory, timers } = victoryTimerFixture();
+    await flush();
+    const [timer] = timers;
+    f.run('stopAllBGM()');
+    assert.equal(timers.size, 0);
+    timer.callback();
+    assert.equal(victory.attempts, 1);
+});
+
+test('persistent denials use one looping source, respecting volume and stopping on scene change', async () => {
+    const { f, victory, timers } = victoryTimerFixture();
+    const context = f.contexts[0];
+    const buffer = {};
+    let started = 0, stopped = 0;
+    f.context.AbortController = AbortController;
+    f.context.fetch = async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(1) });
+    context.decodeAudioData = async () => buffer;
+    context.createBufferSource = () => ({
+        connect(node) { assert.equal(node.gain, victory.gain); },
+        start() { assert.equal(this.loop, true); assert.equal(this.buffer, buffer); started++; },
+        stop() { stopped++; },
+        disconnect() {}
+    });
+    await flush();
+    for (let i = 0; i < 2; i++) {
+        const [timer] = timers;
+        timer.callback();
+        await flush();
+    }
+    f.run(cueVictory + '; setBGMVolume(.32)');
+    f.tap();
+    assert.equal(victory.attempts, 3);
+    assert.equal(timers.size, 0);
+    assert.equal(started, 1);
+    assert.equal(victory.gain.value, .32);
+    f.run('setupBossBattleBGM()');
+    assert.equal(stopped, 1);
+});

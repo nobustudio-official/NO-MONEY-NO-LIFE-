@@ -56,15 +56,15 @@ function cancelBGMSwitch() {
     applyBGMSwitchMix = null;
 }
 
-// Do not preload or seek the destination while another song is playing.
-// Safari may otherwise expose the outgoing playback position in the new song.
+// Never seek an incoming track over the outgoing one. The separate victory
+// element can buffer silently during combat but does not play until defeat.
 // Pause the outgoing song before preparing the destination at zero.
 // This queue owns audio only; callers never wait for it to advance the game.
 function requestBGMSwitch(audio, { gainNode = null, gainSetter, areaKey = null, resume = false, startAt = null, duration } = {}) {
     resumeBGMContext();
     const state = bgmStates.get(audio);
     const fadeDuration = duration ?? (state.immediate ? 0 : BGM_SWITCH_FADE_MS);
-    if (requestedBGM === audio && (bgmSwitch || state.enabled && (!audio.paused || pendingBGMPlayback?.audio === audio))) {
+    if (requestedBGM === audio && (bgmSwitch || state.enabled && (!audio.paused || state.bufferSource || pendingBGMPlayback?.audio === audio))) {
         bgmSwitch?.advance?.();
         return;
     }
@@ -74,7 +74,7 @@ function requestBGMSwitch(audio, { gainNode = null, gainSetter, areaKey = null, 
     requestedBGM = audio;
     requestedAreaBGMKey = areaKey;
     // Returning to the still-playing outgoing track cancels the queued change.
-    if (state.enabled && !audio.paused) {
+    if (state.enabled && (!audio.paused || state.bufferSource)) {
         for (const track of bgmStates.keys()) if (track !== audio) pauseBGM(track);
         setBGMLevel(audio, currentBGMVolume * (audio === dividendBGM ? dividendBGMFadeMultiplier : 1));
         return;
@@ -82,7 +82,7 @@ function requestBGMSwitch(audio, { gainNode = null, gainSetter, areaKey = null, 
     const version = bgmSwitchVersion;
     const change = bgmSwitch = { audio, phase:'fading', cleanup:null };
     const current = () => bgmSwitch === change && version === bgmSwitchVersion;
-    const outgoing = [...bgmStates].filter(([track, entry]) => track !== audio && entry.enabled && !track.paused);
+    const outgoing = [...bgmStates].filter(([track, entry]) => track !== audio && entry.enabled && (!track.paused || entry.bufferSource));
     // Cancel unresolved play requests, too: they must not revive behind the new song.
     for (const [track, entry] of bgmStates) if (track !== audio && !outgoing.some(([playing]) => playing === track) && entry.enabled) pauseBGM(track);
     const weights = new Map(outgoing.map(([track, entry]) => {
@@ -101,8 +101,8 @@ function requestBGMSwitch(audio, { gainNode = null, gainSetter, areaKey = null, 
         applyBGMSwitchMix = null;
         change.phase = 'preparing';
         // Gate both native output and Web Audio BEFORE load(), seeking or play().
-        // Reset the decoder after the old song stops, rather than reusing its
-        // buffered playback position on Safari.
+        // Only reuse a fresh, paused head prepared for this fight. A previously
+        // played song still needs a decoder reset (especially on Safari).
         let startPosition = resume ? audio.currentTime : 0;
         audio.muted = true;
         silenceBGM(audio);
@@ -156,8 +156,12 @@ function requestBGMSwitch(audio, { gainNode = null, gainSetter, areaKey = null, 
         change.advance = () => ready();
         state.onStarted = onStarted;
         events.forEach(type => audio.addEventListener?.(type, ready));
+        const usePreparedHead = state.preparedHead && !resume && !startAt
+            && !audio.error && !audio.seeking && audio.currentTime === 0
+            && (audio.readyState >= 2 || audio.networkState === 2);
+        state.preparedHead = false;
         audio.preload = 'auto';
-        audio.load?.();
+        if (!usePreparedHead) audio.load?.();
         ready();
         // Mobile preload may stop at metadata (or not start at all). A silent
         // play request drives loading and is immediately eligible for the
@@ -186,6 +190,62 @@ function resumeBGMContext() {
     }
 }
 
+// CPU turns can run without a new gesture or an SE ending for several seconds.
+// Retry only rejected victory requests, never a play() that is still pending.
+const victoryRetryDelays = [100, 200, 400, 800];
+function retryVictoryAfterFailure(request, error) {
+    if (request.audio !== bossVictoryBGM || requestedBGM !== bossVictoryBGM || document.hidden) return;
+    const attempt = request.failures = (request.failures || 0) + 1;
+    if (error?.name === 'NotAllowedError' && attempt >= 3 && !request.fallback) {
+        playVictoryInContext(request);
+    }
+    if (attempt > victoryRetryDelays.length || !window.setTimeout) return;
+    request.timer = window.setTimeout(() => {
+        if (pendingBGMPlayback === request && !document.hidden) retryBGMPlayback();
+    }, victoryRetryDelays[attempt - 1]);
+}
+
+// If Safari keeps declining the new media element, the already running game
+// context can play this track. No second source is started after a scene change.
+async function playVictoryInContext(request) {
+    const audio = request.audio, state = bgmStates.get(audio);
+    if (!state.gain || bgmAudioContext?.state !== 'running' || !window.fetch) return;
+    const controller = request.fallback = new AbortController();
+    try {
+        const response = await window.fetch(audio.src, { signal: controller.signal, cache: 'force-cache' });
+        if (!response.ok) return;
+        const bytes = await response.arrayBuffer();
+        if (pendingBGMPlayback !== request) return;
+        // Downsample the long fallback only; keep the ordinary streaming path intact.
+        const decoder = window.OfflineAudioContext ? new OfflineAudioContext(2, 1, 24000) : bgmAudioContext;
+        const buffer = await decoder.decodeAudioData(bytes);
+        if (pendingBGMPlayback !== request || request.inFlight || requestedBGM !== audio ||
+            state.version !== request.version || document.hidden || !audio.paused) return;
+        const source = bgmAudioContext.createBufferSource();
+        source.buffer = buffer;
+        source.loop = audio.loop;
+        source.connect(state.gain);
+        source.start(0, audio.currentTime || 0);
+        state.bufferSource = source;
+        clearPendingBGM();
+        if (bgmSwitch?.audio === audio) {
+            bgmSwitch.cleanup();
+            bgmSwitch = null;
+            activeAreaBGMKey = null;
+        }
+        setBGMLevel(audio, currentBGMVolume);
+    } catch (error) {
+        if (!controller.signal.aborted) console.warn('【BGM】凱旋曲の代替再生失敗:', error);
+    }
+}
+
+function clearPendingBGM() {
+    const request = pendingBGMPlayback;
+    pendingBGMPlayback = null;
+    if (request?.timer) window.clearTimeout(request.timer);
+    request?.fallback?.abort();
+}
+
 function retryBGMPlayback() {
     // Both calls must happen within the gesture, without awaiting resume().
     resumeBGMContext();
@@ -194,10 +254,12 @@ function retryBGMPlayback() {
     const state = bgmStates.get(request.audio);
     if (!state.enabled || state.version !== request.version) return;
     setBGMLevel(request.audio, state.level);
+    if (request.timer) { window.clearTimeout(request.timer); request.timer = null; }
     request.inFlight = true;
     const failed = error => {
         if (pendingBGMPlayback !== request) return;
         request.inFlight = false;
+        retryVictoryAfterFailure(request, error);
         console.warn("【BGM】再生失敗:", error);
     };
     try {
@@ -210,7 +272,7 @@ function retryBGMPlayback() {
             }
             if (state.version !== request.version) return;
             setBGMLevel(request.audio, state.level);
-            if (pendingBGMPlayback === request) pendingBGMPlayback = null;
+            if (pendingBGMPlayback === request) clearPendingBGM();
             state.onStarted?.();
         }, failed);
     } catch (error) {
@@ -240,7 +302,12 @@ function deactivateBGM(bgm) {
     state.enabled = false;
     state.onStarted = null;
     state.version++;
-    if (pendingBGMPlayback?.audio === bgm) pendingBGMPlayback = null;
+    if (pendingBGMPlayback?.audio === bgm) clearPendingBGM();
+    if (state.bufferSource) {
+        state.bufferSource.stop();
+        state.bufferSource.disconnect();
+        state.bufferSource = null;
+    }
     silenceBGM(bgm);
 }
 
@@ -275,7 +342,7 @@ function recoverBGM(automatic = false) {
     if (automatic !== true) bgmAutoResume = null;
     bgmSwitch?.advance?.();
     const audio = requestedBGM, state = bgmStates.get(audio);
-    if (state?.enabled && audio.paused && !pendingBGMPlayback && (!bgmSwitch || bgmSwitch.phase === 'preparing')) {
+    if (state?.enabled && !state.bufferSource && audio.paused && !pendingBGMPlayback && (!bgmSwitch || bgmSwitch.phase === 'preparing')) {
         // Do not fight a browser that immediately pauses audio again. A new
         // SE-end signal or real user gesture permits the next attempt.
         if (automatic === true && bgmAutoResume?.audio === audio && Math.abs(audio.currentTime - bgmAutoResume.time) < .25) return;
@@ -286,7 +353,10 @@ function recoverBGM(automatic = false) {
 }
 
 for (const event of ["pointerdown", "touchend", "keydown"]) {
-    document.addEventListener(event, recoverBGM, { capture: true, passive: true });
+    // Listen before the CPU's input guard. This only recovers audio; the guard
+    // still consumes the gesture before it can select a game action.
+    const target = window.addEventListener ? window : document;
+    target.addEventListener(event, recoverBGM, { capture: true, passive: true });
 }
 document.addEventListener("visibilitychange", recoverBGM);
 
@@ -533,6 +603,20 @@ bossVictoryBGM.loop = true;
 bossVictoryBGM.volume = BGM_VOLUME;
 bossVictoryBGM.preload = "none";
 
+// Begin fetching at normal boss battle entry, without requesting a music switch.
+// A retry of the same fight can keep its unused buffer.
+function prepareBossVictoryBGM() {
+    const audio = bossVictoryBGM;
+    const state = bgmStates.get(audio);
+    if (state.enabled || requestedBGM === audio || !audio.paused) return;
+    if (state.preparedHead && !audio.error && audio.preload === "auto") return;
+    audio.muted = true;
+    silenceBGM(audio);
+    audio.preload = "auto";
+    audio.load?.();
+    state.preparedHead = true;
+}
+
 //ボス戦
 const bossBattleBGM =
     createBGM("BGM/ボス戦.mp3", { immediate: true });
@@ -586,7 +670,7 @@ function stopAllBGM() {
 
     cancelBGMSwitch();
     requestedBGM = null;
-    pendingBGMPlayback = null;
+    clearPendingBGM();
     activeAreaBGMKey = null;
     requestedAreaBGMKey = null;
 

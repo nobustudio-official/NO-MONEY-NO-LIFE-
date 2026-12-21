@@ -1998,6 +1998,10 @@ function resolveOfflineMagicEffect(player, monster, magic) {
 
     if (activeBattle.isBoss) {
         currentBossHP = activeBattle.monsterHP;
+        // Cue on the killing hit. Reward input still waits for the damage animation.
+        if (beforeHP > 0 && currentBossHP === 0 && !monster.specialBoss) {
+            setupBGM(bossVictoryBGM, bossVictoryBGMGain, setBossVictoryBGMGain);
+        }
         activeBattle.player.bossDamage += Math.min(Math.max(0, beforeHP), Math.max(0, Number(damage)));
     }
 
@@ -3309,6 +3313,7 @@ async function showOfflineBossAftermath(player, boss) {
 
 
     function startSharedBattle(player, enemy, isBoss) {
+        if (isBoss && !enemy.specialBoss) window.prepareBossVictoryBGM?.();
 
        clearBattleBuffTint();
        activeBattle = {
