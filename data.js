@@ -228,6 +228,7 @@ const MONSTER_CONTENTS = {
     },
     4: {
         name: "パックン",
+        fireWeakness: true,
         icon:  "images/characters/enemy/normal/パックン.webp",
         hp: 1800,
         attack: 3500,
@@ -244,6 +245,7 @@ const MONSTER_CONTENTS = {
     },
     6: {
         name: "ウッディオ",
+        fireWeakness: true,
         icon:  "images/characters/enemy/normal/ウッディオ.webp",
         hp: 1700,
         attack: 2400,
@@ -268,6 +270,7 @@ const MONSTER_CONTENTS = {
     },
     9: {
         name: "アイソル",
+        fireWeakness: true,
         icon:  "images/characters/enemy/normal/アイソル.webp",
         hp: 1900,
         attack: 4000,
@@ -1538,6 +1541,7 @@ const BOSS_CONTENTS = {
 
     3: {
         name: "アイスクイーン",
+        fireWeakness: true,
         icon: "images/characters/enemy/boss/アイスクイーン.webp",
         hp: 5000,
         attack: 10000,
@@ -1574,6 +1578,7 @@ const BOSS_CONTENTS = {
 
     7: {
         name: "ウッドビット",
+        fireWeakness: true,
         icon: "images/characters/enemy/boss/ウッドビット.webp",
         hp: 12000,
         attack: 15000,
@@ -1622,6 +1627,7 @@ const BOSS_CONTENTS = {
     },
     13: {
         name: "リーフウィッチ",
+        fireWeakness: true,
         icon: "images/characters/enemy/boss/リーフウィッチ.webp",
         hp: 28000,
         attack: 35000,

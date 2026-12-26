@@ -1381,7 +1381,7 @@ list.appendChild(item);
     }
 
 
-  function showBattleMessage(message) {
+  function showBattleMessage(message, goldPhrase = null) {
 
     const element =
         document.getElementById("battleNewMessage");
@@ -1401,7 +1401,7 @@ list.appendChild(item);
     const isActive =
         Boolean(text);
 
-    if (inlineLog) {
+    if (inlineLog || goldPhrase) {
         // Keep short messages on one line. If they do not fit, wrap whole
         // sentences before splitting a very long name or damage description.
         const phrases = String(text).match(/[^。！？!?\n]*[。！？!?]+|[^。！？!?\n]+|\n/gu) || [];
@@ -1410,10 +1410,11 @@ list.appendChild(item);
             const span = document.createElement("span");
             span.className = "battle-log-phrase";
             span.textContent = phrase;
+            if (phrase === goldPhrase) span.style.color = "#ffda70";
             return span;
         }));
         const context = document.querySelector("#battleMainPopup .battle-context");
-        if (context) context.dataset.mode = "message";
+        if (inlineLog && context) context.dataset.mode = "message";
     } else {
         body.textContent = text;
     }
@@ -1508,6 +1509,15 @@ list.appendChild(item);
 
     if (activeBattle.presentationBusy) return;
     if (activeBattle.isOnlineObserver) return;
+
+    // Page two is only a log advance. Keep the pending counter or reward
+    // for the following tap, without resolving the hit a second time.
+    if (activeBattle.pendingFireResult) {
+        const result = activeBattle.pendingFireResult;
+        activeBattle.pendingFireResult = null;
+        showBattleMessage(result);
+        return;
+    }
 
     if (activeBattle.phase === "escaped") {
         const player = activeBattle.player;
@@ -1963,11 +1973,18 @@ function resolveOfflineMagicEffect(player, monster, magic) {
             activeBattle.maouBattleState?.damageTakenRate || 1
         );
 
-    const damage =
-        Math.floor(
-            Number(baseDamage || 0) *
-            maouDamageTakenRate
-        );
+    // Apply the weakness only at impact, after the usual damage modifiers.
+    const weakFire = monster.fireWeakness === true && magic === MAGIC_CONTENTS[1];
+    const damage = Math.floor(Number(baseDamage || 0) * maouDamageTakenRate) * (weakFire ? 2 : 1);
+
+    function showFireResult() {
+        const defeat = activeBattle.monsterHP <= 0
+            ? (activeBattle.isBoss ? " ボスを倒した！" : " " + monster.name + "を倒した！")
+            : "";
+        activeBattle.pendingFireResult = formatBattleNumber(damage) + "ダメージ！" + defeat + "　＞＞";
+        const bonus = "効果はバツグンだ！";
+        showBattleMessage(magic.name + "！" + bonus + "　＞＞", bonus);
+    }
 
 
     activeBattle.lastDamage =
@@ -2020,6 +2037,8 @@ function resolveOfflineMagicEffect(player, monster, magic) {
     // =========================
 
     renderBattleMain();
+    // Keep the casting line visible until the animation hands back the log.
+    if (weakFire && activeBattle.presentationBusy) showBattleMessage(magic.name + "！");
 
 
  // =========================    
@@ -2028,7 +2047,7 @@ function resolveOfflineMagicEffect(player, monster, magic) {
 
 if (activeBattle.monsterHP <= 0) {
 
-    if (window.BattleMotion && usesWholeBodyMotion()) {
+    if (!weakFire && window.BattleMotion && usesWholeBodyMotion()) {
         showBattleMessage(activeBattle.isBoss
             ? `${magic.name}！　＞＞`
             : `${magic.name}！ ${damage}ダメージ！ ${monster.name}を倒した！　＞＞`);
@@ -2095,7 +2114,9 @@ if (activeBattle.monsterHP <= 0) {
         // =========================
         // 通常ボス撃破
         // =========================
-         if (activeBattle.isBoss) {
+        if (weakFire) showFireResult();
+
+        if (activeBattle.isBoss) {
 
             currentBossHP =
                 0;
@@ -2122,9 +2143,11 @@ if (activeBattle.monsterHP <= 0) {
         activeBattle.endWithReward =
             true;
 
-        showBattleMessage(
-            `${magic.name}！ ${damage}ダメージ！ ${monster.name}を倒した！　＞＞`
-        );
+        if (!weakFire) {
+            showBattleMessage(
+                `${magic.name}！ ${damage}ダメージ！ ${monster.name}を倒した！　＞＞`
+            );
+        }
 
         disableBattleActions();
 
@@ -2136,6 +2159,14 @@ if (activeBattle.monsterHP <= 0) {
 // HPが残っている場合は、今までどおり点滅だけ
 flashMonsterOnDamage();
 
+if (weakFire) {
+    activeBattle.busy = false;
+    activeBattle.phase = "waitEnemyCounter";
+    if (activeBattle.presentationBusy) activeBattle.afterPresentation.push(showFireResult);
+    else showFireResult();
+    disableBattleActions();
+    return;
+}
 
 console.log(
     "【戦闘】画面更新完了"
@@ -2821,9 +2852,11 @@ bossCounterEnabled = false;
     activeBattle.busy =
         false;
 
-    showBattleMessage(
-        `${activeBattle.selectedMagic?.name || "魔法"}！ ${formatBattleNumber(activeBattle.lastDamage)}ダメージ！ ボスを倒した！　＞＞`
-    );
+    if (!activeBattle.pendingFireResult) {
+        showBattleMessage(
+            `${activeBattle.selectedMagic?.name || "魔法"}！ ${formatBattleNumber(activeBattle.lastDamage)}ダメージ！ ボスを倒した！　＞＞`
+        );
+    }
 
     disableBattleActions();
 
@@ -3972,7 +4005,7 @@ showBattleMessage(
         const battle=activeBattle;
         if(!battle||!window.CpuController.visible(document.getElementById('battleMainPopup')))return null;
         const owner=window.players?.indexOf(battle.player);
-        const key=[battle.phase,battle.round,battle.monsterHP,battle.player.money].join(':');
+        const key=[battle.phase,battle.round,battle.monsterHP,battle.player.money].join(':') + (battle.pendingFireResult ? ':weakness' : '');
         if(battle.presentationBusy||battle.presentationReady===false||battle.isOnlineObserver)return {owner,key,choices:[]};
         if(battle.phase==='playerAction'){
             if(battle.busy)return {owner,key,choices:[]};
