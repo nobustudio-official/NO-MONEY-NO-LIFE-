@@ -3,6 +3,29 @@
 /* Foreshorten the ground markers, preserving their centers and hit targets.
    Counter-scale pieces so character art remains upright and unchanged. */
 .game-screen .map-node { scale: 1 var(--map-plane-depth); }
+#mapBoard .map-branch-name {
+    position:absolute;
+    top:109%;
+    left:50%;
+    transform:translateX(-50%);
+    width:max-content;
+    box-sizing:content-box;
+    max-width:10.25em;
+    padding:.18em .52em;
+    border:1.5px solid #ffdc80;
+    border-radius:.45em;
+    color:#fff1ca;
+    background:linear-gradient(#60401f,#301c15);
+    box-shadow:0 2px 4px #160c0499;
+    font:900 16px/1.22 var(--ui-font,sans-serif);
+    white-space:normal;
+    text-align:center;
+    text-wrap:balance;
+    overflow-wrap:anywhere;
+    pointer-events:none;
+    user-select:none;
+}
+#mapBoard.map-low-detail-active .map-branch-name { display:none; }
 /* Each transformed square is its own stacking context. Raising only its child
    sprite cannot put that sprite above a later sibling square. */
 .game-screen .map-node:has(.player-piece) { z-index: 6; }

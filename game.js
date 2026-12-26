@@ -38,6 +38,14 @@ const MAP_TYPE_ICON_PATHS = {
 const BOSS_MAP_ICON_PATH =
     "images/map/space-icons/optimized/boss-70pct.webp";
 
+// 長い支店名を意味の切れ目で改行する。名称そのものは資産店と共通。
+const MAP_BRANCH_LINE_ENDS = {
+    3:"Re:０から始まる", 14:"ソードアート", 15:"この素晴らしい人生",
+    17:"転生したら", 22:"その着せ替え人形は",
+    40:"ばっくれの", 41:"ヴァイオレンス・", 42:"魔法少女", 44:"あろーん・",
+    71:"ようこそ資本至上主義", 72:"ベンチプレス"
+};
+
 function getMapSquareType(square) {
     // Legacy online games still resolve this square as money on the server.
     return square.type === "casino" && window.onlineGame?.isOnline ? "money" : square.type;
@@ -3873,6 +3881,22 @@ if (iconPath) {
 node.appendChild(
     squareIcon
 );
+
+if (squareType === "asset" && !isBossSquare) {
+    const names = (square.typeIds || []).map(id => ASSET_BOXES[id]?.name).filter(Boolean);
+    if (names.length) {
+        const label = document.createElement("span");
+        label.className = "map-branch-name";
+        const text = names.join(" / ");
+        const firstLine = MAP_BRANCH_LINE_ENDS[square.typeIds[0]];
+        if (firstLine && text.startsWith(firstLine)) {
+            label.append(firstLine, document.createElement("br"), text.slice(firstLine.length));
+        } else {
+            label.textContent = text;
+        }
+        node.appendChild(label);
+    }
+}
 
 
                 // =========================
