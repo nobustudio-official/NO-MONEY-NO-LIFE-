@@ -24,7 +24,7 @@
         href="style.css?v=casino-map-green-1"
     >
     <link rel="stylesheet" href="cpu-setup.css?v=tap-toggle-20261216-1">
-    <link rel="stylesheet" href="title-screen.css?v=title-online-1">
+    <link rel="stylesheet" href="title-screen.css?v=capital-lobby-2">
     <link rel="stylesheet" href="shop-presentation.css?v=asset-purchase-button-font-20261212-1">
     <link rel="stylesheet" href="game-panels.css?v=asset-summary-two-lines-20261207-3">
     <link rel="stylesheet" href="common-announcements.css?v=landscape-852-baseline-20261127-1">
@@ -62,47 +62,42 @@
     ========================= -->
 
     <div class="game-container">
-        <section class="title-screen" aria-label="タイトル画面">
-            <div class="title-screen__world" aria-hidden="true">
-                <span class="title-world__sun"></span>
-                <span class="title-world__mountains"></span>
-                <div class="title-world__castle">
-                    <span class="title-world__tower title-world__tower--left"></span>
-                    <span class="title-world__tower title-world__tower--right"></span>
-                    <span class="title-world__keep"></span>
-                    <span class="title-world__wall"></span>
-                    <span class="title-world__gate"></span>
-                </div>
-            </div>
-
+        <section class="title-screen capital-lobby" aria-label="タイトル画面">
             <div class="title-screen__hero">
-                <div class="title-screen__crest" aria-hidden="true">
-                    <span class="title-screen__spark title-screen__spark--one">✦</span>
-                    <span class="title-screen__spark title-screen__spark--two">✧</span>
+                <div class="capital-party">
+                    <h1 class="game-title">NO MONEY<span>,</span> NO LIFE</h1>
+                    <p class="game-subtitle">ようこそ、資本至上主義異世界へ</p>
+                    <div class="capital-party__cast">
+                        <img src="images/characters/player/directions/戦士_front.webp" alt="戦士">
+                        <img src="images/characters/player/directions/めぐみ_front.webp" alt="めぐみ">
+                        <img src="images/characters/player/directions/聖職者_front.webp" alt="聖職者">
+                        <img src="images/characters/player/directions/剣士_front.webp" alt="剣士">
+                        <img src="images/characters/player/directions/騎士_front.webp" alt="騎士">
+                        <img src="images/characters/player/directions/魔術師_front.webp" alt="魔術師">
+                    </div>
                 </div>
-
-                <h1 class="game-title">NO MONEY, NO LIFE</h1>
-                <p class="game-subtitle">ようこそ、資本至上主義異世界へ</p>
 
                 <div class="title-screen__actions">
-                <button id="startButton" type="button">
-                    <span>ゲームを始める</span>
-                </button>
-                <div id="titleModeMenu" class="title-screen__mode-menu" hidden>
-                    <button id="localGameButton" class="title-screen__mode-button" type="button">
-                        <span>一人で遊ぶ</span>
-                    </button>
-                    <a id="onlineGameButton" class="title-screen__mode-button" role="button"
-                       href="https://nmnl-dice-room.nobustudio-official.chatgpt.site/?online=1">
-                        <span>オンライン対戦</span>
-                    </a>
-                    <button id="backToTitleButton" class="title-screen__back-button" type="button">タイトルに戻る</button>
+                    <div class="title-screen__action-frame">
+                        <button id="startButton" type="button">
+                            <span>ゲームを始める</span>
+                        </button>
+                        <div id="titleModeMenu" class="title-screen__mode-menu" hidden>
+                            <button id="localGameButton" class="title-screen__mode-button" type="button">
+                                <span>ローカル対戦</span>
+                            </button>
+                            <a id="onlineGameButton" class="title-screen__mode-button" role="button"
+                               href="https://nmnl-dice-room.nobustudio-official.chatgpt.site/?online=1">
+                                <span>オンライン対戦</span>
+                            </a>
+                        </div>
+                    </div>
+                    <button id="backToTitleButton" class="title-screen__back-button" type="button">タイトルへ戻る</button>
+                    <a id="titleSurveyLink"
+                       href="https://forms.gle/vBvGgTkSD2xXbWR2A"
+                       target="_blank" rel="noopener noreferrer"
+                       aria-label="アンケートを別のタブで開く">アンケート</a>
                 </div>
-                </div>
-                <a id="titleSurveyLink"
-                   href="https://forms.gle/vBvGgTkSD2xXbWR2A"
-                   target="_blank" rel="noopener noreferrer"
-                   aria-label="アンケートを別のタブで開く">アンケート</a>
             </div>
 
         </section>

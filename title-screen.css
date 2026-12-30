@@ -1,4 +1,4 @@
-/* CSS-only title screen prototype. Kept separate from the in-game UI styles. */
+/* Title, local setup and loading screens. */
 :root {
     --title-setup-panel-bg: linear-gradient(145deg, #111a2df2, #24253df0 58%, #352744f2);
     --title-setup-panel-border: #ffe3a0a8;
@@ -193,7 +193,6 @@
 }
 
 .title-screen__hero {
-    --title-action-gap: clamp(22px, 4vh, 38px);
     position: relative;
     z-index: 1;
     align-self: center;
@@ -204,50 +203,6 @@
     width: min(100%, 1000px);
     min-width: 0;
     padding: 12px 0 20px;
-}
-
-.title-screen__crest {
-    position: relative;
-    display: grid;
-    place-items: center;
-    width: clamp(66px, 9vh, 92px);
-    aspect-ratio: 1;
-    margin-bottom: clamp(10px, 2vh, 20px);
-    border: 0;
-    border-radius: 50%;
-    background: transparent;
-    box-shadow: none;
-}
-
-.title-screen__crest::before,
-.title-screen__crest::after {
-    position: absolute;
-    inset: 7px -7px;
-    border: 1px solid #4c9ebd99;
-    border-radius: 50%;
-    content: "";
-    transform: rotate(38deg);
-}
-
-.title-screen__crest::after {
-    transform: rotate(-38deg);
-    border-color: #b37d3a9c;
-}
-
-.title-screen__spark {
-    position: absolute;
-    color: var(--title-cyan);
-    text-shadow: 0 0 12px #a9eeff;
-}
-
-.title-screen__spark--one { top: -8px; right: 3px; font-size: 18px; }
-.title-screen__spark--two { bottom: 2px; left: -8px; font-size: 14px; color: #c98635; }
-
-.title-screen__eyebrow {
-    margin: 0 0 10px;
-    color: #d9c7e4;
-    font: 600 clamp(9px, 1.5vh, 12px)/1.4 "Cinzel", Georgia, serif;
-    letter-spacing: .28em;
 }
 
 .title-screen .game-title {
@@ -277,151 +232,183 @@
     text-shadow: 0 2px 9px #344958c9, 0 0 22px #34495870;
 }
 
-.title-screen__actions {
+/* The opening and mode menu share the royal capital lobby. */
+.title-screen.capital-lobby {
+    min-height: 100dvh;
+    padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right))
+             max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+    background: linear-gradient(#071a3b18 38%, #071b3888),
+                #0b2543 url("images/backgrounds/scenes/戦闘_王都.webp") center / cover;
+}
+
+.capital-lobby::before,
+.capital-lobby::after,
+.capital-lobby.is-setup .capital-party__cast,
+.capital-lobby.is-setup .title-screen__actions,
+.title-screen__action-frame:has(#startButton[hidden]) ~ #titleSurveyLink,
+.title-screen__action-frame:has(#titleModeMenu[hidden]) ~ #backToTitleButton,
+.title-screen [hidden] {
+    display: none !important;
+}
+
+.capital-lobby:not(.is-setup) .title-screen__hero {
     display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "actions";
-    grid-template-rows: 62px;
-    justify-items: center;
-    align-items: start;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    gap: clamp(16px, 4vw, 56px);
+    width: min(100%, 1060px);
+    padding: 0;
+}
+
+.capital-party {
+    container-type: inline-size;
     width: 100%;
     min-width: 0;
-    margin-top: var(--title-action-gap);
 }
 
-.title-screen__actions > #startButton,
-.title-screen__actions > .title-screen__mode-menu {
-    grid-area: actions;
+.capital-lobby:not(.is-setup) .game-title {
+    white-space: nowrap;
+    margin: 0;
+    background: none;
+    color: #fff4c3;
+    font: 900 9.2cqw/1.18 "Times New Roman", serif;
+    letter-spacing: -.035em;
+    -webkit-text-stroke: .115em #153660;
+    paint-order: stroke fill;
+    text-shadow: 0 3px #b16c22, 0 6px #041329, 2px 7px 10px #061633;
+    filter: drop-shadow(0 6px 7px #36170752);
+}
+.capital-party .game-title span { color: #ffd276; }
+
+.capital-lobby .capital-party .game-subtitle {
+    margin: clamp(12px, 2vh, 20px) 0 clamp(14px, 5svh, 52px);
+    padding: 5px 0;
+    color: #ffebad;
+    background: linear-gradient(90deg, transparent, #0b2543ee 17% 83%, transparent);
+    font: 700 clamp(12px, 3.85cqw, 18px)/1.45 "Yu Mincho", "Hiragino Mincho ProN", serif;
+    text-shadow: 0 1px 3px #041329;
+    letter-spacing: .08em;
+    white-space: nowrap;
 }
 
-.title-screen #startButton {
+.capital-party__cast {
     display: flex;
-    align-items: center;
+    align-items: end;
     justify-content: center;
-    min-width: min(320px, 78vw);
-    min-height: 62px;
-    margin-top: 0;
-    padding: 14px 32px;
-    border: 1px solid #fff0bd;
-    border-radius: 4px;
-    color: #25182c;
-    background: linear-gradient(110deg, #fff0bd, #edbd6c 47%, #ffe8a9);
-    box-shadow: 0 0 0 4px #2818339c, 0 0 0 5px #ffe0a875, 0 10px 34px #130c25a8, 0 0 28px #f6ca7885;
-    font: 800 17px/1.2 "Yu Gothic", "Meiryo", sans-serif;
-    letter-spacing: .14em;
-    transition: transform .18s ease, filter .18s ease, box-shadow .18s ease;
 }
 
-.title-screen #startButton:hover {
-    transform: translateY(-2px);
-    filter: brightness(1.08);
-    box-shadow: 0 0 0 4px #2818339c, 0 0 0 5px #ffe0a8, 0 14px 40px #130c25c9, 0 0 36px #f6ca78b5;
+.capital-party__cast img {
+    width: 19%;
+    min-width: 0;
+    height: min(28cqw, 30svh);
+    margin-inline: -1.36%;
+    object-fit: contain;
+    object-position: bottom;
+    filter: drop-shadow(0 6px 3px #240e07aa);
+}
+.capital-party__cast img:is(:nth-child(3), :nth-child(4)) {
+    transform: translateY(5%);
+    z-index: 1;
 }
 
-.title-screen #startButton:active { transform: translateY(1px) scale(.99); }
+.title-screen__actions {
+    display: grid;
+    width: min(100%, 390px);
+    justify-self: center;
+    gap: 14px;
+}
 
-.title-screen [hidden] { display: none !important; }
+.title-screen__action-frame {
+    padding: clamp(18px, 3vw, 30px);
+    border: 2px solid #f7cd72;
+    outline: 1px solid #856539;
+    outline-offset: -6px;
+    border-radius: 20px;
+    background: linear-gradient(160deg, #153963f7, #08182efc);
+    box-shadow: 0 12px 35px #02112580;
+}
 
 .title-screen__mode-menu {
     display: grid;
-    width: min(100%, 360px);
-    gap: 12px;
-    margin-top: 0;
-    animation: title-mode-enter .28s ease-out both;
+    gap: 14px;
+    animation: title-mode-enter .25s ease-out both;
 }
 
-.title-screen__actions:has(.title-screen__mode-menu:not([hidden])) {
-    grid-template-rows: auto;
-}
-
-.title-screen__mode-button {
-    box-sizing: border-box;
-    text-decoration: none;
+.title-screen #startButton,
+.title-screen__mode-button,
+.title-screen #titleSurveyLink {
     display: grid;
-    grid-template-columns: 1fr;
-    justify-items: center;
-    align-items: center;
-    text-align: center;
-    min-height: 58px;
-    padding: 12px 20px;
-    border: 1px solid #ffe3a0b8;
-    border-radius: 4px;
-    color: #fff7e7;
-    background: linear-gradient(100deg, #151d35eF, #382849ed 54%, #1b2841ed);
-    box-shadow: 0 5px 20px #100a1c72, inset 0 0 18px #ffdfa00a;
-    font: 700 16px/1.2 "Yu Gothic", "Meiryo", sans-serif;
-    letter-spacing: .12em;
-    transition: transform .16s ease, border-color .16s ease, background .16s ease;
+    place-items: center;
+    width: 100%;
+    min-height: 50px;
+    margin: 0;
+    padding: 10px 6px;
+    border-radius: 10px;
+    border: 1px solid #77add9;
+    color: white;
+    background: linear-gradient(#23609a, #103667);
+    box-shadow: inset 0 1px #ffffff38, 0 3px #06132688;
+    font: 800 17px/1.3 "Yu Gothic", "Meiryo", sans-serif;
+    text-decoration: none;
+    letter-spacing: .06em;
+    touch-action: manipulation;
+    transition: filter .15s ease, transform .15s ease;
 }
 
-.title-screen__mode-button:hover {
-    transform: translateY(-2px);
-    border-color: #fff0bd;
-    background: linear-gradient(100deg, #273751f2, #58385cf2 54%, #2a3b58f2);
+.title-screen #startButton,
+.title-screen #localGameButton {
+    font-size: 18px;
+    color: #442607;
+    border: 2px solid #ffefae;
+    background: linear-gradient(#fff4b8, #ffcd55 65%, #f5ac37);
+    box-shadow: inset 0 0 0 1px #b57326, 0 3px #7e4512, 0 6px 15px #0004;
+}
+
+.title-screen #titleSurveyLink,
+.title-screen__back-button {
+    justify-self: center;
+    width: min(100%, 184px);
+    min-height: 44px;
+    padding: 8px 14px;
+    border-radius: 10px;
+    font: 700 15px/1.3 "Yu Gothic", "Meiryo", sans-serif;
+    letter-spacing: .06em;
 }
 
 .title-screen__back-button {
-    justify-self: center;
-    margin-top: 4px;
-    padding: 8px 14px;
-    border: 0;
-    color: #f6dfc6cf;
-    background: transparent;
-    font-size: 12px;
-    letter-spacing: .1em;
+    color: #ffedbd;
+    border: 1px solid #f7cd72bf;
+    background: #091e3bea;
+    box-shadow: 0 3px 10px #06132655;
 }
 
-.title-screen__back-button:hover { color: #fff; text-decoration: underline; }
+.title-screen__actions :is(button, a):focus-visible { outline: 3px solid #fff2aa; outline-offset: 3px; }
+.title-screen__actions :is(button, a):hover { filter: brightness(1.12); }
+.title-screen__actions :is(button, a):active { transform: translateY(2px); }
 
 @keyframes title-mode-enter {
-    from { opacity: 0; transform: translateY(8px); }
+    from { opacity: 0; transform: translateY(6px); }
     to { opacity: 1; transform: translateY(0); }
 }
 
-.title-screen #startButton:focus-visible {
-    outline: 3px solid var(--title-cyan);
-    outline-offset: 9px;
-}
-
-.title-screen__hint {
-    margin: 16px 0 0;
-    color: #f6dfc6c9;
-    font-size: 11px;
-    letter-spacing: .14em;
-}
-
-.title-screen__footer {
-    justify-content: center;
-    gap: 18px;
-    color: #f6dfc6b5;
-    font-family: "Yu Gothic", "Meiryo", sans-serif;
-    font-size: 10px;
-    letter-spacing: .3em;
-}
-
-.title-screen__footer i {
-    width: 4px;
-    height: 4px;
-    border-radius: 50%;
-    background: var(--title-gold);
-    box-shadow: 0 0 8px var(--title-gold);
-}
-
-@media (orientation: portrait) and (max-width: 600px) {
-    .title-screen:not(.is-setup) .title-screen__hero {
-        transform: translateY(-10vh);
+@media (orientation: portrait) {
+    .capital-lobby:not(.is-setup) .title-screen__hero {
+        grid-template-columns: minmax(0, 1fr);
+        width: min(100%, 470px);
+        align-items: start;
+        grid-template-rows: auto 212px;
+        gap: clamp(18px, 4.2svh, 38px);
+        padding-top: clamp(0px, calc(26svh - 84px), 170px);
     }
-
-    .title-screen:not(.is-setup):not(.game-loading-screen) .game-title {
-        font-size: clamp(14px, calc(9.8vw - 8px), 38px);
-        letter-spacing: clamp(0px, .12vw, .6px);
+    .capital-lobby .capital-party .game-subtitle {
+        margin-bottom: clamp(26px, 12svh, 116px);
     }
+    .capital-party__cast img { height: min(26cqw, 120px); }
+}
 
-    .title-screen:not(.is-setup) .game-subtitle {
-        white-space: nowrap;
-        font-size: clamp(13px, 4vw, 16px);
-        letter-spacing: .08em;
-    }
+@media (max-height: 430px) {
+    .capital-lobby .capital-party .game-subtitle { margin-block: 10px 14px; }
+    .title-screen__action-frame { padding: 16px; }
+    .title-screen__mode-menu { gap: 10px; }
 }
 
 .title-screen.is-setup .title-screen__hero {
@@ -437,14 +424,7 @@
     pointer-events: none;
 }
 
-.title-screen.is-setup .title-screen__crest,
-.title-screen.is-setup .title-screen__eyebrow,
-.title-screen.is-setup .game-subtitle,
-.title-screen.is-setup #startButton,
-.title-screen.is-setup .title-screen__mode-menu,
-.title-screen.is-setup .title-screen__hint {
-    display: none;
-}
+.title-screen.is-setup .game-subtitle { display: none; }
 
 .title-screen__setup {
     position: absolute;
@@ -976,15 +956,8 @@
 
 @media (max-height: 620px) {
     .title-screen { padding-top: 14px; padding-bottom: 14px; }
-    .title-screen__hero { --title-action-gap: 16px; }
-    .title-screen__actions { grid-template-rows: 50px; }
-    .title-screen__crest { width: 54px; margin-bottom: 7px; }
     .title-screen__hero { padding-block: 2px; }
     .title-screen .game-subtitle { margin-top: 12px; }
-    .title-screen #startButton { min-height: 50px; }
-    .title-screen__mode-menu { gap: 8px; }
-    .title-screen__mode-button { min-height: 48px; }
-    .title-screen__hint { margin-top: 10px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1108,52 +1081,4 @@
     .title-screen.is-setup[data-setup-stage="turns"] .turn-input-area { gap: 10px; }
     .title-screen.is-setup[data-setup-stage="turns"] .turn-step-button { flex-basis: 64px; width: 64px; }
     .title-screen.is-setup[data-setup-stage="turns"] #turnCountInput { width: 108px; }
-}
-
-/* A secondary title-only link; absolute placement preserves the existing hero layout. */
-.title-screen #titleSurveyLink {
-    position: absolute;
-    top: 100%;
-    left: 50%;
-    transform: translateX(-50%);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    box-sizing: border-box;
-    width: 184px;
-    min-height: 46px;
-    padding: 10px 20px;
-    border: 1px solid #ffe3a0ad;
-    border-radius: 6px;
-    color: #fff0cb;
-    background: linear-gradient(110deg, #182137e8, #392a46e8);
-    box-shadow: 0 4px 14px #130c2540, inset 0 1px 0 #fff1c414;
-    text-decoration: none;
-    font: 700 15px/1.2 "Yu Gothic", Meiryo, sans-serif;
-    letter-spacing: .12em;
-    white-space: nowrap;
-    touch-action: manipulation;
-}
-.title-screen #titleSurveyLink:hover { border-color: #fff0bd; filter: brightness(1.12); }
-.title-screen #titleSurveyLink:focus-visible { outline: 2px solid #a9ddff; outline-offset: 4px; }
-.title-screen.is-setup #titleSurveyLink,
-.title-screen:has(#startButton[hidden]) #titleSurveyLink { display: none; }
-@media (max-height: 620px) {
-    .title-screen #titleSurveyLink { min-height: 42px; top: calc(100% + 12px); font-size: 14px; }
-}
-
-.title-screen__mode-menu .title-screen__back-button {
-    color: #fff8e8;
-    text-shadow: 0 1px 4px #331327, 0 1px 2px #331327;
-}
-
-@media (max-height: 354px) {
-    .title-screen:has(#titleModeMenu:not([hidden])):not(.is-setup) .title-screen__crest {
-        display: none;
-    }
-}
-@media (max-height: 305px) {
-    .title-screen:has(#titleModeMenu:not([hidden])):not(.is-setup) .game-subtitle {
-        display: none;
-    }
 }
