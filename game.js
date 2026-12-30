@@ -10000,7 +10000,12 @@ function showTurnStartAnnouncements(player, appliedEffects, expiredItems, bossCo
 // ターン交代のサーバー確定を待ってから、次のターン開始効果を実行する。
 // 手番外クライアントではパッシブ効果などのゲーム状態変更を実行しない。
 function startNextPlayerTurn(player) {
-    if(window.RoomMatch){window.RoomMatch.pass();return;}
+    if(window.RoomMatch){
+        // 手番交代の演出に合わせ、エリア曲は通信の完了を待たずに切り替える。
+        window.MapAreaAudio?.updateForPlayer(player,{immediate:true});
+        window.RoomMatch.pass();
+        return;
+    }
     window.GameActionInput?.syncTurn(`${currentTurn}:${currentPlayer}`);
     if (window.onlineGame && window.onlineGame.isOnline && window.onlineGame.sync) {
         if (onlineTurnEndRequestInFlight) return;
@@ -11409,7 +11414,6 @@ if (room) {
             activeAssetPurchaseView=null;
             renderMap({preserveCamera:true});
             updateNextPlayerView();
-            window.MapAreaAudio?.updateForPlayer(players[currentPlayer],{immediate:true});
         }
     });
 }
