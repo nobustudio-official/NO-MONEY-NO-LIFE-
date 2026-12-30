@@ -102,7 +102,7 @@
         const button = event.target.closest(".battle-new-magic-item");
         const rect = button?.getBoundingClientRect();
         const state = battleMagicDrag = {
-            button, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY,
+            button, trusted: event.isTrusted, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY,
             pointerX: event.clientX, pointerY: event.clientY, startScrollLeft: list.scrollLeft,
             offsetX: rect ? event.clientX - rect.left : 0, offsetY: rect ? event.clientY - rect.top : 0,
             rect, storageKey: battleMagicOrderStorageKey(), originalNextMagicId: button?.nextElementSibling?.dataset.magicId || null,
@@ -115,7 +115,7 @@
                 startBattleMagicDrag(state, list);
             }, 600);
         }
-        (button || list).setPointerCapture?.(event.pointerId);
+        event.isTrusted && (button || list).setPointerCapture?.(event.pointerId);
     }
 
     function startBattleMagicDrag(state, list) {
@@ -128,7 +128,8 @@
         state.slot = document.createElement("div"); state.slot.className = "battle-preview-drop-slot";
         state.slot.setAttribute("aria-hidden", "true"); state.slot.style.flexBasis = `${state.rect.width}px`;
         state.slot.style.width = `${state.rect.width}px`; state.slot.style.height = `${state.rect.height}px`;
-        list.setPointerCapture(state.pointerId); state.button.replaceWith(state.slot);
+        if(state.trusted)list.setPointerCapture(state.pointerId);
+        state.button.replaceWith(state.slot);
         document.getElementById("battleMainPopup")?.classList.add("battle-magic-dragging");
         state.lastFrameTime = performance.now(); battleMagicDragFrame = window.requestAnimationFrame(autoScrollBattleMagicDrag);
     }
@@ -141,7 +142,7 @@
             if (!state.scrolling && Math.hypot(event.clientX - state.startX, event.clientY - state.startY) >= 8) {
                 window.clearTimeout(state.holdTimer); state.holdTimer = 0;
                 state.scrolling = true;
-                list.setPointerCapture(event.pointerId);
+                event.isTrusted && list.setPointerCapture(event.pointerId);
             }
             if (state.scrolling) {
                 event.preventDefault();
@@ -196,7 +197,7 @@
                 if (event.type === "pointerdown" && event.button !== 0) return;
                 event.preventDefault(); stopBattleMagicScroll(); battleMagicScrollDirection = Number(button.dataset.scrollDirection) || 0;
                 list.scrollLeft += battleMagicScrollDirection * 8;
-                if (event.pointerId !== undefined && button.setPointerCapture) button.setPointerCapture(event.pointerId);
+                if (event.pointerId !== undefined && button.setPointerCapture) event.isTrusted && button.setPointerCapture(event.pointerId);
                 battleMagicScrollFrame = window.requestAnimationFrame(scrollBattleMagicWhileHeld);
             };
             const end = () => stopBattleMagicScroll();
@@ -2594,7 +2595,7 @@ showBattleMessage(
     // =========================
 
     const escaped =
-        Math.random() <
+        (globalThis.RoomMatch?.random(26) ?? Math.random()) <
         BATTLE_ESCAPE_RATE;
 
 
@@ -3901,7 +3902,7 @@ showBattleMessage(
         const randomMonsterId =
             monsterIds[
                 Math.floor(
-                    Math.random() * monsterIds.length
+                    (globalThis.RoomMatch?.random(27) ?? Math.random()) * monsterIds.length
                 )
             ];
 

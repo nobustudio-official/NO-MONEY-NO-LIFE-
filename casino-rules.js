@@ -25,7 +25,7 @@
         return Number.isSafeInteger(stake) && stake >= stakeStep && stake % stakeStep === 0;
     }
 
-    function deal(round, balance, stake, pick, random = Math.random) {
+    function deal(round, balance, stake, pick, random = (globalThis.RoomMatch ? () => globalThis.RoomMatch.random(19) : Math.random)) {
         if (round?.stage !== 'ready' || !validPick(pick) || !validStake(stake) || stake > maxStake(balance)) return null;
         const dice = Array.from({ length: diceCount }, () => 1 + Math.floor(random() * 6));
         return {

@@ -289,6 +289,7 @@
             if (options.room) {
                 stopRemoteAdvance = options.room.watchIntro(count => {
                     if (count <= expectedStep || ['mapLoading','rolling','zooming','transitioning'].includes(stage)) return;
+                    if(!options.room.mine())window.GameSE?.play?.('confirm',{shared:true}).catch(()=>{});
                     applyAdvance(expectedStep);
                 });
             } else if (onlineSync && typeof onlineSync.on === 'function') {

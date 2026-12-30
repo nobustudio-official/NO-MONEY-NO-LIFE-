@@ -301,7 +301,7 @@ function getRandomGoldReward() {
     // 1～100の乱数
 
     const random =
-        Math.random() * 100;
+        (globalThis.RoomMatch?.random(20) ?? Math.random()) * 100;
 
 
     let total =
@@ -531,12 +531,12 @@ function selectBossSquare() {
         });
     }
 
-    const randomIndex = Math.floor(((isInitialBossSelection ? window.RoomMatch?.state?.seed : null) ?? Math.random()) * bossCandidates.length);
+    const randomIndex = Math.floor(((isInitialBossSelection ? window.RoomMatch?.state?.seed : null) ?? (globalThis.RoomMatch?.random(21) ?? Math.random())) * bossCandidates.length);
     const selectedBoss = bossCandidates[randomIndex];
     currentBossSquareId = selectedBoss.id;
     previousBossSquareId = null;
     if (bossDefeatedCount === 1 && !window.OfflineDividends.marketOutcomeAt18?.()) {
-        window.OfflineDividends.setMarketOutcomeAt18(Math.random() < 0.5 ? 'crash' : 'boom');
+        window.OfflineDividends.setMarketOutcomeAt18((globalThis.RoomMatch?.random(22) ?? Math.random()) < 0.5 ? 'crash' : 'boom');
     }
     return Promise.resolve(selectedBoss);
 }
@@ -2765,7 +2765,7 @@ function showGameScreen(
         function pick(rank, count) {
             const candidates = fukubukuroCandidates(rank);
             for (let i = candidates.length - 1; i > 0; i--) {
-                const j = Math.floor(Math.random() * (i + 1));
+                const j = Math.floor((globalThis.RoomMatch?.random(23) ?? Math.random()) * (i + 1));
                 [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
             }
             return candidates.slice(0, count);
@@ -2816,7 +2816,7 @@ function showGameScreen(
                     applyOnlineCanonicalState(response.state,'fukubukuro-stop',true);
                     return response.event;
                 }
-                const rolls=Array.from({length:3},()=>Math.floor(Math.random()*6)+1);
+                const rolls=Array.from({length:3},()=>Math.floor((globalThis.RoomMatch?.random(24) ?? Math.random())*6)+1);
                 const receivedItemIds=rolls.map(face=>event.cards[face-1].id);
                 grantFukubukuroItems(player,receivedItemIds);
                 offlineFukubukuroEvent={...event,status:'result',rolls,receivedItemIds};
@@ -5458,7 +5458,6 @@ function moveDicePlayerToSquare(
     // =========================
 
     closeOnlineDiceMovementView();
-    window.RoomMatch?.travel(path);
 
     diceMovementState.autoMoving =
         true;
@@ -6487,6 +6486,7 @@ async function commitNormalDiceMove(action, player, path, done) {
 
                 arrow.className =
                     "branch-arrow-map dice-movement-arrow";
+                if(room)arrow.dataset.roomSquare=destination.id;
 
                 arrow.setAttribute(
                     "aria-label",
@@ -7585,7 +7585,6 @@ inventoryButton.disabled =
 
     rouletteButton.addEventListener('click', rollCurrentPlayerDice);
     async function rollCurrentPlayerDice(event) {
-        if (room && !room.mine()) return;
         if (window.UndergroundUI?.handleDiceButton()) { event?.stopPropagation(); return; }
         if (window.onlineGame?.isOnline && !isLocalOnlineTurn()) return;
         const player = players[currentPlayer];
@@ -7596,7 +7595,7 @@ inventoryButton.disabled =
         try {
             window.updateEncounterCondition?.();
             if (!sync) {
-                const number = consumeNextDiceAllSix(player) ? 6 : Math.floor(Math.random() * 6) + 1;
+                const number = consumeNextDiceAllSix(player) ? 6 : Math.floor((globalThis.RoomMatch?.random(25) ?? Math.random()) * 6) + 1;
                 showNormalDice(action, player, number);
                 return;
             }
@@ -11369,29 +11368,8 @@ window.Missions?.attach({
 });
 
 
-// The room only supplies decisions. Keep the local animation, path highlights,
-// camera, audio and turn handoff for the active player and every spectator.
+// Each client runs the local board, including its events, audio and handoff.
 if (room) {
-    const screen = gameContainer.querySelector('.game-screen');
-    function clearRoomMovement() {
-        clearDiceMovementArrows();
-        clearDiceReachableClickHandlers();
-        clearReachableHighlights();
-        hideDiceMovementReturnButton();
-        hideDiceMovementCounter();
-        Object.assign(diceMovementState,{active:false,isItemMovement:false,player:null,history:[],startPosition:null,autoMoving:false,totalSteps:0});
-        remainingSteps = 0;
-        window.isSquareMovementInProgress = false;
-    }
-    function restoreTrail(path) {
-        if (!path?.length) return;
-        const player = players[currentPlayer];
-        diceMovementState.history = path.slice();
-        player.position = path.at(-1);
-        remainingSteps = diceMovementState.totalSteps - path.length + 1;
-        renderMap(); renderPlayers(); renderTurn(); refreshShortestPathToBoss();
-        showDiceMovementArrows();
-    }
     function importRoomSave(snapshot) {
         const saved=window.LocalMatchSave.copy(snapshot);
         saved.state.players.forEach((p,i)=>{
@@ -11401,27 +11379,18 @@ if (room) {
         restoreLocalMatch(saved);
         return saved;
     }
-    if(room.state.save) {
+    if(room.state.save){
         importRoomSave(room.state.save);
-        clearRoomMovement();
-        if(room.state.die) players[currentPlayer].position=room.state.trail[0];
         renderMap();renderPlayers();renderTurn();
     }
-    // Keep the local menu reachable during another player's turn.
-    const turnControls = [...screen.children,...otherButton.parentElement.children]
-        .filter(node=>!node.matches('.action-menu,#otherButton,#otherMenuPopup,#soundSettingsPopup'));
-    let turnLocked = false;
-    function lockTurn(locked) {
-        if(locked===turnLocked)return;
-        turnLocked=locked;
-        for(const node of turnControls)node.inert=locked;
-    }
     room.attach({
-        lock:lockTurn,
         capture(phase,details) {
             return window.LocalMatchSave.copy({state:captureLocalMatch(),step:{phase,details}});
         },
-        clear:clearRoomMovement,
+        assets(){
+            otherMenuPopup.style.display='none';
+            showAssetPopup(players[currentPlayer]);
+        },
         six:()=>consumeNextDiceAllSix(players[currentPlayer]),
         start(){beginPlayerTurn(players[currentPlayer]);},
         resumeStep(snapshot){
@@ -11429,108 +11398,18 @@ if (room) {
             renderMap();renderPlayers();renderTurn();
             resumeLocalStep(saved);
         },
-        end(snapshot){
-            lockTurn(false);
+        async handoff(snapshot){
+            while(window.TurnHandoff?.isActive())await new Promise(requestAnimationFrame);
+            window.GameActionInput.reset();
+            window.GameActionInput.watchPanels();
             importRoomSave(snapshot);
-            showGameResult();
-        },
-        itemMotion(move){
-            if(diceMovementState.active&&diceMovementState.isItemMovement)return;
-            Object.assign(diceMovementState,{active:true,isItemMovement:true,player:players[currentPlayer],
-                totalSteps:move.totalSteps,startPosition:move.startPosition});
-            restoreTrail([move.startPosition]);
-            showDiceMovementCounter();
-        },
-        observe(snapshot){
-            const s=snapshot.state;
-            if(diceMovementState.isItemMovement&&!s.movement.active)clearRoomMovement();
-            if(s.movement.active && !s.movement.isItemMovement)return;
-            s.players.forEach((p,i)=>Object.assign(players[i],window.LocalMatchSave.copy(p)));
-            currentBossSquareId=s.boss.squareId;currentBossHP=s.boss.hp;
-            currentBossId=s.boss.id;bossDefeatedCount=s.boss.defeatedCount;
-            for(const [id,a] of Object.entries(ASSET_CONTENTS))a.owner=s.assetOwners[id]??null;
-            renderMap({preserveCamera:true});renderPlayers();renderTurn();refreshShortestPathToBoss();
-        },
-        scene(){
-            const panels=['eventPopup','casinoPresentation','battlePopup','battleMainPopup','monsterChoicePopup',
-                'bossChallengePopup','jobPopup','assetPurchasePopup','shopPopup','magicShopPopup','inventoryPopup',
-                'magicPopup','goldRoulette','itemRoulette','salePopup','assetPopup'];
-            const panel=panels.map(id=>document.getElementById(id)).find(el=>el?.getClientRects().length&&getComputedStyle(el).visibility!=='hidden');
-            if(!panel)return '';
-            const content=panel.querySelector('[data-reward-flow-active=true] #rewardMessage')
-                ||panel.querySelector('.battle-log-text, #eventPopupMessage')||panel;
-            const text=content.innerText.replace(/次へ[▶︎\s]*/g,' ').replace(/\s+/g,' ').trim();
-            return text.slice(0,125);
-        },
-        remoteDice() {
-            let stop;
-            const done = new Promise(resolve => {
-                stop = showDiceRoulette(null, die => {
-                    movePlayer(players[currentPlayer], die);
-                    resolve();
-                }, {remote:true});
-            });
-            return {stop,done};
-        },
-        async follow(path,fast,arrived) {
-            if (!path?.length) return;
-            const history = diceMovementState.history;
-            if (history.length === path.length && history.every((id,i) => id === path[i])) return;
-            const player = players[currentPlayer];
-            clearDiceMovementArrows(); clearDiceReachableClickHandlers(); clearReachableHighlights();
-            if (!history.every((id,i) => id === path[i])) {
-                if (history.length === path.length+1 && history.at(-2) === path.at(-1)) {
-                    await moveOneStep(player,path.at(-1));
-                    restoreTrail(path);
-                    return;
-                }
-                restoreTrail([path[0]]);
-                clearDiceMovementArrows(); clearDiceReachableClickHandlers(); clearReachableHighlights();
-            }
-            for (let i = diceMovementState.history.length; i < path.length; i++) {
-                diceMovementState.history.push(path[i]);
-                remainingSteps = diceMovementState.totalSteps - i;
-                const animation = moveOneStep(player,path[i],fast ? 2 : 1);
-                renderTurn();
-                await animation;
-            }
-            if (!arrived) showDiceMovementArrows();
-        },
-        resume(frame,sync) {
-            const player = players[currentPlayer];
-            const action = window.GameActionInput.begin('dice',currentTurn+':'+currentPlayer);
-            if (!frame.revealed) return showNormalDice(action,player,frame.die,sync);
-            movePlayer(player,frame.die);
-            if (frame.trail.length>1) restoreTrail(frame.trail);
-            if (frame.travel) {
-                clearDiceMovementArrows(); clearDiceReachableClickHandlers(); clearReachableHighlights();
-                moveDicePlayerToSquare(player,frame.travel);
-            }
-        },
-        async handoff(frame,wasOwner) {
-            const idle = async () => {
-                while (window.TurnHandoff?.isActive()) await new Promise(requestAnimationFrame);
-            };
-            await idle();
-            clearRoomMovement();
-            await new Promise(resolve => {
-                const switchTurn = () => {
-                    window.GameActionInput.reset();
-                    window.GameActionInput.watchPanels();
-                    importRoomSave(frame.save);
-                    window.setOnlineTurnState(frame.turn,frame.save.state.currentTurn);
-                    inventoryButton.disabled=false;
-                    rouletteButton.disabled=false;
-                    activeAssetPurchaseView=null;
-                    renderMap({preserveCamera:true});
-                    updateNextPlayerView();
-                    window.MapAreaAudio?.updateForPlayer(players[currentPlayer],{immediate:true});
-                    playPlayerSwitchingSound();
-                    resolve();
-                };
-                if (wasOwner || !window.TurnHandoff?.run(switchTurn)) switchTurn();
-            });
-            await idle();
+            window.setOnlineTurnState(currentPlayer,currentTurn);
+            inventoryButton.disabled=false;
+            rouletteButton.disabled=false;
+            activeAssetPurchaseView=null;
+            renderMap({preserveCamera:true});
+            updateNextPlayerView();
+            window.MapAreaAudio?.updateForPlayer(players[currentPlayer],{immediate:true});
         }
     });
 }

@@ -180,7 +180,7 @@
                     const step = () => { if (!input.isConnected) { stop(); return; } input.value = String(normalize(Number(input.value) + delta)); update(); };
                     const b = btn(label, () => { if (repeated) { repeated = false; return; } step(); }, 'mt-step'); b.disabled = Boolean(remote) || !max;
                     b.setAttribute('aria-label', delta < 0 ? '1000G減らす' : '1000G増やす');
-                    b.onpointerdown = event => { if (event.button !== 0) return; repeated = false; b.setPointerCapture(event.pointerId); delay = setTimeout(() => { repeated = true; step(); repeat = setInterval(step, 55); }, 350); };
+                    b.onpointerdown = event => { if (event.button !== 0) return; repeated = false; if(event.isTrusted)b.setPointerCapture(event.pointerId); delay = setTimeout(() => { repeated = true; step(); repeat = setInterval(step, 55); }, 350); };
                     b.onpointerup = stop; b.onpointercancel = () => { stop(); repeated = false; }; b.onlostpointercapture = stop; return b;
                 };
                 input.oninput = () => { if (!remote) cfg.onSync('amount', targetIndex, type, normalize(input.value)); };

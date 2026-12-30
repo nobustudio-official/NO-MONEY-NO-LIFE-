@@ -75,7 +75,7 @@
     }
     const ownsImmunity = player => (player.inventory || []).some(item => Number(item?.id) === 12 && item.remainingUses > 0);
 
-    function drawPenica(random = Math.random) {
+    function drawPenica(random = (globalThis.RoomMatch ? () => globalThis.RoomMatch.random(15) : Math.random)) {
         let roll = random() * 100;
         for (const [index, weight] of amountWeights.entries()) {
             if (roll < weight) return amounts[index];
@@ -222,7 +222,7 @@
         return Math.max(1000000, firstPlaceAssets * 8 - undergroundAssets * 10);
     }
 
-    function act(state, request, context, random = Math.random) {
+    function act(state, request, context, random = (globalThis.RoomMatch ? () => globalThis.RoomMatch.random(16) : Math.random)) {
         const flow = state.undergroundFlow;
         if (!flow || request.turnKey !== key(state) || request.step !== flow.step || request.stage !== flow.stage) return false;
         const player = state.players[flow.playerIndex];

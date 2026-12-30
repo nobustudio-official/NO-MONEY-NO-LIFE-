@@ -186,8 +186,17 @@
         function volume() {
             return volumeLevel ?? defaultVolume;
         }
+        // When both cues are needed in one frame, finish decoding the earlier
+        // step before starting the arrival cue, even on a cold mobile cache.
+        let stepStarted;
         function playLocal(audio, ...args) {
+            if (root.RoomMatch && audio === sounds.squareArrival && stepStarted) {
+                const before = stepStarted;
+                stepStarted = null;
+                return before.then(() => playLocal(audio, ...args));
+            }
             const playback = playLocalAudio(audio, ...args), voice = voices.get(audio);
+            if (root.RoomMatch && audio === sounds.squarePass) stepStarted = playback.catch(() => {});
             return playback.catch(error => { clearVoice(audio, voice); throw error; });
         }
         async function playLocalAudio(audio, expiresAt = Infinity, { loopEnd = 0, offset = 0 } = {}) {

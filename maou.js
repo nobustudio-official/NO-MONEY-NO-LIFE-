@@ -942,7 +942,7 @@ BOSS_CONTENTS[
             return null;
         }
 
-        const id = ids[Math.floor(Math.random() * ids.length)];
+        const id = ids[Math.floor((globalThis.RoomMatch?.random(28) ?? Math.random()) * ids.length)];
         return MAGIC_CONTENTS[id];
     }
 

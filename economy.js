@@ -22,7 +22,7 @@ function currentMarketExponent() {
     return (window.onlineGame?.isOnline ? window.onlineGame.sync?.state?.marketExponent : window.OfflineDividends?.marketExponent?.()) ?? 0;
 }
 
-function drawMarketSeason(previous = 0, roll = Math.random(), forceNormal = false, excludedKind = null) {
+function drawMarketSeason(previous = 0, roll = (globalThis.RoomMatch?.random(1) ?? Math.random()), forceNormal = false, excludedKind = null) {
     if (forceNormal) return { kind: 'normal', exponent: 0 };
     let kind = roll < 0.2 ? 'boom' : roll < 0.4 ? 'crash' : 'normal';
     // 残った通常価格と反対の変動の抽選比率（60:20）を維持する。
@@ -32,7 +32,7 @@ function drawMarketSeason(previous = 0, roll = Math.random(), forceNormal = fals
     return { kind, exponent: kind === 'normal' ? 0 : previous + (kind === 'boom' ? inflationStep : -1) };
 }
 
-function drawScheduledMarketSeason(previous, completedTurn, random = Math.random, outcomeAt18 = null, firstEventTurn = OUTCOME_MARKET_TURN, excludedKind = null) {
+function drawScheduledMarketSeason(previous, completedTurn, random = (globalThis.RoomMatch ? () => globalThis.RoomMatch.random(2) : Math.random), outcomeAt18 = null, firstEventTurn = OUTCOME_MARKET_TURN, excludedKind = null) {
     const turn = Math.max(0, Math.floor(Number(completedTurn) || 0));
     const first = Math.max(0, Math.floor(Number(firstEventTurn) || 0));
     if (turn === first && ['boom', 'crash'].includes(outcomeAt18)) {
@@ -50,7 +50,7 @@ function resetMarketSeason(state) {
     state.marketPreviousKind = null;
 }
 
-function advanceMarketSeason(state, completedTurn, isFinal, random = Math.random) {
+function advanceMarketSeason(state, completedTurn, isFinal, random = (globalThis.RoomMatch ? () => globalThis.RoomMatch.random(3) : Math.random)) {
     const previousExponent = Number(state.marketExponent) || 0;
     const previousKind = state.marketKind ?? (previousExponent > 0 ? 'boom' : previousExponent < 0 ? 'crash' : 'normal');
     if (isFinal) {

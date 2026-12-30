@@ -1,5 +1,3 @@
-// Only the owner runs local rules. A turn is transferred with its complete
-// checkpoint, not when the piece lands. Other clients only present updates.
 window.RoomMatch = (() => {
     'use strict';
     const code = new URLSearchParams(location.search).get('match');
@@ -9,8 +7,8 @@ window.RoomMatch = (() => {
     const $ = id => document.getElementById(id);
     let key, state, timer, pending = Promise.resolve(), writing = 0, polling = false;
     let view, playing = false, disconnected = false, stopped = false, leaving = false;
-    let showing = false, presented = -1, shownTurn = 0, dieView, handing = false, ending = false;
-    let offset = 0, setup, lastSave, lastScene = '', lastMotion = '', panel, badge, hint, openMenu;
+    let showing = false, shownTurn = 0, handing = false, ending = false;
+    let offset = 0, setup, lastSave, panel, badge, openMenu;
     const now = () => Date.now()+offset;
     const mine = () => state && !stopped && !handing && state.turn===state.me && shownTurn===state.seq;
     const hidden = () => document.hidden || leaving;
@@ -24,7 +22,7 @@ window.RoomMatch = (() => {
         alert(message); location.replace('./online/');
     }
     function lock(){
-        if(view&&!ending)view.lock(!playing||!mine()||disconnected||leaving);
+        input.lock(!playing||!mine()||disconnected||leaving||restoring);
     }
     async function request(body,keepalive=false){
         const controller=new AbortController(), timeout=setTimeout(()=>controller.abort(),9000);
@@ -59,8 +57,8 @@ window.RoomMatch = (() => {
     }
     function schedule(){
         clearTimeout(timer);
-        if(stopped||hidden()||writing||state?.finished)return;
-        timer=setTimeout(poll,disconnected?1500:setup?650:mine()?1750:500);
+        if(stopped||hidden()||writing)return;
+        timer=setTimeout(poll,disconnected?1500:setup?650:mine()?1750:160);
     }
     async function poll(){
         if(polling||writing||hidden()||stopped)return;
@@ -110,8 +108,7 @@ window.RoomMatch = (() => {
         badge.textContent='ルーム';badge.hidden=!state.setup;badge.setAttribute('aria-label','対戦状況と一時離席');
         panel=document.createElement('dialog');panel.id='roomDialog';
         panel.innerHTML='<h2>ルーム '+code+'</h2><div id="roomSeats"></div><p>一時離席しても、同じ端末から「対戦に戻る」で復帰できます。離席中の人の手番では復帰を待ちます。</p><button id="roomContinue">対戦に戻る</button><button id="roomAway">一時離席</button><button id="roomQuit">対戦を終了</button>';
-        hint=document.createElement('div');hint.id='roomScene';hint.hidden=true;
-        document.body.append(badge,panel,hint);
+        document.body.append(badge,panel);
         const update=()=>{
             const absent=state.players.filter((p,i)=>i!==state.me&&(!p.seen||now()-p.seen>16500));
             if(panel.open){
@@ -137,7 +134,7 @@ window.RoomMatch = (() => {
     }
     async function away(lobby=false){
         if(leaving||stopped)return;
-        leaving=true;lock();
+        flush();leaving=true;lock();
         $('roomAway').textContent='保存中…';
         const flushed=await Promise.race([pending.then(()=>true),wait(6500).then(()=>false)]);
         if(!flushed&&!confirm('まだ通信できません。最後に保存できた状態まで戻る場合があります。一時離席しますか？')){
@@ -258,120 +255,153 @@ window.RoomMatch = (() => {
             show();report();
         });
     }
+    const input=window.RoomPlay;
+    let cursor=0, restoring=false, batch=[], flushTimer, drawn=Object.create(null);
+    // Use distinct streams for game decisions. Decorative animation randomness
+    // and device frame rates cannot alter gameplay rolls.
+    function random(stream){
+        if(!state)return Math.random();
+        let v=drawn[stream]??((Math.floor(state.seed*4294967296)^Math.imul(shownTurn+1,0x9e3779b1)^Math.imul(stream,0x85ebca6b))>>>0);
+        v=drawn[stream]=(v+0x6d2b79f5)>>>0;
+        v=Math.imul(v^(v>>>15),v|1);
+        v^=v+Math.imul(v^(v>>>7),v|61);
+        return ((v^(v>>>14))>>>0)/4294967296;
+    }
+    function flush(){
+        clearTimeout(flushTimer);
+        if(batch.length)send('play',{items:batch.splice(0)});
+    }
+    function write(item){
+        if(!mine()||restoring||leaving)return;
+        batch.push(item);cursor++;
+        if(batch.length>=12||!['drag','scroll','input','down'].includes(item.k))flush();
+        else if(batch.length===1)flushTimer=setTimeout(flush,55);
+    }
     function checkpoint(phase,details={}){
-        if(!view||!playing||!mine()||ending||!state.ready)return;
+        if(!view||!playing||!mine()||restoring||ending||!state.ready)return;
         const save=view.capture(phase,details);
         if(!save||save.state.currentPlayer!==state.me)return;
-        if(phase==='ending'){
-            ending=true;panel.close();hint.hidden=true;
-            return send('result',{save}).then(()=>{clearRoom();history.replaceState(null,'','./');});
-        }
         if(phase==='movement'&&save.state.remainingSteps<=0)return;
+        flush();
+        save.cursor=cursor;save.drawn={...drawn};
         lastSave=save;
+        if(phase==='ending'){
+            ending=true;panel.close();
+            return send('result',{save}).then(clearFinished);
+        }
         return send('save',{save});
     }
+    function clearFinished(){
+        clearRoom();
+        history.replaceState(null,'','./');
+    }
     function pass(){
-        if(!mine()||ending)return;
-        const save=view.capture('turn-start',{});
+        if(handing||ending)return;
+        const owner=mine();
+        if(owner)flush();
         handing=true;lock();
-        return send('pass',{save});
+        if(owner){
+            const save=view.capture('turn-start',{});
+            save.cursor=0;save.drawn={};
+            return send('pass',{save});
+        }
+        refresh();
     }
     function watchIntro(apply){
         const id=setInterval(()=>{if(!document.hidden)apply(state.intro);},75);
         return ()=>clearInterval(id);
     }
+    const frameForTurn=()=>state.seq===shownTurn?state:state.previous?.seq===shownTurn?state.previous:null;
     const sync={
-        requestDice:()=>send('roll',{six:view.six()}),
-        revealDice:()=>send('reveal')
+        async requestDice(){
+            const six=view.six();
+            if(mine()&&!restoring){flush();return send('roll',{six});}
+            const seq=shownTurn;
+            while(!stopped&&seq===shownTurn&&frameForTurn()){
+                const n=frameForTurn().rolled||frameForTurn().die;
+                if(n)return {ok:true,result:n};
+                await wait(45);
+            }
+            return {ok:false};
+        },
+        revealDice:()=>mine()&&!restoring?send('reveal'):Promise.resolve({ok:true})
     };
-    function presentScene(){
-        if(!playing||ending||!mine()||!state.ready||leaving||hidden()||writing>1)return;
-        const text=view.scene();
-        if(text===lastScene)return;
-        lastScene=text;
-        send('scene',{text});
-    }
-    async function follow(frame){
-        if(frame.die){
-            if(!dieView)dieView={...view.remoteDice(),roll:frame.die};
-            if(!frame.revealed)return;
-            dieView.stop(frame.die);
-            await dieView.done;
-            await view.follow(frame.travel||frame.trail,!!frame.travel,!!frame.travel);
-        }else{
-            if(dieView){
-                if(frame.land){
-                    dieView.stop(dieView.roll);
-                    await dieView.done;
-                    await view.follow(frame.land,true,true);
-                }else dieView.stop.cancel();
-                dieView=null;
-                view.clear();
-            }
-            if(frame.save&&frame.serial!==lastMotion){
-                lastMotion=frame.serial;
-                if(frame.save.step.phase==='movement'&&frame.save.state.movement.isItemMovement){
-                    const move=frame.save.state.movement;
-                    view.itemMotion(move);
-                    await view.follow(frame.travel||move.history,!!frame.travel,!!frame.travel);
-                }else view.observe(frame.save);
-            }
-        }
-        if(frame.seq!==state.seq)return;
-        hint.hidden=!frame.scene;
-        hint.textContent=frame.scene||'';
+    const endOf=track=>track?track.first+track.items.length:0;
+    function catchUp(){
+        if(stopped)return;
+        stopped=true;
+        location.reload();
     }
     async function refresh(){
-        if(!view||!playing||stopped||showing||ending||hidden()||presented===state.rev)return;
+        if(!view||!playing||stopped||showing||hidden())return;
         showing=true;
         try{
-            const frame=state;
-            presented=frame.rev;
-            if(frame.finished){
-                ending=true;panel.close();hint.hidden=true;
-                clearRoom();history.replaceState(null,'','./');
-                dieView?.stop.cancel();view.clear();
-                view.end(frame.save);
-                return;
-            }
-            if(frame.seq!==shownTurn){
-                hint.hidden=true;
-                dieView?.stop.cancel();dieView=null;lastScene='';
-                await view.handoff(frame,handing);
-                shownTurn=frame.seq;
+            while(!stopped&&!hidden()){
+                const frame=frameForTurn();
+                if(!frame){catchUp();return;}
+                if(state.finished&&!ending){ending=true;clearFinished();}
+                const track=frame.track;
+                if(track&&cursor<track.first){
+                    if(restoring)cursor=track.first;
+                    else{catchUp();return;}
+                }
+                if(!handing&&cursor<endOf(track)){
+                    const action=track.items[cursor-track.first];
+                    cursor++;
+                    const ok=await input.play(action,restoring);
+                    if(!ok&&action.k==='click')console.warn('[対戦] 操作対象を再確認',action.id);
+                    continue;
+                }
+                if(restoring){
+                    restoring=false;
+                    lock();
+                }
+                if(state.seq===shownTurn)break;
+                // The presentation can finish later on a slower device.
+                // Keep its last input alive across the server turn boundary.
+                if(!handing){
+                    const until=performance.now()+12000;
+                    while(!handing&&!stopped&&!hidden()&&performance.now()<until)await wait(50);
+                    if(hidden())break;
+                    if(!handing){catchUp();return;}
+                }
+                const next=state;
+                await view.handoff(next.base||next.save);
+                shownTurn=next.seq;
+                cursor=0;drawn=Object.create(null);
                 handing=false;
-                lock();
-                if(mine())view.start();
+                input.reset();lock();
+                view.start();
             }
-            if(!mine()&&!handing)await follow(frame);
         }catch(error){
-            console.error('[対戦] 同期を再試行します',error);
-            presented=-1;
-            await wait(900);
+            console.error('[対戦] 本編の同期を復元します',error);
+            await wait(800);
+            catchUp();
         }finally{
             showing=false;lock();
-            if(state.rev!==presented&&!stopped&&!ending&&!hidden())queueMicrotask(refresh);
         }
     }
     function begin(){
+        const save=state.save;
+        shownTurn=state.seq;
+        cursor=save?.cursor??0;
+        drawn={...save?.drawn};
         playing=true;
+        restoring=cursor<endOf(state.track);
+        input.enable({owns:mine,write,assets:view.assets});
         lock();
-        if(mine()&&!state.finished){
-            if(state.die)view.resume(state,sync);
-            else if(state.save)view.resumeStep(state.save);
-            else checkpoint('ready');
-        }
+        if(state.finished){ending=true;clearFinished();}
+        if(save)view.resumeStep(save);
+        else if(!restoring)checkpoint('ready');
         refresh();
-        setInterval(presentScene,380);
     }
     return {
-        connect,mine,pass,begin,watchIntro,sync,away,
+        connect,mine,pass,begin,watchIntro,sync,away,random,
         get state(){return state;},
         back:()=>setup?.back(),
         availability:()=>setup?.update(),
         advance:(step,final)=>send('advance',{step,final}),
-        travel:path=>{if(mine())send('travel',{path:path.slice()});},
-        session:{checkpoint,pending(){},cameraChanged(){},snapshot:()=>lastSave,flush:()=>pending,finish:()=>pending},
+        session:{checkpoint,pending(){},cameraChanged(){},snapshot:()=>lastSave,flush:()=>{flush();return pending;},finish:()=>{flush();return pending;}},
         openMenu:()=>openMenu(),
         attach(table){badge.remove();view=table;shownTurn=state.seq;lock();}
     };

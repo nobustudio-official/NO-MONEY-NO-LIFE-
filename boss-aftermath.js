@@ -200,7 +200,7 @@
                         loop = new Audio('sounds/サイコロ.wav'); loop.volume = typeof buttonSound !== 'undefined' ? buttonSound.volume : .7; loop.addEventListener('timeupdate', () => { if (loop && loop.currentTime >= .83) loop.currentTime = 0; }); (window.GameSE ? window.GameSE.playLocal(loop, Infinity, { loopEnd: .83 }) : loop.play()).catch(() => {}); frame = requestAnimationFrame(animate);
                     } else if (rollPhase === 'rolling') {
                         if (loop) { loop.pause(); loop = null; } const stop = new Audio('sounds/サイコロ停止.mp3'); stop.volume = typeof buttonSound !== 'undefined' ? buttonSound.volume : .7; (window.GameSE ? window.GameSE.playLocal(stop) : stop.play()).catch(() => {});
-                        value = 1 + Math.floor(Math.random() * 6); rollPhase = 'stopping'; stopped = performance.now(); button.disabled = true;
+                        value = 1 + Math.floor((globalThis.RoomMatch?.random(11) ?? Math.random()) * 6); rollPhase = 'stopping'; stopped = performance.now(); button.disabled = true;
                     }
                 };
             }

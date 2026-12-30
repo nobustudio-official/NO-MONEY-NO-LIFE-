@@ -1,7 +1,7 @@
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;if(root)root.PonziRules=api;})(typeof window==='undefined'?null:window,function(){
  'use strict';
  const config=Object.freeze({minimumTotalAssetToAppear:500000,maximumInvestmentPerPlayer:200000,minimumCollapseRatio:0.25,maximumCollapseRatio:0.35,investmentUnit:10000,payoutInterval:3,payoutRate:0.3});
- function prepare(state,totalAssetValue=player=>Number(player?.money)||0,random=Math.random){
+ function prepare(state,totalAssetValue=player=>Number(player?.money)||0,random=(globalThis.RoomMatch ? () => globalThis.RoomMatch.random(5) : Math.random)){
   if(!state||!Array.isArray(state.players)||!state.players.length)return;
   const inflationStart=Number(state.marketStartedTurn);
   const appearanceTurn=state.marketKind==='boom'&&['normal','boom'].includes(state.marketPreviousKind)&&inflationStart>0&&Number(state.currentTurn)===inflationStart+1;

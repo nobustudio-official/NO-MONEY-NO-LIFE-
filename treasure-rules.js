@@ -11,7 +11,7 @@
             .map(([id, content]) => ({ category, id: Number(id), content }));
     }
 
-    function drawReward({ boxId, box, bossDefeatedCount, items, powers, magic }, random = Math.random) {
+    function drawReward({ boxId, box, bossDefeatedCount, items, powers, magic }, random = (globalThis.RoomMatch ? () => globalThis.RoomMatch.random(17) : Math.random)) {
         const rank = Number(box.rank);
         const mixedWoodenChest = Number(boxId) === 1 && rank === 1 && bossDefeatedCount >= 2;
         let itemRank = rank;
@@ -28,7 +28,7 @@
         return candidates.length ? candidates[Math.floor(random() * candidates.length)] : null;
     }
 
-    function drawMultipleGet({ itemId, bossDefeatedCount }, random = Math.random) {
+    function drawMultipleGet({ itemId, bossDefeatedCount }, random = (globalThis.RoomMatch ? () => globalThis.RoomMatch.random(18) : Math.random)) {
         const unlock = Number(itemId) === 1 ? 2 : Number(itemId) === 2 ? 5 : null;
         return unlock !== null && Number(bossDefeatedCount) >= unlock && random() < 0.5;
     }

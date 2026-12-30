@@ -592,13 +592,13 @@ function destroyHatatakiHakenItem(targetResult) {
     const target = targetResult.player;
     if (!Array.isArray(target?.inventory)) target.inventory = [];
     if (targetResult.remainingCount === null) {
-        targetResult.remainingCount = Math.min(Math.floor(Math.random() * 6), target.inventory.length);
+        targetResult.remainingCount = Math.min(Math.floor((globalThis.RoomMatch?.random(6) ?? Math.random()) * 6), target.inventory.length);
     }
     if (targetResult.remainingCount <= 0 || !target.inventory.length) {
         targetResult.done = true;
         return { done: true, evaded: true };
     }
-    const removed = target.inventory.splice(Math.floor(Math.random() * target.inventory.length), 1)[0];
+    const removed = target.inventory.splice(Math.floor((globalThis.RoomMatch?.random(7) ?? Math.random()) * target.inventory.length), 1)[0];
     if (removed === undefined) {
         targetResult.done = true;
         return { done: true, evaded: true };
@@ -1020,7 +1020,7 @@ function useWarpToRandom(
             return Number.isFinite(distance) && distance >= 10;
         });
     if (!candidates.length) return { error: '現在地から10マス以上離れた移動先がないため、アイテムは使用できません。' };
-    const randomSquare = candidates[Math.floor(Math.random() * candidates.length)];
+    const randomSquare = candidates[Math.floor((globalThis.RoomMatch?.random(8) ?? Math.random()) * candidates.length)];
 
     if (!randomSquare) {
         return null;
@@ -1080,7 +1080,7 @@ function useWarpAllPlayersRandom(player, selectedIndex = findInventoryItemIndex(
     if (!targets.length || targets.some(target => !target.unaffected && !target.candidates.length)) return null;
     targets.forEach(target => {
         if (target.unaffected) return;
-        target.position = target.candidates[Math.floor(Math.random() * target.candidates.length)].id;
+        target.position = target.candidates[Math.floor((globalThis.RoomMatch?.random(9) ?? Math.random()) * target.candidates.length)].id;
         delete target.candidates;
         if (target.player.jobTurnsRemaining > 0) {
             target.player.jobTurnsRemaining = 0;

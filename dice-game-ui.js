@@ -145,7 +145,7 @@
   async function request(){
    if(requesting||view.closed)return;requesting=true;
    try{
-    const response=sync?await sync.syncRoulette({eventId,type:'multiDice',action:'stop'}):{ok:true,value:Array.from({length:count},()=>forceSix?6:1+Math.floor(Math.random()*6))};
+    const response=sync?await sync.syncRoulette({eventId,type:'multiDice',action:'stop'}):{ok:true,value:Array.from({length:count},()=>forceSix?6:1+Math.floor((globalThis.RoomMatch?.random(13) ?? Math.random())*6))};
     if(view.closed)return;
     if(!response?.ok)throw new Error(response?.error||'サイコロの結果を確認できませんでした。');
     if(sync&&response.state)applyOnlineCanonicalState(response.state,'multi-dice-stop',true);
@@ -188,7 +188,7 @@
   async function stop(){
    if(requesting||view.closed||!startReady)return;requesting=true;
    try{
-    const response=sync?await sync.syncRoulette({eventId,type:'treasureBonus',action:'stop',treasureEventId}):{ok:true,value:[1+Math.floor(Math.random()*6)]};
+    const response=sync?await sync.syncRoulette({eventId,type:'treasureBonus',action:'stop',treasureEventId}):{ok:true,value:[1+Math.floor((globalThis.RoomMatch?.random(14) ?? Math.random())*6)]};
     if(view.closed)return;
     if(!response?.ok)throw new Error(response?.error||'サイコロの出目を確定できませんでした。');
     const values=Array.isArray(response.value)?response.value.map(Number):[Number(response.value)];

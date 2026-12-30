@@ -50,7 +50,7 @@
             state.currentTurn = turn;
             const dividends = pending?.turn === turn ? pending.dividends : players.map((p, playerIndex) => ({ playerIndex, dividend: p.underground ? 0 : calculateAssetDividend(p) }));
             const summary = pending?.turn === turn ? pending.summary : { eventId: `offline:${Date.now()}:${turn}`, completedTurn: turn,
-                stage: 'announcement', startedAt: Date.now(), lastPlaceVoice: Math.random() < 0.1 ? '3-2' : '3-1' };
+                stage: 'announcement', startedAt: Date.now(), lastPlaceVoice: (globalThis.RoomMatch?.random(12) ?? Math.random()) < 0.1 ? '3-2' : '3-1' };
             pending = { turn, dividends, summary };
             let completing = false;
             function render() {

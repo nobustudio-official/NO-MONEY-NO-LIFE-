@@ -16,6 +16,6 @@
         // 最後の一歩が橋を渡る移動である場合に限る。
         return Boolean(bridgeRules?.isBridgeEdge(path[path.length-2],path[path.length-1]));
     }
-    function shouldOccur(random=Math.random){return random()<CHANCE;}
+    function shouldOccur(random=(globalThis.RoomMatch ? () => globalThis.RoomMatch.random(4) : Math.random)){return random()<CHANCE;}
     return Object.freeze({CHANCE,FEE,feeForBossCount,crossedBridge,shouldOccur});
 });

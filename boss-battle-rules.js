@@ -122,7 +122,7 @@
         return true;
     }
 
-    function nextBoss(state, bosses, squares, random = Math.random, regionData = null, regionAt = null) {
+    function nextBoss(state, bosses, squares, random = (globalThis.RoomMatch ? () => globalThis.RoomMatch.random(10) : Math.random), regionData = null, regionAt = null) {
         const ids = Object.keys(bosses).map(Number).filter(id => id !== 9999 && !bosses[id].specialBoss).sort((a, b) => a - b);
         const currentIndex = ids.indexOf(Number(state.currentBossId));
         const nextId = ids[Math.min(currentIndex + 1, ids.length - 1)];
