@@ -1294,9 +1294,9 @@ function lobby(){
  $('count').textContent=g.players.length+' / 6'
  $('list').innerHTML=g.players.map((p,i)=>'<div class="member">'+picture(p)+'<b>'+esc(p.name)+'</b><small>'+(i===g.me?'あなた　':'')+(i===0?'親':(i+1)+'P')+'</small></div>').join('')
  $('start').hidden=g.me!==0
- $('start').textContent=g.players.length===1?'1人で開始する':'対戦を始める'
+ $('start').textContent='キャラ選択へ'
  $('start').disabled=!online||busy
- $('help').textContent=g.me?'親が開始するまでお待ちください':'QRで招待できます。開始後の途中参加はできません'
+ $('help').textContent=g.me?'親がキャラ選択に進むまでお待ちください':'QRで招待できます。キャラ選択に進むと参加を締め切ります'
  invite(g.code)
 }
 function sync(o){
@@ -1371,7 +1371,7 @@ function boot(){
  }
  $('switch').onclick=()=>entry(!joining)
  $('resume').onclick=()=>send('join',{code:read('room'),name:read('name')})
- $('start').onclick=()=>send('start',{native:true})
+ $('start').onclick=()=>send('start',{native:true,setup:true})
  $('leave').onclick=()=>g.me?send('leave'):home()
  document.addEventListener('visibilitychange',wake)
  window.addEventListener('pageshow',e=>{if(e.persisted)wake()})

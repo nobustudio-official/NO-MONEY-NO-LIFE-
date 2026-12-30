@@ -6,7 +6,14 @@
 
     const phone = window.matchMedia('(pointer: coarse) and (max-width: 700px)');
     const portrait = window.matchMedia('(orientation: portrait)');
+    function isLandscape() {
+        const type=window.screen?.orientation?.type;
+        if (type && window.matchMedia('(pointer: coarse)').matches) return type.startsWith('landscape') && !portrait.matches;
+        if (typeof window.orientation === 'number' && window.navigator.maxTouchPoints) return Math.abs(window.orientation)===90 && !portrait.matches;
+        return !portrait.matches;
+    }
     function updateStartAvailability() {
+        if(window.RoomMatch){window.RoomMatch.availability();return;}
         const button = document.getElementById('confirmTurnButton');
         if (!button) return;
         // The keyboard can change viewport proportions without rotating the phone.
@@ -67,5 +74,5 @@
         await lockLandscape();
     }
 
-    window.GameOrientation = Object.freeze({ startLandscapeMode, updateStartAvailability });
+    window.GameOrientation = Object.freeze({ isLandscape, startLandscapeMode, updateStartAvailability });
 })();

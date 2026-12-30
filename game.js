@@ -531,7 +531,7 @@ function selectBossSquare() {
         });
     }
 
-    const randomIndex = Math.floor((window.RoomMatch?.state?.seed ?? Math.random()) * bossCandidates.length);
+    const randomIndex = Math.floor(((isInitialBossSelection ? window.RoomMatch?.state?.seed : null) ?? Math.random()) * bossCandidates.length);
     const selectedBoss = bossCandidates[randomIndex];
     currentBossSquareId = selectedBoss.id;
     previousBossSquareId = null;
@@ -1380,6 +1380,7 @@ function renderTitlePlayerSetup(restoreNames) {
 }
 
 function handleTitleSetupBack(titleBackdrop, target) {
+    if(window.RoomMatch){window.RoomMatch.back();return;}
     const stage = titleBackdrop.dataset.setupStage;
     const step = titleBackdrop.dataset.setupStep;
     if (stage === "turns") {
@@ -1596,6 +1597,68 @@ const characterButtons =
     );
 
 
+bindTitleCharacterChoices(characterButtons);
+
+                        const confirmButton =
+                            document.getElementById(
+                                "confirmPlayers"
+                            );
+
+
+                        confirmButton.addEventListener(
+                            "click",
+                            function () {
+
+                                captureTitlePlayerDraft();
+
+                                const nameInputs =
+                                    document.querySelectorAll(
+                                        ".player-name"
+                                    );
+
+
+                                const players = [];
+                                window.players = players;
+
+                                nameInputs.forEach(
+                                    function (
+                                        input,
+                                        index
+                                    ) {
+
+                           const name =
+                               input.value.trim() ||
+                              `プレイヤー${index + 1}`;
+
+                           players.push(createBoardPlayer(name,
+                               Number(document.querySelectorAll(".player-character-button")[index].dataset.characterId || 1),
+                               input.closest(".player-name-input").querySelector(".cpu-control-toggle")?.value === "cpu" ? "cpu" : "human"));
+                                    }
+                                );
+
+
+                                showTurnSelectScreen(
+                                    players
+                                );
+
+                            }
+                        );
+
+                    }
+                );
+
+            }
+        );
+
+    }
+);
+
+
+/// =========================
+// プレイターン数選択
+// =========================
+
+function bindTitleCharacterChoices(characterButtons,onChange){
 characterButtons.forEach(
     function (button) {
 
@@ -1680,6 +1743,7 @@ characterButtons.forEach(
 
 
                                 // ウィンドウを閉じる
+                                onChange?.(characterId);
                                 characterWindow.remove();
 
                             }
@@ -1714,66 +1778,38 @@ characterButtons.forEach(
 
     }
 );
+}
 
-
-                        const confirmButton =
-                            document.getElementById(
-                                "confirmPlayers"
-                            );
-
-
-                        confirmButton.addEventListener(
-                            "click",
-                            function () {
-
-                                captureTitlePlayerDraft();
-
-                                const nameInputs =
-                                    document.querySelectorAll(
-                                        ".player-name"
-                                    );
-
-
-                                const players = [];
-                                window.players = players;
-
-                                nameInputs.forEach(
-                                    function (
-                                        input,
-                                        index
-                                    ) {
-
-                           const name =
-                               input.value.trim() ||
-                              `プレイヤー${index + 1}`;
-
-                           players.push(createBoardPlayer(name,
-                               Number(document.querySelectorAll(".player-character-button")[index].dataset.characterId || 1),
-                               input.closest(".player-name-input").querySelector(".cpu-control-toggle")?.value === "cpu" ? "cpu" : "human"));
-                                    }
-                                );
-
-
-                                showTurnSelectScreen(
-                                    players
-                                );
-
-                            }
-                        );
-
-                    }
-                );
-
-            }
-        );
-
-    }
-);
-
-
-/// =========================
-// プレイターン数選択
-// =========================
+function renderRoomPlayers(frame,choice,select,confirm) {
+    renderGameTemplate("playerSetupTemplate",document.querySelector(".game-container"));
+    titleScreen.dataset.setupStep = "names";
+    const names = document.getElementById('player-names');
+    names.parentElement.querySelectorAll(':scope > p,.player-count-buttons').forEach(node=>node.remove());
+    const heading = document.createElement('h3');
+    heading.textContent = '自分のキャラを選んでください。';
+    names.append(heading);
+    const rows = document.getElementById('playerNameInputTemplate').content;
+    frame.players.forEach((p,i)=>{
+        const row=rows.firstElementChild.cloneNode(true);
+        const mine=i===frame.me;
+        const id=mine?choice:p.characterId;
+        const character=row.querySelector('button');
+        character.disabled=!mine;
+        character.dataset.playerIndex=i;
+        character.dataset.characterId=id;
+        character.querySelector('img').src=PLAYER_CONTENTS[id].icon;
+        row.querySelector('.player-name-label').textContent=mine?'あなた':p.confirmed?'決定済み':'選択中';
+        row.querySelector('input').value=p.name;
+        row.querySelector('input').readOnly=true;
+        names.append(row);
+        if(mine)bindTitleCharacterChoices([character],select);
+    });
+    const action=document.createElement('div');
+    action.className='player-setup-confirm';
+    action.append(document.getElementById('confirmPlayersButtonTemplate').content.cloneNode(true));
+    titleScreen.querySelector('.title-screen__setup-footer').append(action);
+    document.getElementById('confirmPlayers').onclick=confirm;
+}
 
 function createBoardPlayer(name,characterId,controlType='human') {
     const player = {
@@ -1835,6 +1871,7 @@ function showTurnSelectScreen(
             "confirmTurnButton"
         );
 
+    if(window.RoomMatch)return;
     window.GameOrientation?.updateStartAvailability?.();
 
     confirmTurnButton.addEventListener(
@@ -3492,7 +3529,7 @@ playSharedSE(buttonSound)
     });
 
     otherTitleConfirmYes?.addEventListener("click", function () {
-        if (room) { location.replace("./"); return; }
+        if (room) { room.away(); return; }
         window.location.reload();
     });
 
@@ -6178,7 +6215,6 @@ function setupDiceMovementReturnButton() {
                 diceMovementState.syncViewEventId = createOnlineSyncEventId("movement-view");
                 diceMovementState.syncViewSequence = 0;
             }
-            room?.progress(diceMovementState.history);
             showDiceMovementArrows(true);
 
         };
@@ -6240,14 +6276,9 @@ function finishDiceMovement(
     const serverPath = confirmedPath.length >= 2 ? confirmedPath.map(Number)
         : itemMovement ? [startSquare, startSquare] : [startSquare];
 
-    if (window.RoomMatch) {
-        window.GameActionInput.get('dice')?.setPhase('resolving');
-        window.RoomMatch.arrive(serverPath, fast);
-        return;
-    }
     const resolveSquareEvent = function () {
         window.GameActionInput?.get(itemMovement ? 'item-use' : 'dice')?.setPhase('arrival');
-        localSave?.checkpoint('arrival');
+        localSave?.checkpoint('arrival',{path:serverPath,fast});
         handleSquareEvent(player);
     };
 
@@ -6557,7 +6588,6 @@ await moveOneStep(
     player,
     option
 );
-                if (room && remainingSteps > 0 && diceMovementState.history === history) room.progress(history);
 
 if (!diceMovementState.active || diceMovementState.player !== player || diceMovementState.history !== history || player.position !== option) return;
 
@@ -9957,6 +9987,7 @@ function showTurnStartAnnouncements(player, appliedEffects, expiredItems, bossCo
 // ターン交代のサーバー確定を待ってから、次のターン開始効果を実行する。
 // 手番外クライアントではパッシブ効果などのゲーム状態変更を実行しない。
 function startNextPlayerTurn(player) {
+    if(window.RoomMatch){window.RoomMatch.pass();return;}
     window.GameActionInput?.syncTurn(`${currentTurn}:${currentPlayer}`);
     if (window.onlineGame && window.onlineGame.isOnline && window.onlineGame.sync) {
         if (onlineTurnEndRequestInFlight) return;
@@ -11213,11 +11244,16 @@ function resumeLocalStep(saved) {
         default: localReady();
     }
 }
-if (!room && !window.onlineGame?.isOnline && window.LocalMatchRecovery) {
+if (!window.onlineGame?.isOnline && window.LocalMatchRecovery) {
     if (localResume) restoreLocalMatch(localResume);
     const adapter = { capture: captureLocalMatch, resume: resumeLocalStep };
-    localSave = window.LocalMatchRecovery.attach(adapter, localResume);
-    window.localMatchRuntime = adapter;
+    if(room) {
+        localSave=room.session;
+        window.localMatchSession=localSave;
+    } else {
+        localSave = window.LocalMatchRecovery.attach(adapter, localResume);
+        window.localMatchRuntime = adapter;
+    }
     window.addEventListener('local-action-finished', () => queueMicrotask(() => {
         if (localEnding || diceMovementState.active || window.isSquareMovementInProgress || rouletteButton.disabled || inventoryButton.disabled
             || window.TurnHandoff?.isActive() || activeHatatakiFlow || localMugging || offlineFukubukuroEvent || offlineCasinoFlow
@@ -11302,7 +11338,7 @@ window.CpuController?.attach({
     alive:()=>Boolean(rouletteButton.isConnected)
 });
 
-if (!room) window.Missions?.attach({
+window.Missions?.attach({
     players: () => players, activeIndex: () => currentPlayer, turn: () => currentTurn, bossCount: () => bossDefeatedCount,
     movement: () => {
         if (!diceMovementState.active || diceMovementState.autoMoving || diceMovementState.player !== players[currentPlayer] || diceMovementState.donpiEventId) return null;
@@ -11323,17 +11359,13 @@ if (!room) window.Missions?.attach({
 // camera, audio and turn handoff for the active player and every spectator.
 if (room) {
     const screen = gameContainer.querySelector('.game-screen');
-    for (const id of ['inventoryButton','magicButton','guidebookRequestButton']) {
-        const button = document.getElementById(id);
-        if (button) button.disabled = true;
-    }
     function clearRoomMovement() {
         clearDiceMovementArrows();
         clearDiceReachableClickHandlers();
         clearReachableHighlights();
         hideDiceMovementReturnButton();
         hideDiceMovementCounter();
-        Object.assign(diceMovementState,{active:false,player:null,history:[],startPosition:null,autoMoving:false,totalSteps:0});
+        Object.assign(diceMovementState,{active:false,isItemMovement:false,player:null,history:[],startPosition:null,autoMoving:false,totalSteps:0});
         remainingSteps = 0;
         window.isSquareMovementInProgress = false;
     }
@@ -11346,10 +11378,66 @@ if (room) {
         renderMap(); renderPlayers(); renderTurn(); refreshShortestPathToBoss();
         showDiceMovementArrows();
     }
+    function importRoomSave(snapshot) {
+        const saved=window.LocalMatchSave.copy(snapshot);
+        saved.state.players.forEach((p,i)=>{
+            for(const key of Object.keys(players[i])) delete players[i][key];
+            Object.assign(players[i],p);
+        });
+        restoreLocalMatch(saved);
+        return saved;
+    }
+    if(room.state.save) {
+        importRoomSave(room.state.save);
+        clearRoomMovement();
+        if(room.state.die) players[currentPlayer].position=room.state.trail[0];
+        renderMap();renderPlayers();renderTurn();
+    }
     room.attach({
-        lock(locked) {
-            screen.inert = locked;
-            rouletteButton.disabled = locked;
+        lock(locked) { screen.inert=locked; },
+        capture(phase,details) {
+            return window.LocalMatchSave.copy({state:captureLocalMatch(),step:{phase,details}});
+        },
+        clear:clearRoomMovement,
+        six:()=>consumeNextDiceAllSix(players[currentPlayer]),
+        start(){beginPlayerTurn(players[currentPlayer]);},
+        resumeStep(snapshot){
+            const saved=importRoomSave(snapshot);
+            renderMap();renderPlayers();renderTurn();
+            resumeLocalStep(saved);
+        },
+        end(snapshot){
+            screen.inert=false;
+            importRoomSave(snapshot);
+            showGameResult();
+        },
+        itemMotion(move){
+            if(diceMovementState.active&&diceMovementState.isItemMovement)return;
+            Object.assign(diceMovementState,{active:true,isItemMovement:true,player:players[currentPlayer],
+                totalSteps:move.totalSteps,startPosition:move.startPosition});
+            restoreTrail([move.startPosition]);
+            showDiceMovementCounter();
+        },
+        observe(snapshot){
+            const s=snapshot.state;
+            if(diceMovementState.isItemMovement&&!s.movement.active)clearRoomMovement();
+            if(s.movement.active && !s.movement.isItemMovement)return;
+            s.players.forEach((p,i)=>Object.assign(players[i],window.LocalMatchSave.copy(p)));
+            currentBossSquareId=s.boss.squareId;currentBossHP=s.boss.hp;
+            currentBossId=s.boss.id;bossDefeatedCount=s.boss.defeatedCount;
+            for(const [id,a] of Object.entries(ASSET_CONTENTS))a.owner=s.assetOwners[id]??null;
+            renderMap({preserveCamera:true});renderPlayers();renderTurn();refreshShortestPathToBoss();
+        },
+        scene(){
+            const panels=['eventPopup','casinoPresentation','battlePopup','battleMainPopup','monsterChoicePopup',
+                'bossChallengePopup','jobPopup','assetPurchasePopup','shopPopup','magicShopPopup','inventoryPopup',
+                'magicPopup','goldRoulette','itemRoulette','salePopup','assetPopup'];
+            const panel=panels.map(id=>document.getElementById(id)).find(el=>el?.getClientRects().length&&getComputedStyle(el).visibility!=='hidden');
+            if(!panel)return '';
+            const content=panel.querySelector('[data-reward-flow-active=true] #rewardMessage')
+                ||panel.querySelector('.battle-log-text, #eventPopupMessage')||panel;
+            const text=content.innerText.replace(/次へ[▶︎\s]*/g,' ').replace(/\s+/g,' ').trim();
+            return text.slice(0,125);
         },
         remoteDice() {
             let stop;
@@ -11396,7 +11484,7 @@ if (room) {
                 moveDicePlayerToSquare(player,frame.travel);
             }
         },
-        async handoff(frame) {
+        async handoff(frame,wasOwner) {
             const idle = async () => {
                 while (window.TurnHandoff?.isActive()) await new Promise(requestAnimationFrame);
             };
@@ -11404,15 +11492,20 @@ if (room) {
             clearRoomMovement();
             await new Promise(resolve => {
                 const switchTurn = () => {
-                    frame.players.forEach((p,i) => { players[i].position = p.at; });
-                    window.setOnlineTurnState(frame.turn,Math.floor(frame.seq/players.length)+1);
+                    window.GameActionInput.reset();
+                    window.GameActionInput.watchPanels();
+                    importRoomSave(frame.save);
+                    window.setOnlineTurnState(frame.turn,frame.save.state.currentTurn);
+                    inventoryButton.disabled=false;
+                    rouletteButton.disabled=false;
+                    activeAssetPurchaseView=null;
                     renderMap({preserveCamera:true});
                     updateNextPlayerView();
                     window.MapAreaAudio?.updateForPlayer(players[currentPlayer],{immediate:true});
                     playPlayerSwitchingSound();
                     resolve();
                 };
-                if (!window.TurnHandoff?.run(switchTurn)) switchTurn();
+                if (wasOwner || !window.TurnHandoff?.run(switchTurn)) switchTurn();
             });
             await idle();
         }
@@ -14167,14 +14260,14 @@ async function resumeSavedLocalMatch(saved) {
 }
 window.addEventListener('DOMContentLoaded', () => {
     if (window.RoomMatch) {
-        showGameLoadingScreen();
+        titleScreen.querySelector('.title-screen__actions').hidden=true;
         window.RoomMatch.connect().then(frame => {
             if (!frame) return;
             const heroes = [1,6,4,8,10,9];
             window.players = frame.players.map(p => ({
-                ...createBoardPlayer(p.name,heroes[p.hero]),position:p.at
+                ...createBoardPlayer(p.name,p.characterId??heroes[p.hero]),position:p.at
             }));
-            return startBoardGame(window.players,30);
+            return startBoardGame(window.players,frame.maxTurns);
         });
         return;
     }
