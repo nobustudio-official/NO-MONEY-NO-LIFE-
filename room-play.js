@@ -92,6 +92,8 @@ window.RoomPlay = (() => {
                 y:(area.scrollTop+area.clientHeight/2)/area.scrollHeight,zoom:window.getMapZoomUI?.()});
         }
         if(e.type==='click'){
+            // A slot ignores further taps during its automatic deceleration.
+            if(node.matches('#goldRoulette,#itemRoulette')&&!node.onclick)return;
             record('click',node,position(e,node));
         }else if(e.type==='input'||e.type==='change'){
             if(raw.matches('input,select,textarea'))record(e.type,raw,{v:raw.value.slice(0,80),checked:!!raw.checked});
@@ -133,6 +135,11 @@ window.RoomPlay = (() => {
         const gap=playedAt?Math.min(fast?90:2400,Math.max(0,a.t-previousTime)):0;
         const delay=gap-(performance.now()-playedAt);
         if(delay>0)await wait(delay);
+        if(a.id==='@confirm'&&a.k==='click'){
+            previousTime=a.t;playedAt=performance.now();
+            window.GameSE?.playRoomConfirm(a.path[0]===1).catch(()=>{});
+            return true;
+        }
         const until=performance.now()+(a.k==='scroll'||a.k==='drag'?90:4800);
         let el;
         while(!(el=locate(a))){
@@ -160,5 +167,13 @@ window.RoomPlay = (() => {
         return true;
     }
     function reset(){start=performance.now();previousTime=playedAt=0;down=null;}
-    return {play,reset,enable(api){hooks=api;enabled=true;reset();},lock(value){locked=value;}};
+    // Carry the owner's actual decision to play a tap sound. Audio decoding
+    // can otherwise change whether another effect is still playing.
+    function confirm(advance){
+        if(!enabled)return true;
+        if(!hooks.owns()||locked)return false;
+        hooks.write({k:'click',id:'@confirm',path:[advance?1:0],t:Math.max(0,Math.round(performance.now()-start))});
+        return true;
+    }
+    return {play,reset,confirm,enable(api){hooks=api;enabled=true;reset();},lock(value){locked=value;}};
 })();

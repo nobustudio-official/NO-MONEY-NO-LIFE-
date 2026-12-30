@@ -9,6 +9,42 @@ window.RoomMatch = (() => {
     let view, playing = false, disconnected = false, stopped = false, leaving = false;
     let showing = false, shownTurn = 0, handing = false, ending = false;
     let offset = 0, setup, lastSave, panel, badge, openMenu;
+    const early=new Map();
+    let link,earlyDie=0,earlyIntro=0;
+    function directData(seat,msg){
+        if(stopped||hidden()||!state||!msg)return;
+        if(msg.notify){
+            // Re-read the server for a change of controls, never trust a peer to grant a turn.
+            if(msg.rev>state.rev&&!polling&&!writing)poll();
+            return;
+        }
+        if(seat!==state.turn||state.seq!==msg.seq)return;
+        if(!playing){
+            if(!state.setup&&seat===0&&Number.isInteger(msg.intro)&&msg.intro===state.intro+1)
+                earlyIntro=msg.intro;
+            return;
+        }
+        if(shownTurn!==msg.seq||mine())return;
+        if(Number.isInteger(msg.rolled)&&msg.rolled>0&&msg.rolled<=6)earlyDie=msg.rolled;
+        if(!Array.isArray(msg.items)||!Number.isSafeInteger(msg.first)||msg.items.length>12)return;
+        msg.items.forEach((a,i)=>{
+            const index=msg.first+i;
+            if(index<cursor||index>cursor+120||!a||typeof a.id!=='string'||a.id.length>150||
+                !Number.isFinite(a.t)||!Array.isArray(a.path)||a.path.length>40||
+                a.path.some(k=>!Number.isSafeInteger(k)||k<0||k>6000))return;
+            if(!early.has(index))early.set(index,a);
+        });
+        refresh();
+    }
+    function startLink(){
+        if(!window.RTCPeerConnection||!window.RoomLink||state.players.length<2)return;
+        try{
+            link=window.RoomLink({me:state.me,signal:async data=>{
+                const r=await request({cmd:'link',...data});
+                if(r&&!r.error)accept(r);
+            },onData:directData});
+        }catch{} // The ordered server log is always active.
+    }
     const now = () => Date.now()+offset;
     const mine = () => state && !stopped && !handing && state.turn===state.me && shownTurn===state.seq;
     const hidden = () => document.hidden || leaving;
@@ -18,7 +54,7 @@ window.RoomMatch = (() => {
     function title(){stopped=true;location.replace('./');}
     function lost(message){
         if(stopped)return;
-        stopped=true; clearTimeout(timer); clearRoom(); panel?.close();
+        stopped=true;link?.close();clearTimeout(timer); clearRoom(); panel?.close();
         alert(message); location.replace('./online/');
     }
     function lock(){
@@ -46,6 +82,7 @@ window.RoomMatch = (() => {
             if(state.closed){lost('親が対戦を終了しました。');return;}
             if(!state.started){stopped=true;location.replace('./online/?room='+code);return;}
             if(!state.setup&&setup)setup.finish();
+            link?.update(state);
         }
         offset=data.now-Date.now();
         setup?.update();
@@ -58,12 +95,12 @@ window.RoomMatch = (() => {
     function schedule(){
         clearTimeout(timer);
         if(stopped||hidden()||writing)return;
-        timer=setTimeout(poll,disconnected?1500:setup?650:mine()?1750:160);
+        timer=setTimeout(poll,disconnected?850:30);
     }
     async function poll(){
         if(polling||writing||hidden()||stopped)return;
         polling=true;
-        try{accept(await request({cmd:'look',rev:state?.rev}));}
+        try{accept(await request({cmd:'look',rev:state?.rev,wait:!!state}));}
         catch{offline();}
         finally{polling=false;schedule();}
     }
@@ -89,6 +126,9 @@ window.RoomMatch = (() => {
                         return {ok:false};
                     }
                     accept(data);
+                    if(cmd==='roll')link?.send({seq,rolled:data.die});
+                    if(cmd==='advance')link?.send({seq,intro:data.intro});
+                    if(['pass','begin','quit','lobby'].includes(cmd))link?.send({notify:true,rev:data.rev});
                     return {ok:true,result:data.die};
                 }catch(error){
                     offline();
@@ -152,6 +192,7 @@ window.RoomMatch = (() => {
         if(stopped)return;
         shownTurn=state.seq;
         menu();
+        startLink();
         function wake(){
             clearTimeout(timer);
             if(hidden()){
@@ -267,29 +308,38 @@ window.RoomMatch = (() => {
         v^=v+Math.imul(v^(v>>>7),v|61);
         return ((v^(v>>>14))>>>0)/4294967296;
     }
-    function flush(){
+    function takeInputs(){
         clearTimeout(flushTimer);
-        if(batch.length)send('play',{items:batch.splice(0)});
+        if(!batch.length)return {};
+        const items=batch.splice(0);
+        link?.send({seq:shownTurn,first:cursor-items.length,items});
+        return {items};
+    }
+    function flush(){
+        if(batch.length)send('play',takeInputs());
     }
     function write(item){
         if(!mine()||restoring||leaving)return;
         batch.push(item);cursor++;
-        if(batch.length>=12||!['drag','scroll','input','down'].includes(item.k))flush();
-        else if(batch.length===1)flushTimer=setTimeout(flush,55);
+        if(batch.length>=12)flush();
+        else if(!['drag','scroll','input','down'].includes(item.k)){
+            clearTimeout(flushTimer);
+            flushTimer=setTimeout(flush,0);
+        }else if(batch.length===1)flushTimer=setTimeout(flush,55);
     }
     function checkpoint(phase,details={}){
         if(!view||!playing||!mine()||restoring||ending||!state.ready)return;
         const save=view.capture(phase,details);
         if(!save||save.state.currentPlayer!==state.me)return;
         if(phase==='movement'&&save.state.remainingSteps<=0)return;
-        flush();
+        const inputs=takeInputs();
         save.cursor=cursor;save.drawn={...drawn};
         lastSave=save;
         if(phase==='ending'){
             ending=true;panel.close();
-            return send('result',{save}).then(clearFinished);
+            return send('result',{save,...inputs}).then(clearFinished);
         }
-        return send('save',{save});
+        return send('save',{save,...inputs});
     }
     function clearFinished(){
         clearRoom();
@@ -298,33 +348,33 @@ window.RoomMatch = (() => {
     function pass(){
         if(handing||ending)return;
         const owner=mine();
-        if(owner)flush();
+        const inputs=owner?takeInputs():{};
         handing=true;lock();
         if(owner){
             const save=view.capture('turn-start',{});
             save.cursor=0;save.drawn={};
-            return send('pass',{save});
+            return send('pass',{save,...inputs});
         }
         refresh();
     }
     function watchIntro(apply){
-        const id=setInterval(()=>{if(!document.hidden)apply(state.intro);},75);
+        const id=setInterval(()=>{if(!document.hidden)apply(Math.max(earlyIntro,state.intro));},32);
         return ()=>clearInterval(id);
     }
     const frameForTurn=()=>state.seq===shownTurn?state:state.previous?.seq===shownTurn?state.previous:null;
     const sync={
         async requestDice(){
             const six=view.six();
-            if(mine()&&!restoring){flush();return send('roll',{six});}
+            if(mine()&&!restoring)return send('roll',{six,...takeInputs()});
             const seq=shownTurn;
             while(!stopped&&seq===shownTurn&&frameForTurn()){
-                const n=frameForTurn().rolled||frameForTurn().die;
+                const n=frameForTurn().rolled||frameForTurn().die||earlyDie;
                 if(n)return {ok:true,result:n};
-                await wait(45);
+                await wait(16);
             }
             return {ok:false};
         },
-        revealDice:()=>mine()&&!restoring?send('reveal'):Promise.resolve({ok:true})
+        revealDice:()=>mine()&&!restoring?send('reveal',takeInputs()):Promise.resolve({ok:true})
     };
     const endOf=track=>track?track.first+track.items.length:0;
     function catchUp(){
@@ -345,8 +395,9 @@ window.RoomMatch = (() => {
                     if(restoring)cursor=track.first;
                     else{catchUp();return;}
                 }
-                if(!handing&&cursor<endOf(track)){
-                    const action=track.items[cursor-track.first];
+                if(!handing&&(cursor<endOf(track)||early.has(cursor))){
+                    const action=cursor<endOf(track)?track.items[cursor-track.first]:early.get(cursor);
+                    early.delete(cursor);
                     cursor++;
                     const ok=await input.play(action,restoring);
                     if(!ok&&action.k==='click')console.warn('[対戦] 操作対象を再確認',action.id);
@@ -368,7 +419,7 @@ window.RoomMatch = (() => {
                 const next=state;
                 await view.handoff(next.base||next.save);
                 shownTurn=next.seq;
-                cursor=0;drawn=Object.create(null);
+                cursor=0;drawn=Object.create(null);early.clear();earlyDie=0;
                 handing=false;
                 input.reset();lock();
                 view.start();
@@ -398,6 +449,7 @@ window.RoomMatch = (() => {
     return {
         connect,mine,pass,begin,watchIntro,sync,away,random,
         get state(){return state;},
+        connected:seat=>!!link?.ready(seat),
         back:()=>setup?.back(),
         availability:()=>setup?.update(),
         advance:(step,final)=>send('advance',{step,final}),

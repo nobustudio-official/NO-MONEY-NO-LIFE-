@@ -1313,7 +1313,7 @@ function sync(o){
 }
 function schedule(ms){
  clearTimeout(watchTimer)
- if(g&&!g.started&&!document.hidden)watchTimer=setTimeout(()=>send('poll'),ms??(!online?1700:1100))
+ if(g&&!g.started&&!document.hidden)watchTimer=setTimeout(()=>send('poll'),ms??(!online?900:35))
 }
 function home(){
  g=null;online=false;clearTimeout(watchTimer)
@@ -1329,7 +1329,7 @@ async function send(op,extra={}){
  if(!poll){busy=true;clearTimeout(watchTimer);$('go').disabled=$('resume').disabled=$('start').disabled=true}
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8500)
  try{
-   const res=await fetch(server+'/room',{credentials:'omit',method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key,action:op,code:g?.code,rev:away&&poll?undefined:g?.rev,...extra}),signal:controller.signal})
+   const res=await fetch(server+'/room',{credentials:'omit',method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key,action:op,wait:poll,code:g?.code,rev:away&&poll?undefined:g?.rev,...extra}),signal:controller.signal})
    const o=await res.json()
    if(poll&&(g!==snapshot||busy||document.hidden))return
    if(!res.ok){

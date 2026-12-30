@@ -199,9 +199,11 @@
             if (root.RoomMatch && audio === sounds.squarePass) stepStarted = playback.catch(() => {});
             return playback.catch(error => { clearVoice(audio, voice); throw error; });
         }
-        async function playLocalAudio(audio, expiresAt = Infinity, { loopEnd = 0, offset = 0 } = {}) {
+        async function playLocalAudio(audio, expiresAt = Infinity, { loopEnd = 0, offset = 0 } = {}, roomCue = false) {
             if (!audio) return;
-            if (isConfirmSound(audio) && hasOtherSEPlaying(audio)) return;
+            if (!roomCue && isConfirmSound(audio)) {
+                if (hasOtherSEPlaying(audio) || root.RoomPlay?.confirm(audio === sounds.textAdvance) === false) return;
+            }
             stop(audio);
             const generation = generations.get(audio);
             const voice = trackVoice(audio, 'loading');
@@ -337,7 +339,8 @@
             if (tuneMobile) root.document.addEventListener('touchend', unlock, { capture: true, passive: true });
             root.document.addEventListener('keydown', unlock, { capture: true });
         }
-        return { voiceActivity, play, playAndWait, waitForEnd, playShared, playLocal, stop, stopSound, attach, receive, unlock, setVolume, trackGain };
+        const playRoomConfirm = advance => playLocalAudio(advance ? sounds.textAdvance : sounds.confirm, Infinity, {}, true);
+        return { voiceActivity, playRoomConfirm, play, playAndWait, waitForEnd, playShared, playLocal, stop, stopSound, attach, receive, unlock, setVolume, trackGain };
     }
     return { soundIds, create };
 });
