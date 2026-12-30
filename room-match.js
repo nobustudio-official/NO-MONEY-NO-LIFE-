@@ -206,6 +206,7 @@ window.RoomMatch = (() => {
         window.addEventListener('online',wake);
         window.addEventListener('offline',offline);
         if(state.setup)await configure();
+        badge.remove();
         if(!stopped)return state;
     }
     function configure(){
@@ -455,6 +456,6 @@ window.RoomMatch = (() => {
         advance:(step,final)=>send('advance',{step,final}),
         session:{checkpoint,pending(){},cameraChanged(){},snapshot:()=>lastSave,flush:()=>{flush();return pending;},finish:()=>{flush();return pending;}},
         openMenu:()=>openMenu(),
-        attach(table){badge.remove();view=table;shownTurn=state.seq;lock();}
+        attach(table){view=table;shownTurn=state.seq;lock();}
     };
 })();
