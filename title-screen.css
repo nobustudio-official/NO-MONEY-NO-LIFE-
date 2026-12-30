@@ -1091,7 +1091,7 @@ body:has(#roomMenu) #player-names .player-character-button:disabled {opacity:.68
 body:has(#roomMenu) #player-names .player-name-input {flex:0 0 96px}
 
 
-body:has(.game-screen) #roomMenu {left:max(6px,env(safe-area-inset-left));transform:none;max-width:88px;padding:7px 10px}
+
 @media(orientation:landscape) and (max-height:610px) {
   body:has(#roomMenu) .title-screen.is-setup[data-setup-stage="turns"] .orientation-guide__icon {display:none}
   body:has(#roomMenu) .title-screen.is-setup .orientation-guide {margin-top:3px}
@@ -1099,7 +1099,4 @@ body:has(.game-screen) #roomMenu {left:max(6px,env(safe-area-inset-left));transf
   body:has(#roomMenu) .title-screen.is-setup .turn-input-area {margin:3px auto}
   body:has(#roomMenu) .title-screen.is-setup .turn-input-value label {display:none}
   body:has(#roomMenu) .title-screen.is-setup .turn-select-scroll>p:first-child {display:none}
-}
-body:has(:is(#shopPopup,#magicShopPopup,#assetPurchasePopup,#powerShopPopup)[style*="display: block"],:is(#shopPopup,#magicShopPopup,#assetPurchasePopup,#powerShopPopup)[style*="display: flex"]) #roomMenu {
-    left:62%; bottom:auto; top:26%; transform:translate(-50%,-50%);
 }

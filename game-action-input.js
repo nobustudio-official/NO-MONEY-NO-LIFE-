@@ -18,7 +18,9 @@
     function update() {
         const locked = Boolean(active || openPanel());
         for (const button of document.querySelectorAll(starts)) {
-            if (locked) button.setAttribute('aria-disabled', 'true');
+            const roomMenu = window.RoomMatch && button.id === 'otherButton'
+                && (active?.phase === 'move' || active?.kind === 'item-use' || window.diceMovementState?.active);
+            if (locked && !roomMenu) button.setAttribute('aria-disabled', 'true');
             else button.removeAttribute('aria-disabled');
         }
     }
@@ -92,6 +94,10 @@
     function guard(event) {
         const target = event.target;
         if (!target.closest || target.closest('.online-recovery-panel, [data-map-camera], #otherTitleConfirm')) return;
+        if (window.RoomMatch) {
+            if (target.closest('#roomDialog')) return;
+            if (window.diceMovementState?.active && target.closest('#otherButton, #otherTitleButton, #otherMenuCloseButton')) return;
+        }
         if (window.Missions?.allowsInput(target)) return;
         const panel = openPanel();
         const backgroundButton = menuBehindOverlay(event);

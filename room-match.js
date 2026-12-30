@@ -10,7 +10,7 @@ window.RoomMatch = (() => {
     let key, state, timer, pending = Promise.resolve(), writing = 0, polling = false;
     let view, playing = false, disconnected = false, stopped = false, leaving = false;
     let showing = false, presented = -1, shownTurn = 0, dieView, handing = false, ending = false;
-    let offset = 0, setup, lastSave, lastScene = '', lastMotion = '', panel, badge, hint;
+    let offset = 0, setup, lastSave, lastScene = '', lastMotion = '', panel, badge, hint, openMenu;
     const now = () => Date.now()+offset;
     const mine = () => state && !stopped && !handing && state.turn===state.me && shownTurn===state.seq;
     const hidden = () => document.hidden || leaving;
@@ -56,7 +56,6 @@ window.RoomMatch = (() => {
     function offline(){
         disconnected=true;
         lock(); setup?.update();
-        if(badge)badge.textContent='再接続中…';
     }
     function schedule(){
         clearTimeout(timer);
@@ -108,16 +107,15 @@ window.RoomMatch = (() => {
     async function pollSetup(){accept(await request({cmd:'look'}));}
     function menu(){
         badge=document.createElement('button');badge.id='roomMenu';badge.type='button';
-        badge.textContent='対戦中';badge.setAttribute('aria-label','対戦状況と一時離席');
+        badge.textContent='ルーム';badge.hidden=!state.setup;badge.setAttribute('aria-label','対戦状況と一時離席');
         panel=document.createElement('dialog');panel.id='roomDialog';
         panel.innerHTML='<h2>ルーム '+code+'</h2><div id="roomSeats"></div><p>一時離席しても、同じ端末から「対戦に戻る」で復帰できます。離席中の人の手番では復帰を待ちます。</p><button id="roomContinue">対戦に戻る</button><button id="roomAway">一時離席</button><button id="roomQuit">対戦を終了</button>';
         hint=document.createElement('div');hint.id='roomScene';hint.hidden=true;
         document.body.append(badge,panel,hint);
         const update=()=>{
             const absent=state.players.filter((p,i)=>i!==state.me&&(!p.seen||now()-p.seen>16500));
-            const waiting=absent.includes(state.players[state.turn]);
-            badge.textContent=state.setup?'ルーム':disconnected?'再接続中…':waiting?'復帰待ち':absent.length?'離席中 '+absent.length:'対戦中';
             if(panel.open){
+                panel.querySelector('h2').textContent='ルーム '+code+(disconnected?'　再接続中…':'');
                 $('roomSeats').replaceChildren(...state.players.map((p,i)=>{
                     const row=document.createElement('div');
                     row.textContent=p.name+(i===state.me?'（あなた）':'')+'　'+(absent.includes(p)?'離席中':state.turn===i&&!state.setup?'手番':'参加中');
@@ -126,7 +124,9 @@ window.RoomMatch = (() => {
             }
         };
         setInterval(update,850);update();
-        badge.onclick=()=>{panel.showModal();update();};
+        openMenu=()=>{if(!ending&&!stopped){panel.showModal();update();}};
+        badge.onclick=openMenu;
+        panel.addEventListener('close',()=>{if(playing)$('otherButton')?.focus({preventScroll:true});});
         $('roomContinue').onclick=()=>panel.close();
         $('roomAway').onclick=()=>away(true);
         $('roomQuit').hidden=state.me!==0;
@@ -138,10 +138,10 @@ window.RoomMatch = (() => {
     async function away(lobby=false){
         if(leaving||stopped)return;
         leaving=true;lock();
-        if(badge)badge.textContent='保存中…';
+        $('roomAway').textContent='保存中…';
         const flushed=await Promise.race([pending.then(()=>true),wait(6500).then(()=>false)]);
         if(!flushed&&!confirm('まだ通信できません。最後に保存できた状態まで戻る場合があります。一時離席しますか？')){
-            leaving=false;lock();schedule();return;
+            leaving=false;$('roomAway').textContent='一時離席';lock();schedule();return;
         }
         if(flushed)await Promise.race([request({cmd:'away'},true).catch(()=>{}),wait(1800)]);
         stopped=true;
@@ -243,7 +243,7 @@ window.RoomMatch = (() => {
             setup={report,update,back(){
                 if(confirmed){confirmed=false;show();report();}
                 else if(host)send('lobby');
-                else panel.showModal();
+                else openMenu();
             },finish(){
                 clearInterval(beat);clearInterval(tick);
                 window.removeEventListener('resize',onChange);
@@ -263,7 +263,7 @@ window.RoomMatch = (() => {
         const save=view.capture(phase,details);
         if(!save||save.state.currentPlayer!==state.me)return;
         if(phase==='ending'){
-            ending=true;badge.hidden=true;hint.hidden=true;
+            ending=true;panel.close();hint.hidden=true;
             return send('result',{save}).then(()=>{clearRoom();history.replaceState(null,'','./');});
         }
         if(phase==='movement'&&save.state.remainingSteps<=0)return;
@@ -328,7 +328,7 @@ window.RoomMatch = (() => {
             const frame=state;
             presented=frame.rev;
             if(frame.finished){
-                ending=true;badge.hidden=hint.hidden=true;
+                ending=true;panel.close();hint.hidden=true;
                 clearRoom();history.replaceState(null,'','./');
                 dieView?.stop.cancel();view.clear();
                 view.end(frame.save);
@@ -372,6 +372,7 @@ window.RoomMatch = (() => {
         advance:(step,final)=>send('advance',{step,final}),
         travel:path=>{if(mine())send('travel',{path:path.slice()});},
         session:{checkpoint,pending(){},cameraChanged(){},snapshot:()=>lastSave,flush:()=>pending,finish:()=>pending},
-        attach(table){view=table;shownTurn=state.seq;lock();}
+        openMenu:()=>openMenu(),
+        attach(table){badge.remove();view=table;shownTurn=state.seq;lock();}
     };
 })();

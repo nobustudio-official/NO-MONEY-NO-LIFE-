@@ -3437,6 +3437,11 @@ playSharedSE(buttonSound)
 
                 if (otherMenuPopup) {
                     window.positionOtherMenuPopup();
+                    if (room) {
+                        const moving = diceMovementState.active;
+                        otherAssetButton.disabled = moving || !room.mine();
+                        otherSoundButton.disabled = moving;
+                    }
                     otherMenuPopup.style.display = "block";
                 }
                 syncOnlineScreenView("other-menu", players[currentPlayer]);
@@ -3515,7 +3520,16 @@ playSharedSE(buttonSound)
 
     }
 
+    if (room) {
+        otherTitleButton.textContent = '対戦メニュー';
+        otherTitleButton.setAttribute('aria-haspopup','dialog');
+    }
     otherTitleButton?.addEventListener("click", function () {
+        if (room) {
+            otherMenuPopup.style.display = 'none';
+            room.openMenu();
+            return;
+        }
         if (!otherTitleConfirm) return;
         otherTitleConfirm.hidden = false;
         window.positionOtherMenuPopup();
@@ -3529,7 +3543,7 @@ playSharedSE(buttonSound)
     });
 
     otherTitleConfirmYes?.addEventListener("click", function () {
-        if (room) { room.away(); return; }
+        if (room) return;
         window.location.reload();
     });
 
@@ -11393,8 +11407,17 @@ if (room) {
         if(room.state.die) players[currentPlayer].position=room.state.trail[0];
         renderMap();renderPlayers();renderTurn();
     }
+    // Keep the local menu reachable during another player's turn.
+    const turnControls = [...screen.children,...otherButton.parentElement.children]
+        .filter(node=>!node.matches('.action-menu,#otherButton,#otherMenuPopup,#soundSettingsPopup'));
+    let turnLocked = false;
+    function lockTurn(locked) {
+        if(locked===turnLocked)return;
+        turnLocked=locked;
+        for(const node of turnControls)node.inert=locked;
+    }
     room.attach({
-        lock(locked) { screen.inert=locked; },
+        lock:lockTurn,
         capture(phase,details) {
             return window.LocalMatchSave.copy({state:captureLocalMatch(),step:{phase,details}});
         },
@@ -11407,7 +11430,7 @@ if (room) {
             resumeLocalStep(saved);
         },
         end(snapshot){
-            screen.inert=false;
+            lockTurn(false);
             importRoomSave(snapshot);
             showGameResult();
         },
