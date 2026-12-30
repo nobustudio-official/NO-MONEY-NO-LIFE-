@@ -1448,6 +1448,7 @@ function boot(){
  window.addEventListener('online',wake)
  window.addEventListener('offline',wake)
  entry(!!room)
+ $('name').disabled=$('go').disabled=$('switch').disabled=false
  if(room&&room===read('room'))send('join',{code:room,name:read('name')})
  setInterval(tick,44)
 }

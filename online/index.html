@@ -105,11 +105,11 @@ header button,footer button,#zoom button{pointer-events:auto;width:auto}
       <div class="eyebrow" id="intro">通信テスト版　◆　1〜6人</div>
       <h2 id="entryTitle">オンライン対戦</h2>
       <label for="name">プレイヤー名</label>
-      <input required id="name" autocomplete="nickname" maxlength="10" placeholder="名前を入力" enterkeyhint="done">
+      <input required id="name" disabled autocomplete="nickname" maxlength="10" placeholder="名前を入力" enterkeyhint="done">
       <div id="inviteField" hidden><label for="room">ルーム番号</label>
       <input id="room" inputmode="numeric" placeholder="6桁の番号" pattern="[0-9]{6}" maxlength="6"></div>
-      <button class="gold" id="go">ルームを作る</button>
-      <button type="button" id="switch">番号で参加する</button>
+      <button class="gold" id="go" disabled>準備中…</button>
+      <button type="button" id="switch" disabled>番号で参加する</button>
       <button type="button" id="resume" hidden></button>
       <a id="mainTitle" href="../">本編のタイトルに戻る</a>
     </form>
@@ -136,5 +136,5 @@ header button,footer button,#zoom button{pointer-events:auto;width:auto}
 </main>
 <dialog id="logs"><div class="box"><h2>移動履歴</h2><div id="records"></div><button id="close">マップに戻る</button></div></dialog>
 <div id="toast" role="alert" hidden></div>
-<script src="./board.js?v=61512e2d9f01"></script>
+<script src="./board.js?v=efe63f7d109a"></script>
 </body></html>
