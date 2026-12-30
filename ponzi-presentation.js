@@ -159,7 +159,10 @@
    if(receiving&&next.ponzi.payout?.settled===true&&next.ponzi.payout.amounts.some(amount=>Number(amount)>0)&&!s.payoutSoundPlayed){s.payoutSoundPlayed=true;window.GameSE?.play?.('moneyDisplay',{shared:true}).catch(error=>console.warn('[SE] 配当の取得音を再生できません:',error));}
   }catch(error){s.busy=false;alert(error.message||'イベント操作を確定できませんでした。');render();}
  }
- function open(state,options){if(state?.players?.[state.activePlayerIndex]?.underground||window.PonziRules?.skipAction?.(state)){close(false);return;}mount();if(session&&!session.observer)return;const p=state.ponzi;session={state,observer:false,submit:options.submit,sync:options.sync,done:options.done,busy:false,line:0,stage:p.phase==='thanks'&&p.investmentNotice?'invested':p.phase==='payout'?'report':['ending','thanks','departed','refunded'].includes(p.phase)?p.phase:p.round===0&&state.activePlayerIndex===0?'intro':'greeting'};render();}
+ function open(state,options){if(state?.players?.[state.activePlayerIndex]?.underground||window.PonziRules?.skipAction?.(state)){close(false);return;}mount();if(session&&!session.observer)return;const p=state.ponzi;
+  const payoutShown=window.RoomMatch && p.phase==='payout' && !p.payout?.failed && (options.resumeStage==='payout'||p.payout?.settled===true);
+  const offerShown=p.phase==='choices' && options.resumeStage==='offer';
+  session={state,observer:false,submit:options.submit,sync:options.sync,done:options.done,busy:false,line:0,stage:offerShown?'offer':payoutShown?'payout':p.phase==='thanks'&&p.investmentNotice?'invested':p.phase==='payout'?'report':['ending','thanks','departed','refunded'].includes(p.phase)?p.phase:p.round===0&&state.activePlayerIndex===0?'intro':'greeting'};render();}
  function observe(state, data) {
   if(state?.players?.[state.activePlayerIndex]?.underground||window.PonziRules?.skipAction?.(state)){close(false);return;}
   if (session && !session.observer) return;

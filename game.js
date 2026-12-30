@@ -10119,7 +10119,7 @@ function startNextPlayerTurn(player) {
 let offlinePonzi = null;
 let ponziCameraPendingKey = null;
 let ponziUndergroundSkip = null;
-window.startPonziTurn = function (player, done) {
+window.startPonziTurn = function (player, done, resumeStage) {
     const rules = window.PonziRules;
     const presentation = window.PonziPresentation;
     if (!rules || !presentation || window.gameOpeningComplete === false || player !== players[currentPlayer]) return false;
@@ -10180,7 +10180,7 @@ window.startPonziTurn = function (player, done) {
         return true;
     }
     if (!rules.pending(state)) return false;
-    if (!sync) localSave?.checkpoint('ponzi');
+    if (!sync) localSave?.checkpoint('ponzi', window.RoomMatch ? { resumeStage } : {});
     const playerIndex = players.indexOf(player);
     if (playerIndex < 0) return false;
     const cameraKey = `${state.currentTurn}:${playerIndex}`;
@@ -10193,6 +10193,7 @@ window.startPonziTurn = function (player, done) {
         ponziCameraPendingKey = null;
         if (player !== players[currentPlayer] || (sync && sync.state?.activePlayerIndex !== playerIndex)) return;
         presentation.open(state, {
+        resumeStage: window.RoomMatch ? resumeStage : undefined,
         async submit(action, amount) {
             if (sync) {
                 const response = await sync.actPonzi(action, amount, createOnlineSyncEventId("ponzi"));
@@ -10201,7 +10202,10 @@ window.startPonziTurn = function (player, done) {
             }
             const error = rules.act(state, action, amount);
             if (error) throw new Error(error);
-            localSave?.checkpoint('ponzi');
+            // The saved input cursor already includes the report/continue tap.
+            // Restore its resulting screen, so that the next tap has the same target.
+            const screen = action === 'receive' ? 'payout' : action === 'continue' ? 'offer' : undefined;
+            localSave?.checkpoint('ponzi', window.RoomMatch ? { resumeStage: screen } : {});
             renderTurn();
             renderPlayers();
             return state;
@@ -11308,7 +11312,7 @@ function resumeLocalStep(saved) {
             if (offlineSpecialReward?.status === 'complete' && !offlineGuidebookState().guidebook?.view && !offlineImmunityExpiry) beginPlayerTurn(player);
             else renderGuidebook(guidebookState());
             break;
-        case 'ponzi': if (!window.startPonziTurn(player, () => beginPlayerTurn(player))) beginPlayerTurn(player); break;
+        case 'ponzi': if (!window.startPonziTurn(player, () => beginPlayerTurn(player), details.resumeStage)) beginPlayerTurn(player); break;
         case 'casino': showCasinoEvent(player); break;
         case 'fukubukuro': showFukubukuroEvent(player, offlineFukubukuroEvent); break;
         case 'hatataki': renderHatatakiFlow(); break;
