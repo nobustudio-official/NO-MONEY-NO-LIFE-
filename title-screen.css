@@ -243,7 +243,6 @@
 
 .capital-lobby::before,
 .capital-lobby::after,
-.capital-lobby.is-setup .capital-party__cast,
 .capital-lobby.is-setup .title-screen__actions,
 .title-screen__action-frame:has(#startButton[hidden]) ~ #titleSurveyLink,
 .title-screen__action-frame:has(#titleModeMenu[hidden]) ~ #backToTitleButton,
@@ -280,7 +279,7 @@
 .capital-party .game-title span { color: #ffd276; }
 
 .capital-lobby .capital-party .game-subtitle {
-    margin: clamp(12px, 2vh, 20px) 0 clamp(14px, 5svh, 52px);
+    margin: clamp(12px, 2vh, 20px) 0 0;
     padding: 5px 0;
     color: #ffebad;
     background: linear-gradient(90deg, transparent, #0b2543ee 17% 83%, transparent);
@@ -288,41 +287,6 @@
     text-shadow: 0 1px 3px #041329;
     letter-spacing: .08em;
     white-space: nowrap;
-}
-
-.capital-party__cast {
-    position: relative;
-    width: min(100%, 88svh);
-    height: min(56cqw, 48svh);
-    margin: 0 auto;
-}
-
-.capital-party__cast img {
-    position: absolute;
-    width: 32%;
-    height: 46%;
-    top: 0;
-    left: 50%;
-    transform: translateX(-50%);
-    object-fit: contain;
-    object-position: bottom;
-    filter: drop-shadow(0 5px 3px #240e0799);
-}
-
-/* Back row, then the two gaps, with the warrior in front. */
-.capital-party__cast img:nth-child(4) { left: 19%; }
-.capital-party__cast img:nth-child(6) { left: 81%; }
-.capital-party__cast img:is(:nth-child(2), :nth-child(3)) {
-    z-index: 1;
-    top: 24%;
-    height: 49%;
-}
-.capital-party__cast img:nth-child(2) { left: 34%; }
-.capital-party__cast img:nth-child(3) { left: 66%; }
-.capital-party__cast img:first-child {
-    z-index: 2;
-    top: 48%;
-    height: 52%;
 }
 
 .title-screen__actions {
@@ -410,17 +374,12 @@
         width: min(100%, 470px);
         align-items: start;
         grid-template-rows: auto 212px;
-        gap: clamp(18px, 4.2svh, 38px);
-        padding-top: clamp(0px, calc(14svh - 66px), 85px);
+        gap: clamp(40px, 13svh, 130px);
     }
-    .capital-lobby .capital-party .game-subtitle {
-        margin-bottom: clamp(20px, 4svh, 42px);
-    }
-    .capital-party__cast { height: min(56cqw, 25svh); width: min(100%, 46svh); }
 }
 
 @media (max-height: 430px) {
-    .capital-lobby .capital-party .game-subtitle { margin-block: 10px 14px; }
+    .capital-lobby .capital-party .game-subtitle { margin-block: 10px 0; }
     .title-screen__action-frame { padding: 16px; }
     .title-screen__mode-menu { gap: 10px; }
 }
