@@ -531,7 +531,7 @@ function selectBossSquare() {
         });
     }
 
-    const randomIndex = Math.floor(Math.random() * bossCandidates.length);
+    const randomIndex = Math.floor((window.RoomMatch?.state?.seed ?? Math.random()) * bossCandidates.length);
     const selectedBoss = bossCandidates[randomIndex];
     currentBossSquareId = selectedBoss.id;
     previousBossSquareId = null;
@@ -1747,47 +1747,9 @@ characterButtons.forEach(
                                input.value.trim() ||
                               `プレイヤー${index + 1}`;
 
-  players.push({
-    name: name,
-    controlType: input.closest(".player-name-input").querySelector(".cpu-control-toggle")?.value === "cpu" ? "cpu" : "human",
-    money: 100000,
-    magicPower: 1000,
-    bossDamage: 0,
-    position: 139,   
-    characterId:
-    Number(
-        document.querySelectorAll(
-            ".player-character-button"
-        )[index].dataset.characterId || 1
-    ),
-    inventory: [],
-    assets: [],
-    magic: [1],
-    undergroundForemanSetCompleted: false,
-
-    // バイト関連
-    jobTurnsRemaining: 0,
-    jobReward: 0
-});
-
-// =========================
-// 初期アイテム
-// =========================
-
-players[index].inventory = [1];
-
-
-// =========================
-// 初期パッシブアイテム
-// =========================
-
-addItems(
-    players[index], 
-    [],
-    1
-);
-
-
+                           players.push(createBoardPlayer(name,
+                               Number(document.querySelectorAll(".player-character-button")[index].dataset.characterId || 1),
+                               input.closest(".player-name-input").querySelector(".cpu-control-toggle")?.value === "cpu" ? "cpu" : "human"));
                                     }
                                 );
 
@@ -1812,6 +1774,16 @@ addItems(
 /// =========================
 // プレイターン数選択
 // =========================
+
+function createBoardPlayer(name,characterId,controlType='human') {
+    const player = {
+        name, characterId, controlType, money:100000, magicPower:1000, bossDamage:0,
+        position:139, inventory:[1], assets:[], magic:[1], undergroundForemanSetCompleted:false,
+        jobTurnsRemaining:0, jobReward:0
+    };
+    addItems(player, [], 1);
+    return player;
+}
 
 function showTurnSelectScreen(
     players
@@ -1913,9 +1885,15 @@ function showTurnSelectScreen(
 // ゲーム開始
 // =========================
 
-gameStarted = true;
-window.OfflineDividends.reset(players);
-const lightweightOpening = window.mobileOpeningLightweight === true && (window.mobileRuntimeTuning === true || window.matchMedia?.('(pointer: coarse)').matches);
+            startBoardGame(players,maxTurns);
+    });
+}
+
+function startBoardGame(players,maxTurns) {
+    const room = window.RoomMatch;
+    gameStarted = true;
+    window.OfflineDividends.reset(players);
+    const lightweightOpening = window.mobileOpeningLightweight === true && (window.mobileRuntimeTuning === true || window.matchMedia?.('(pointer: coarse)').matches);
 
 
 // =========================
@@ -1929,7 +1907,7 @@ showGameLoadingScreen();
 // マップデータを読み込む
 // =========================
 
-Promise.resolve(!window.onlineGame?.isOnline ? window.LocalMatchRecovery?.discard() : null)
+return Promise.resolve(!room && !window.onlineGame?.isOnline ? window.LocalMatchRecovery?.discard() : null)
     .then(() => loadMapData())
     .then(function () {
 
@@ -1963,7 +1941,10 @@ Promise.resolve(!window.onlineGame?.isOnline ? window.LocalMatchRecovery?.discar
         // =========================
 
         startSound.currentTime = 0;
-        (window.GameSE ? window.GameSE.playLocal(startSound) : startSound.play());
+        if (!room?.state.ready) {
+            (window.GameSE ? window.GameSE.playLocal(startSound) : startSound.play())
+                ?.catch(error => console.warn('開始音を再生できませんでした', error));
+        }
 
 
         // =========================
@@ -1981,32 +1962,36 @@ Promise.resolve(!window.onlineGame?.isOnline ? window.LocalMatchRecovery?.discar
     .then(function () {
         // Map assets are ready before the game screen and opening scene are shown.
         window.gameOpeningComplete = false;
-        showGameScreen(players, maxTurns);
+        if (room) room.state.players.forEach((entry,index) => { players[index].position = entry.at; });
+        showGameScreen(players, maxTurns, null, room);
         const isOnline = Boolean(window.onlineGame && window.onlineGame.isOnline);
         const square = window.mapData.find(function (entry) { return Number(entry.id) === Number(currentBossSquareId); });
         const canAdvance = function () {
+            if (room) return room.state.me === 0;
             if (!isOnline) return true;
             const sync = window.onlineGame?.sync?.state;
             const active = sync?.players?.[sync.activePlayerIndex];
             const localId = window.onlineGame.playerId || window.onlineGame.socket?.id;
             return Boolean(active && localId && active.id === localId);
         };
-        return window.BossOpening.show({ boss:BOSS_CONTENTS[currentBossId], square,
+        const opening = { room, boss:BOSS_CONTENTS[currentBossId], square,
             squares:window.mapData, regionData:window.MapRegionData, overview:window.MapOverviewRasterData,
             lightweight:lightweightOpening,
             syncKey:isOnline ? `start:${currentBossId}:${currentBossSquareId}` : '', canAdvance,
             onComplete:function () {
                 // 開始案内の間はBGMを流さず、最初のプレイヤー操作へ移る時点で開始する。
                 window.gameOpeningComplete = true;
-                const activeIndex = Number(window.onlineGame?.sync?.state?.activePlayerIndex ?? 0);
+                const activeIndex = room ? window.getCurrentPlayerIndex() : Number(window.onlineGame?.sync?.state?.activePlayerIndex ?? 0);
                 const activePlayer = players[activeIndex] || players[0];
                 window.centerCurrentPlayerOnMap?.("auto");
                 window.MapAreaAudio?.updateForPlayer(activePlayer, { immediate:true });
                 if (!window.MapAreaAudio) setupAdventureBGM();
-                if (window.GameSE) window.GameSE.play('playerSwitch');
+                if (window.GameSE) window.GameSE.play('playerSwitch')?.catch(error => console.warn('手番交代音を再生できませんでした', error));
                 else playPlayerSwitchingSound();
-                window.startPonziTurn?.(activePlayer);
-            } });
+                if (room) room.begin(); else window.startPonziTurn?.(activePlayer);
+            } };
+        if (room?.state.ready) return opening.onComplete();
+        return window.BossOpening.show(opening);
     })
     .catch(function (error) {
 
@@ -2020,23 +2005,15 @@ Promise.resolve(!window.onlineGame?.isOnline ? window.LocalMatchRecovery?.discar
             "ゲームの読み込みに失敗しました。\n" +
             "ページを再読み込みして、もう一度お試しください。"
         );
-
     });
-            
-        }
-    );
-
 }
 
-
-// =========================
 // ゲーム画面
-// =========================
-
 function showGameScreen(
     players,
     maxTurns,
-    localResume = null
+    localResume = null,
+    room = null
 ) {
     let localSave = null;
     let localMugging = null;
@@ -2069,10 +2046,10 @@ function showGameScreen(
     // ターン管理
     // =========================
 
-    let currentPlayer = 0;
+    let currentPlayer = room?.state.turn ?? 0;
     let avatarCameraFocus;
     let remainingSteps = 0;
-    let currentTurn = 1;
+    let currentTurn = room ? Math.floor(room.state.seq / players.length) + 1 : 1;
     let offlineGuidebook = null;
     let offlineSecondGuidebook = null;
     let secondGuidebookWithdrawalsSeen = 0;
@@ -3515,6 +3492,7 @@ playSharedSE(buttonSound)
     });
 
     otherTitleConfirmYes?.addEventListener("click", function () {
+        if (room) { location.replace("./"); return; }
         window.location.reload();
     });
 
@@ -5429,6 +5407,7 @@ function moveDicePlayerToSquare(
     // =========================
 
     closeOnlineDiceMovementView();
+    window.RoomMatch?.travel(path);
 
     diceMovementState.autoMoving =
         true;
@@ -6199,6 +6178,7 @@ function setupDiceMovementReturnButton() {
                 diceMovementState.syncViewEventId = createOnlineSyncEventId("movement-view");
                 diceMovementState.syncViewSequence = 0;
             }
+            room?.progress(diceMovementState.history);
             showDiceMovementArrows(true);
 
         };
@@ -6223,6 +6203,7 @@ function finishDiceMovement(
         ? diceMovementState.history.slice()
         : [];
     const itemMovement = Boolean(diceMovementState.isItemMovement);
+    const fast = diceMovementState.autoMoving;
 
     if (!itemMovement) closeOnlineDiceMovementView();
 
@@ -6259,6 +6240,11 @@ function finishDiceMovement(
     const serverPath = confirmedPath.length >= 2 ? confirmedPath.map(Number)
         : itemMovement ? [startSquare, startSquare] : [startSquare];
 
+    if (window.RoomMatch) {
+        window.GameActionInput.get('dice')?.setPhase('resolving');
+        window.RoomMatch.arrive(serverPath, fast);
+        return;
+    }
     const resolveSquareEvent = function () {
         window.GameActionInput?.get(itemMovement ? 'item-use' : 'dice')?.setPhase('arrival');
         localSave?.checkpoint('arrival');
@@ -6571,6 +6557,7 @@ await moveOneStep(
     player,
     option
 );
+                if (room && remainingSteps > 0 && diceMovementState.history === history) room.progress(history);
 
 if (!diceMovementState.active || diceMovementState.player !== player || diceMovementState.history !== history || player.position !== option) return;
 
@@ -7554,13 +7541,14 @@ inventoryButton.disabled =
 
     rouletteButton.addEventListener('click', rollCurrentPlayerDice);
     async function rollCurrentPlayerDice(event) {
+        if (room && !room.mine()) return;
         if (window.UndergroundUI?.handleDiceButton()) { event?.stopPropagation(); return; }
         if (window.onlineGame?.isOnline && !isLocalOnlineTurn()) return;
         const player = players[currentPlayer];
         if (!player || rouletteButton.disabled || window.TurnHandoff?.isActive()) return;
         const action = window.GameActionInput.begin('dice', `${currentTurn}:${currentPlayer}`);
         if (!action) return;
-        const sync = window.onlineGame?.isOnline ? window.onlineGame.sync : null;
+        const sync = room?.sync || (window.onlineGame?.isOnline ? window.onlineGame.sync : null);
         try {
             window.updateEncounterCondition?.();
             if (!sync) {
@@ -9622,7 +9610,7 @@ function presentBridgeMugging(player,event,online,handoffReady=false){
 function playPlayerSwitchingSound() {
 
     if (window.GameSE) {
-        window.GameSE.play('playerSwitch');
+        window.GameSE.play('playerSwitch')?.catch(error => console.warn('手番交代音を再生できませんでした', error));
         return;
     }
 
@@ -11225,7 +11213,7 @@ function resumeLocalStep(saved) {
         default: localReady();
     }
 }
-if (!window.onlineGame?.isOnline && window.LocalMatchRecovery) {
+if (!room && !window.onlineGame?.isOnline && window.LocalMatchRecovery) {
     if (localResume) restoreLocalMatch(localResume);
     const adapter = { capture: captureLocalMatch, resume: resumeLocalStep };
     localSave = window.LocalMatchRecovery.attach(adapter, localResume);
@@ -11314,7 +11302,7 @@ window.CpuController?.attach({
     alive:()=>Boolean(rouletteButton.isConnected)
 });
 
-window.Missions?.attach({
+if (!room) window.Missions?.attach({
     players: () => players, activeIndex: () => currentPlayer, turn: () => currentTurn, bossCount: () => bossDefeatedCount,
     movement: () => {
         if (!diceMovementState.active || diceMovementState.autoMoving || diceMovementState.player !== players[currentPlayer] || diceMovementState.donpiEventId) return null;
@@ -11330,6 +11318,106 @@ window.Missions?.attach({
     update: player => { updatePlayerStatusUI(player); renderPlayers(); }
 });
 
+
+// The room only supplies decisions. Keep the local animation, path highlights,
+// camera, audio and turn handoff for the active player and every spectator.
+if (room) {
+    const screen = gameContainer.querySelector('.game-screen');
+    for (const id of ['inventoryButton','magicButton','guidebookRequestButton']) {
+        const button = document.getElementById(id);
+        if (button) button.disabled = true;
+    }
+    function clearRoomMovement() {
+        clearDiceMovementArrows();
+        clearDiceReachableClickHandlers();
+        clearReachableHighlights();
+        hideDiceMovementReturnButton();
+        hideDiceMovementCounter();
+        Object.assign(diceMovementState,{active:false,player:null,history:[],startPosition:null,autoMoving:false,totalSteps:0});
+        remainingSteps = 0;
+        window.isSquareMovementInProgress = false;
+    }
+    function restoreTrail(path) {
+        if (!path?.length) return;
+        const player = players[currentPlayer];
+        diceMovementState.history = path.slice();
+        player.position = path.at(-1);
+        remainingSteps = diceMovementState.totalSteps - path.length + 1;
+        renderMap(); renderPlayers(); renderTurn(); refreshShortestPathToBoss();
+        showDiceMovementArrows();
+    }
+    room.attach({
+        lock(locked) {
+            screen.inert = locked;
+            rouletteButton.disabled = locked;
+        },
+        remoteDice() {
+            let stop;
+            const done = new Promise(resolve => {
+                stop = showDiceRoulette(null, die => {
+                    movePlayer(players[currentPlayer], die);
+                    resolve();
+                }, {remote:true});
+            });
+            return {stop,done};
+        },
+        async follow(path,fast,arrived) {
+            if (!path?.length) return;
+            const history = diceMovementState.history;
+            if (history.length === path.length && history.every((id,i) => id === path[i])) return;
+            const player = players[currentPlayer];
+            clearDiceMovementArrows(); clearDiceReachableClickHandlers(); clearReachableHighlights();
+            if (!history.every((id,i) => id === path[i])) {
+                if (history.length === path.length+1 && history.at(-2) === path.at(-1)) {
+                    await moveOneStep(player,path.at(-1));
+                    restoreTrail(path);
+                    return;
+                }
+                restoreTrail([path[0]]);
+                clearDiceMovementArrows(); clearDiceReachableClickHandlers(); clearReachableHighlights();
+            }
+            for (let i = diceMovementState.history.length; i < path.length; i++) {
+                diceMovementState.history.push(path[i]);
+                remainingSteps = diceMovementState.totalSteps - i;
+                const animation = moveOneStep(player,path[i],fast ? 2 : 1);
+                renderTurn();
+                await animation;
+            }
+            if (!arrived) showDiceMovementArrows();
+        },
+        resume(frame,sync) {
+            const player = players[currentPlayer];
+            const action = window.GameActionInput.begin('dice',currentTurn+':'+currentPlayer);
+            if (!frame.revealed) return showNormalDice(action,player,frame.die,sync);
+            movePlayer(player,frame.die);
+            if (frame.trail.length>1) restoreTrail(frame.trail);
+            if (frame.travel) {
+                clearDiceMovementArrows(); clearDiceReachableClickHandlers(); clearReachableHighlights();
+                moveDicePlayerToSquare(player,frame.travel);
+            }
+        },
+        async handoff(frame) {
+            const idle = async () => {
+                while (window.TurnHandoff?.isActive()) await new Promise(requestAnimationFrame);
+            };
+            await idle();
+            clearRoomMovement();
+            await new Promise(resolve => {
+                const switchTurn = () => {
+                    frame.players.forEach((p,i) => { players[i].position = p.at; });
+                    window.setOnlineTurnState(frame.turn,Math.floor(frame.seq/players.length)+1);
+                    renderMap({preserveCamera:true});
+                    updateNextPlayerView();
+                    window.MapAreaAudio?.updateForPlayer(players[currentPlayer],{immediate:true});
+                    playPlayerSwitchingSound();
+                    resolve();
+                };
+                if (!window.TurnHandoff?.run(switchTurn)) switchTurn();
+            });
+            await idle();
+        }
+    });
+}
 
 const mapViewContext = {
     players: () => players, activeIndex: () => currentPlayer, bossId: () => currentBossSquareId,
@@ -11923,6 +12011,7 @@ function showMultiDiceRoulette(diceCount, callback, itemId, forceSix = false) {
 let gameStarted = false;
 
 window.addEventListener("beforeunload", function (event) {
+    if (window.RoomMatch) return;
 
     if (!gameStarted) {
         return;
@@ -14077,5 +14166,17 @@ async function resumeSavedLocalMatch(saved) {
     await showGameScreen(window.players, saved.state.maxTurns, saved);
 }
 window.addEventListener('DOMContentLoaded', () => {
+    if (window.RoomMatch) {
+        showGameLoadingScreen();
+        window.RoomMatch.connect().then(frame => {
+            if (!frame) return;
+            const heroes = [1,6,4,8,10,9];
+            window.players = frame.players.map(p => ({
+                ...createBoardPlayer(p.name,heroes[p.hero]),position:p.at
+            }));
+            return startBoardGame(window.players,30);
+        });
+        return;
+    }
     window.localMatchRecoveryReady = window.LocalMatchRecovery?.boot(resumeSavedLocalMatch);
 }, { once: true });

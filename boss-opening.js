@@ -286,7 +286,12 @@
                 }
             }
             let finishCurrentRoll = null;
-            if (onlineSync && typeof onlineSync.on === 'function') {
+            if (options.room) {
+                stopRemoteAdvance = options.room.watchIntro(count => {
+                    if (count <= expectedStep || ['mapLoading','rolling','zooming','transitioning'].includes(stage)) return;
+                    applyAdvance(expectedStep);
+                });
+            } else if (onlineSync && typeof onlineSync.on === 'function') {
                 stopRemoteAdvance = onlineSync.on('boss-opening:advance', event => {
                     if (event?.sequenceKey === sequenceKey) applyAdvance(Number(event.step));
                 });
@@ -297,6 +302,12 @@
                 if (stage === 'rolling' && !isNext) return;
                 // Stopping the next-boss roulette is an action, not a page turn.
                 if (!(stage === 'rolling' && isNext)) window.GameSE?.play?.('confirm', { shared: true }).catch(error => console.warn('[SE] 画面送り音を再生できません:', error));
+                if (options.room) {
+                    if (requestPending || stage === 'zooming') return;
+                    requestPending = true;
+                    options.room.advance(expectedStep,stage==='finalGuide');
+                    return;
+                }
                 if (onlineSync) {
                     if (requestPending) return;
                     requestPending = true;
