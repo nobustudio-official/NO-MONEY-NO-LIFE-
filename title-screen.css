@@ -354,8 +354,7 @@
     transition: filter .15s ease, transform .15s ease;
 }
 
-.title-screen #startButton,
-.title-screen #localGameButton {
+.title-screen #startButton {
     font-size: 18px;
     color: #442607;
     border: 2px solid #ffefae;
