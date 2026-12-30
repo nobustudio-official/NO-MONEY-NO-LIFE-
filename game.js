@@ -3739,8 +3739,10 @@ node.addEventListener("contextmenu", function (event) {
     event.preventDefault();
     // タッチ長押し時にOS標準メニューが先に出ても、独自の判定を優先する。
     if (event.pointerType === "touch" || event.sourceCapabilities?.firesTouchEvents || touchPointerActive) return;
+    if(room&&event.isTrusted)window.RoomPlay.detail(node,false);
     showSquareDetailForNode();
 });
+if(room)node.addEventListener('room-long-press',()=>showSquareDetailForNode('long-press'));
 
 let longPressTimer = 0;
 let longPressTriggered = false;
@@ -3781,6 +3783,7 @@ node.addEventListener("pointerdown", function (event) {
         if (!touchPointerActive || window.isSquareMovementInProgress) return;
         longPressTriggered = true;
         suppressNextMapClick = true;
+        if(room)window.RoomPlay.detail(node,true);
         showSquareDetailForNode('long-press');
     }, 600);
 });
@@ -7599,6 +7602,23 @@ inventoryButton.disabled =
                 showNormalDice(action, player, number);
                 return;
             }
+            if (room) {
+                action.setPhase('dice');
+                const spin = window.DiceGameUI.pendingSingle();
+                try {
+                    const response = await sync.requestDice(action.turnKey);
+                    if (!response?.ok) throw new Error('サイコロを振れませんでした。');
+                    if (!action.isCurrent()) { spin.cancel(); return; }
+                    const number = Number(response.result);
+                    // The stop click is recorded in the room journal. Both
+                    // devices advance on the same animation, with no second RPC.
+                    if (await spin.resolve(number) && action.isCurrent()) {
+                        action.setPhase('resolving');
+                        movePlayer(player, number);
+                    }
+                } catch (error) { spin.cancel(); throw error; }
+                return;
+            }
             const response = await sync.requestDice(action.turnKey);
             if (!action.isCurrent()) return;
             if (!response?.ok) throw new Error(response?.error || 'サイコロを振れませんでした。');
@@ -7756,6 +7776,17 @@ function startVerticalSlot(roulette, output, items) {
 }
 
 
+// A resumed phone can suspend audio without delivering "ended". Keep the
+// room on the stop cue's one-second timeline even if that happens.
+function playRoomSlotStop(done) {
+    roulettestopSound.pause();
+    roulettestopSound.currentTime = 0;
+    roulettestopSound.onended = null;
+    (window.GameSE ? window.GameSE.playLocal(roulettestopSound) : roulettestopSound.play())
+        .catch(error => console.warn('[SE] ルーレット停止音',error));
+    setTimeout(done, 1000);
+}
+
 function showGoldRoulette(
     reward,
     callback
@@ -7890,18 +7921,22 @@ rouletteSound.addEventListener(
                 if (slotAnimationFinished && stopSoundFinished) finishGoldRoulette();
             }
 
-            roulettestopSound.pause();
-            roulettestopSound.currentTime = 0;
-            roulettestopSound.onended = function () {
-                roulettestopSound.onended = null;
-                stopSoundFinished = true;
-                finishWhenReady();
-            };
-            (window.GameSE ? window.GameSE.playLocal(roulettestopSound) : roulettestopSound.play()).catch(function (error) {
-                console.error("ルーレット停止SEの再生に失敗しました:", error);
-                stopSoundFinished = true;
-                finishWhenReady();
-            });
+            if (window.RoomMatch) {
+                playRoomSlotStop(() => { stopSoundFinished = true; finishWhenReady(); });
+            } else {
+                roulettestopSound.pause();
+                roulettestopSound.currentTime = 0;
+                roulettestopSound.onended = function () {
+                    roulettestopSound.onended = null;
+                    stopSoundFinished = true;
+                    finishWhenReady();
+                };
+                (window.GameSE ? window.GameSE.playLocal(roulettestopSound) : roulettestopSound.play()).catch(function (error) {
+                    console.error("ルーレット停止SEの再生に失敗しました:", error);
+                    stopSoundFinished = true;
+                    finishWhenReady();
+                });
+            }
 
             slot.stop(`${formatG(awardedGold)}G`, function () {
                 roulette.classList.remove("spinning");
@@ -8227,37 +8262,40 @@ rouletteSound.addEventListener(
     // クリック直後に決定音を再生
     // =========================
 
-    roulettestopSound.pause();
-    roulettestopSound.currentTime = 0;
-    roulettestopSound.onended = null;
+    if (window.RoomMatch) {
+        playRoomSlotStop(() => { stopSoundFinished = true; finishWhenReady(); });
+    } else {
+        roulettestopSound.pause();
+        roulettestopSound.currentTime = 0;
+        roulettestopSound.onended = null;
 
-    roulettestopSound.onended =
-        function () {
+        roulettestopSound.onended =
+            function () {
 
-            roulettestopSound.onended = null;
+                roulettestopSound.onended = null;
 
-            stopSoundFinished = true;
+                stopSoundFinished = true;
 
-            finishWhenReady();
+                finishWhenReady();
 
-        };
+            };
 
-    (window.GameSE ? window.GameSE.playLocal(roulettestopSound) : roulettestopSound.play())
-        .catch(function (error) {
+        (window.GameSE ? window.GameSE.playLocal(roulettestopSound) : roulettestopSound.play())
+            .catch(function (error) {
 
-            console.error(
-                "ルーレット停止SEの再生に失敗しました:",
-                error
-            );
+                console.error(
+                    "ルーレット停止SEの再生に失敗しました:",
+                    error
+                );
 
-            roulettestopSound.onended = null;
+                roulettestopSound.onended = null;
 
-            stopSoundFinished = true;
+                stopSoundFinished = true;
 
-            finishWhenReady();
+                finishWhenReady();
 
-        });
-
+            });
+    }
 
     // =========================
     // 最終結果へ減速して停止
@@ -10485,7 +10523,7 @@ function finishTurn(
     player, handoffReady = false
 ) {
 
-    localSave?.checkpoint('finish-turn');
+    if (!room || !handoffReady) localSave?.checkpoint('finish-turn');
     const localOwnsTurn = !(window.onlineGame && window.onlineGame.isOnline)
         || (isLocalOnlineTurn() && player && window.onlineGame.socket
             && String(player.id) === String((window.onlineGame.playerId || window.onlineGame.socket.id)));
@@ -10542,7 +10580,24 @@ function finishTurn(
     const guidebook = offlineGuidebookState();
     if (guidebook.guidebook?.view) return;
     if (!handoffReady && window.TurnHandoff) {
-        window.TurnHandoff.run(() => finishTurn(player, true));
+        const started = window.TurnHandoff.run(() => finishTurn(player, true));
+        // An ordinary handoff has no further choices. Commit the next seat
+        // during the existing transition, without moving the camera or audio.
+        // Events with end-of-turn effects use the normal post-resolution pass.
+        const last = currentPlayer === players.length - 1;
+        if (started && room?.mine() && !window.bridgeCollapseState &&
+            !offlineGuidebook?.remaining && !offlineSecondGuidebook?.remaining &&
+            (!last || (currentTurn < maxTurns && currentTurn % dividendCycle !== 0 &&
+                Number(currentBossId) !== 9999))) {
+            room.pass(snapshot => {
+                snapshot.currentPlayer = (currentPlayer + 1) % players.length;
+                if (last) {
+                    snapshot.dividends.currentTurn = currentTurn;
+                    window.DividendHistory.recordRound({...snapshot.dividends, players:snapshot.players}, currentTurn);
+                    snapshot.currentTurn = currentTurn + 1;
+                }
+            });
+        }
         return;
     }
     for (const itemId of [30, 33]) {

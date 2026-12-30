@@ -79,7 +79,9 @@
             const x=a.x+(b.x-a.x)*t,y=a.y+(b.y-a.y)*t,sx=nodeScaleX,sy=nodeScaleY;
             const desiredLeft=clamp(start.left+(x-dx)*sx+(target.left-start.left+dx*sx)*progress,limits?.minLeft??0,limits?.maxLeft??area.scrollWidth-area.clientWidth);
             const desiredTop=clamp(start.top+(y-dy)*sy+(target.top-start.top+dy*sy)*progress,limits?.minTop??0,limits?.maxTop??area.scrollHeight-area.clientHeight);
-            const maxStep=cameraSpeedLimit*Math.max(0,Math.min(32,now-lastCameraTick))/1000;
+            // With independent room cameras the initial offset differs by device.
+            // Follow the sprite's clock so a local pan can't delay the next step.
+            const maxStep=window.RoomMatch?Infinity:cameraSpeedLimit*Math.max(0,Math.min(32,now-lastCameraTick))/1000;
             lastCameraTick=now;
             const left=area.scrollLeft,top=area.scrollTop;
             const distance=Math.hypot(desiredLeft-left,desiredTop-top),fraction=distance?Math.min(1,maxStep/distance):1;
@@ -94,7 +96,8 @@
                     // If a zoomed-in or off-center view lagged behind the sprite,
                     // finish at the same camera limit instead of snapping to it.
                     if (area && piece.isConnected && !cameraAbort.signal.aborted) {
-                        await window.panMapCameraTo?.(area,target.left,target.top,cameraSpeedLimit,cameraAbort.signal);
+                        if(window.RoomMatch)area.scrollTo({left:target.left,top:target.top,behavior:'instant'});
+                        else await window.panMapCameraTo?.(area,target.left,target.top,cameraSpeedLimit,cameraAbort.signal);
                     }
                     if(active.get(board)===state)active.delete(board);
                 }

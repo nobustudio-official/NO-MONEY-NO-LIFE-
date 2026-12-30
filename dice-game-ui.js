@@ -59,6 +59,8 @@
    if(closed)return;
    if(container.style.display==='none'){cancel();return;}
    if(t-paint>=1000/30){paint=t;
+    // Until the server replies, keep the die in flight, never at rest.
+    if(state.phase==='stopping'&&!stopping)state.stopped=Math.max(state.stopped,t-DiceAnimation.duration(count)*.5);
     const finished=draw(t);
     if(finished){
      state.phase='result';
@@ -92,12 +94,15 @@
   function redrawStillDie(){if(!closed&&(preview||state.phase==='result'))draw(performance.now());}
   function request(){if(closed||button.disabled)return;if(state.phase==='result'){confirm();return;}if(stopping)return;button.disabled=true;playStopCue();options.onRequestStop?.();}
   const controller={cancel,confirm,remote:options.remote===true,get closed(){return closed;},enable(enabled){readOnly=!enabled;button.disabled=!enabled;if(enabled&&stopCuePlayed&&!stopping){stopCuePlayed=false;startLoop();}},
+   beginLanding(){
+    if(!closed&&!stopping)state={...state,phase:'stopping',stopped:performance.now()};
+   },
    stop(results){
     if(closed)return Promise.resolve(false);
     if(stopping)return controller.completion;
     if(!Array.isArray(results)||results.length!==count||!results.every(v=>Number.isInteger(v)&&v>=1&&v<=6))return Promise.reject(new Error('サイコロの出目が不正です。'));
     stopping=true;button.disabled=true;button.setAttribute('aria-label','停止中');container.onclick=null;playStopCue();
-    state={...state,phase:'stopping',results:results.slice(),stopped:performance.now()};
+    state={...state,phase:'stopping',results:results.slice(),stopped:state.phase==='stopping'?state.stopped:performance.now()};
     if(options.instant)state.stopped-=DiceAnimation.duration(count);
     controller.completion=new Promise(resolve=>{resolveStop=resolve;});return controller.completion;
    }};
@@ -122,6 +127,25 @@
    raf=requestAnimationFrame(update);
   }
   return controller;
+ }
+ // Start rendering immediately. A fast stop is remembered until the
+ // authoritative result arrives, and never chooses a local die value.
+ function pendingSingle(){
+  let value,requested=false,started=false,done;
+  const finished=new Promise(resolve=>{done=resolve;});
+  function finish(){
+   if(!requested||!value||started||view.closed)return;
+   started=true;
+   view.stop([value]).then(done);
+  }
+  const view=open(document.getElementById('diceRoulette'),1,{
+   autoAdvance:true,onRequestStop(){requested=true;if(!value)view.beginLanding();finish();}
+  });
+  return {cancel:view.cancel,resolve(number){
+   if(!Number.isInteger(number)||number<1||number>6)throw Error('サイコロの結果を取得できませんでした。');
+   if(view.closed)return Promise.resolve(false);
+   value=number;finish();return finished;
+  }};
  }
  function single(result,callback,options={}){
   const container=document.getElementById('diceRoulette');let stopped=false;
@@ -226,5 +250,5 @@
   }
  }
  function closeRemoteTreasureBonus(eventId){if(eventId)remoteTreasureBonuses.get(eventId)?.cancel();else for(const view of remoteTreasureBonuses.values())view.cancel();if(eventId)remoteTreasureBonuses.delete(eventId);else remoteTreasureBonuses.clear();}
- window.DiceGameUI={single,multiple,treasureBonus,showTreasureBonusPreview,closeTreasureBonusPreview,remoteMulti,remoteTreasureBonus,closeRemoteTreasureBonus,confirmRemote(){for(const view of active)if(view.remote)view.confirm();},cancelAll(){for(const view of active)view.cancel();remoteItems.clear();remoteTreasureBonuses.clear();}};
+ window.DiceGameUI={single,pendingSingle,multiple,treasureBonus,showTreasureBonusPreview,closeTreasureBonusPreview,remoteMulti,remoteTreasureBonus,closeRemoteTreasureBonus,confirmRemote(){for(const view of active)if(view.remote)view.confirm();},cancelAll(){for(const view of active)view.cancel();remoteItems.clear();remoteTreasureBonuses.clear();}};
 })();

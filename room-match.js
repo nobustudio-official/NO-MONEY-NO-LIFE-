@@ -104,16 +104,53 @@ window.RoomMatch = (() => {
         catch{offline();}
         finally{polling=false;schedule();}
     }
-    // All commands are sequential, with one stable id for retries.
+    // A single ordered write can carry many inputs and the most recent
+    // checkpoint. Never alter a request after dispatch (including retries).
+    let queued=null;
+    function mergeWrite(seq,cmd,extra){
+        if(!queued||queued.seq!==seq||!['play','save'].includes(queued.cmd))return false;
+        if(!['play','save','pass','result','roll'].includes(cmd))return false;
+        if(cmd==='roll'&&queued.cmd==='save')return false;
+        const items=[...(queued.extra.items||[]),...(extra.items||[])];
+        if(items.length>80||JSON.stringify(items).length>40000)return false;
+        if(cmd!=='play'){
+            queued.cmd=cmd;
+            queued.extra=extra;
+        }
+        if(items.length)queued.extra.items=items;
+        return true;
+    }
+    async function transmit(body){
+        if(body.cmd!=='roll'&&body.cmd!=='pass')return request(body);
+        // If a committed write loses its reply, a read can recover the same
+        // outcome. Never issue a second draw or infer a die locally.
+        let alarm;
+        try{
+            const probe=new Promise(resolve=>{
+                alarm=setTimeout(async()=>{
+                    try{
+                        if(stopped)return;
+                        const data=await request({cmd:'look'});
+                        if(data?.lastOp===body.opId||(body.cmd==='pass'&&data?.seq>body.seq))resolve(data);
+                    }catch{}
+                },650);
+            });
+            return await Promise.race([request(body),probe]);
+        }finally{clearTimeout(alarm);}
+    }
     function send(cmd,extra={}){
-        const seq=state.seq,opId=crypto.randomUUID();
+        const seq=state.seq;
+        if(mergeWrite(seq,cmd,extra))return pending;
+        const entry=queued={seq,cmd,extra};
         ++writing;clearTimeout(timer);
         const run=async()=>{
+            if(queued===entry)queued=null;
+            const {cmd,extra}=entry,opId=crypto.randomUUID();
             if(stopped||state.seq!==seq&&cmd!=='quit')return {ok:false};
             const body={cmd,seq,serial:state.serial,opId,...extra};
             while(!stopped){
                 try{
-                    const data=await request(body);
+                    const data=await transmit(body);
                     if(!data)return {ok:false};
                     if(data.retry){await wait(350);continue;}
                     if(data.error){
@@ -321,6 +358,10 @@ window.RoomMatch = (() => {
     }
     function write(item){
         if(!mine()||restoring||leaving)return;
+        const last=batch[batch.length-1];
+        if(item.k==='scroll'&&last?.k==='scroll'&&last.id===item.id&&String(last.path)===String(item.path)){
+            batch[batch.length-1]=item;return;
+        }
         batch.push(item);cursor++;
         if(batch.length>=12)flush();
         else if(!['drag','scroll','input','down'].includes(item.k)){
@@ -333,6 +374,8 @@ window.RoomMatch = (() => {
         const save=view.capture(phase,details);
         if(!save||save.state.currentPlayer!==state.me)return;
         if(phase==='movement'&&save.state.remainingSteps<=0)return;
+        // pass already stored the next player's turn-start snapshot.
+        if(phase==='turn-start'&&state.base&&cursor===0&&state.save?.step?.phase==='turn-start')return;
         const inputs=takeInputs();
         save.cursor=cursor;save.drawn={...drawn};
         lastSave=save;
@@ -346,13 +389,14 @@ window.RoomMatch = (() => {
         clearRoom();
         history.replaceState(null,'','./');
     }
-    function pass(){
+    function pass(prepare){
         if(handing||ending)return;
         const owner=mine();
         const inputs=owner?takeInputs():{};
         handing=true;lock();
         if(owner){
             const save=view.capture('turn-start',{});
+            if(prepare)prepare(save.state);
             save.cursor=0;save.drawn={};
             return send('pass',{save,...inputs});
         }
@@ -374,8 +418,7 @@ window.RoomMatch = (() => {
                 await wait(16);
             }
             return {ok:false};
-        },
-        revealDice:()=>mine()&&!restoring?send('reveal',takeInputs()):Promise.resolve({ok:true})
+        }
     };
     const endOf=track=>track?track.first+track.items.length:0;
     function catchUp(){

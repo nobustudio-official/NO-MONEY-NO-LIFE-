@@ -9,7 +9,7 @@ window.RoomPlay = (() => {
     const gestures={pointerdown:'down',pointerup:'up',pointercancel:'cancel',pointermove:'drag'};
     const events={down:'pointerdown',up:'pointerup',cancel:'pointercancel',drag:'pointermove'};
     const gameSelector='.game-screen,.game-container,.battle-new-popup,.bf-ending-sequence,.casino-presentation';
-    let hooks,locked=true,enabled=false,start=0,down,lastDrag=0,lastScroll=0,lastLocalGesture=0;
+    let hooks,locked=true,enabled=false,start=0,down,lastDrag=0,heldCell;
     let previousTime=0,playedAt=0;
     function allowed(el){
         if(!(el instanceof HTMLElement || el instanceof SVGElement)||el.closest(excluded))return false;
@@ -53,6 +53,7 @@ window.RoomPlay = (() => {
             for(const index of a.path)el=el?.children?.[index];
         }
         if(a.id==='otherAssetButton'&&el&&allowed(el))return el;
+        if(a.k==='click'&&(a.id==='itemRoulette'||a.id==='goldRoulette')&&!el?.onclick)return null;
         if(!allowed(el)||el.tagName!==a.tag||el.closest('[hidden],button:disabled')||!el.getClientRects().length||
             getComputedStyle(el).visibility==='hidden')return null;
         return el;
@@ -86,10 +87,11 @@ window.RoomPlay = (() => {
         }
         if(!allowed(raw))return;
         const node=control(raw);
-        if(e.type==='click'&&node.matches('.map-node')&&node.classList.contains('reachable-stop-highlight')){
-            const area=node.closest('.map-area');
-            if(area)record('scroll',area,{x:(area.scrollLeft+area.clientWidth/2)/area.scrollWidth,
-                y:(area.scrollTop+area.clientHeight/2)/area.scrollHeight,zoom:window.getMapZoomUI?.()});
+        // Map pans are local. Only actual square actions belong in the room log.
+        if(node.matches('.map-node')){
+            if(e.type==='pointerdown')heldCell=null;
+            if(e.type==='click'&&node===heldCell){heldCell=null;return;}
+            if(gestures[e.type]||e.type==='contextmenu')return;
         }
         if(e.type==='click'){
             // A slot ignores further taps during its automatic deceleration.
@@ -97,13 +99,10 @@ window.RoomPlay = (() => {
             record('click',node,position(e,node));
         }else if(e.type==='input'||e.type==='change'){
             if(raw.matches('input,select,textarea'))record(e.type,raw,{v:raw.value.slice(0,80),checked:!!raw.checked});
-        }else if(e.type==='contextmenu'&&node.matches('.map-node')){
-            record('hold',node,position(e,node));
         }else if(gestures[e.type]){
             const now=performance.now();
             if(e.type==='pointerdown'){
-                lastLocalGesture=now;
-                if(!node.closest('.map-node,#battleNewMagicList,[data-scroll-direction]')&&!node.onpointerdown)return;
+                if(!node.closest('#battleNewMagicList,[data-scroll-direction]')&&!node.onpointerdown)return;
                 down=node;
             }
             if(!down)return;
@@ -112,27 +111,40 @@ window.RoomPlay = (() => {
             const target=down.isConnected?down:raw;
             record(gestures[e.type],target,position(e,target));
             if(e.type==='pointerup'||e.type==='pointercancel')down=null;
-        }else if(e.type==='wheel'||e.type==='touchmove')lastLocalGesture=performance.now();
+        }
     }
     for(const type of ['pointerdown','pointermove','pointerup','pointercancel','mousedown','mouseup','touchstart','touchmove','touchend','click','dblclick','contextmenu','keydown','keyup','input','change','wheel']){
         window.addEventListener(type,capture,{capture:true,passive:false});
     }
+    function detail(node,touch){
+        if(!enabled||locked||!hooks.owns())return;
+        if(touch)heldCell=node;
+        record('hold',node,{x:.5,y:.5,checked:touch});
+    }
+    const scrollTimes=new WeakMap(),scrollTimers=new WeakMap();
     function scroll(e){
         const node=e.target;
-        if(!enabled||locked||!hooks.owns()||!node?.matches?.('.map-area,.gp-scroll,#battleNewMagicList,.inventory-list,.magic-list,[data-room-scroll]'))return;
-        const map=node.matches('.map-area'),now=performance.now();
-        if(now-lastScroll<110&&e.type!=='scrollend'||map&&(now-lastLocalGesture>1200||window.isSquareMovementInProgress))return;
-        lastScroll=now;
-        const w=node.scrollWidth,h=node.scrollHeight;
-        if(!w||!h)return;
-        record('scroll',node,{x:(node.scrollLeft+node.clientWidth/2)/w,y:(node.scrollTop+node.clientHeight/2)/h,
-            zoom:map?window.getMapZoomUI?.():undefined});
+        if(!enabled||locked||!hooks.owns()||!node?.matches?.('.gp-scroll,#battleNewMagicList,.inventory-list,.magic-list,[data-room-scroll],#powerShopList,.stock-space'))return;
+        const emit=()=>{
+            if(!node.isConnected||!node.getClientRects().length||locked||!hooks.owns())return;
+            const dx=node.scrollWidth-node.clientWidth,dy=node.scrollHeight-node.clientHeight;
+            if(dx<=0&&dy<=0)return;
+            scrollTimes.set(node,performance.now());
+            // Send a fraction of the available travel, including the bottom row.
+            record('scroll',node,{x:dx>0?node.scrollLeft/dx:0,y:dy>0?node.scrollTop/dy:0,zoom:0});
+        };
+        clearTimeout(scrollTimers.get(node));
+        const left=60-(performance.now()-(scrollTimes.get(node)??-60));
+        if(left<=0||e.type==='scrollend')emit();
+        else scrollTimers.set(node,setTimeout(emit,left));
     }
     window.addEventListener('scroll',scroll,true);
     window.addEventListener('scrollend',scroll,true);
     const fraction=v=>Number.isFinite(v)?Math.max(-5,Math.min(5,v)):0.5;
     async function play(a,fast=false){
-        const gap=playedAt?Math.min(fast?90:2400,Math.max(0,a.t-previousTime)):0;
+        // Live packets have already spent time in transit. Don't wait through
+        // a recorded think time again when several arrive in a single reply.
+        const gap=playedAt?Math.min(fast?40:80,Math.max(0,a.t-previousTime)):0;
         const delay=gap-(performance.now()-playedAt);
         if(delay>0)await wait(delay);
         if(a.id==='@confirm'&&a.k==='click'){
@@ -152,15 +164,18 @@ window.RoomPlay = (() => {
         if(a.id==='otherAssetButton'&&a.k==='click'){
             hooks.assets();
         }else if(a.k==='scroll'){
-            if(el.matches('.map-area')&&Number.isFinite(a.zoom)&&a.zoom>0&&a.zoom<=5&&window.getMapZoomUI?.()!==a.zoom)window.setMapZoomUI?.(a.zoom);
-            el.scrollTo({left:fraction(a.x)*el.scrollWidth-el.clientWidth/2,top:fraction(a.y)*el.scrollHeight-el.clientHeight/2,behavior:'instant'});
+            if(el.matches('.map-area'))return true;
+            if(a.zoom===0)el.scrollTo({left:fraction(a.x)*(el.scrollWidth-el.clientWidth),
+                top:fraction(a.y)*(el.scrollHeight-el.clientHeight),behavior:'instant'});
+            else el.scrollTo({left:fraction(a.x)*el.scrollWidth-el.clientWidth/2,top:fraction(a.y)*el.scrollHeight-el.clientHeight/2,behavior:'instant'});
         }else if(a.k==='input'||a.k==='change'){
             if(!el.matches('input,select,textarea')||typeof a.v!=='string')return false;
             el.value=a.v;
             if(el.type==='checkbox'||el.type==='radio')el.checked=!!a.checked;
             el.dispatchEvent(new Event(a.k,{bubbles:true}));
         }else if(a.k==='click'||a.k==='hold'){
-            el.dispatchEvent(new MouseEvent(a.k==='hold'?'contextmenu':'click',opts));
+            if(a.k==='hold'&&a.id==='@cell'&&a.checked)el.dispatchEvent(new Event('room-long-press'));
+            else el.dispatchEvent(new MouseEvent(a.k==='hold'?'contextmenu':'click',opts));
         }else if(Object.hasOwn(events,a.k)){
             el.dispatchEvent(new PointerEvent(events[a.k],{...opts,pointerType:'touch',pointerId:10001,isPrimary:true,buttons:a.k==='up'?0:1}));
         }
@@ -175,5 +190,5 @@ window.RoomPlay = (() => {
         hooks.write({k:'click',id:'@confirm',path:[advance?1:0],t:Math.max(0,Math.round(performance.now()-start))});
         return true;
     }
-    return {play,reset,confirm,enable(api){hooks=api;enabled=true;reset();},lock(value){locked=value;}};
+    return {play,reset,confirm,detail,enable(api){hooks=api;enabled=true;reset();},lock(value){locked=value;}};
 })();
