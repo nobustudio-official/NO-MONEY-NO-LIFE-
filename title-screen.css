@@ -233,6 +233,7 @@
 }
 
 /* The opening and mode menu share the royal capital lobby. */
+.game-loading-screen.title-screen,
 .title-screen.capital-lobby {
     min-height: 100dvh;
     padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right))
@@ -241,6 +242,8 @@
                 #0b2543 url("images/backgrounds/scenes/戦闘_王都.webp") center / cover;
 }
 
+.game-loading-screen.title-screen::before,
+.game-loading-screen.title-screen::after,
 .capital-lobby::before,
 .capital-lobby::after,
 .capital-lobby.is-setup .title-screen__actions,
@@ -264,6 +267,7 @@
     min-width: 0;
 }
 
+.game-loading-content .game-title,
 .capital-lobby:not(.is-setup) .game-title {
     white-space: nowrap;
     margin: 0;
@@ -278,6 +282,7 @@
 }
 .capital-party .game-title span { color: #ffd276; }
 
+.game-loading-content .game-loading-subtitle,
 .capital-lobby .capital-party .game-subtitle {
     margin: clamp(12px, 2vh, 20px) 0 0;
     padding: 5px 0;
@@ -472,23 +477,19 @@
     scrollbar-gutter: stable both-edges;
 }
 
-.game-loading-screen.title-screen {
-    min-height: 100dvh;
-}
-
 .game-loading-content {
+    container-type: inline-size;
+    width: min(100%, 660px);
     gap: clamp(12px, 2.5vh, 24px);
 }
 
-.game-loading-content .game-title {
-    font-size: min(5.2vw, 64px);
-}
-
 .game-loading-content .game-loading-subtitle {
-    margin: 8px 0 0;
+    margin: 0;
+    width: 100%;
 }
 
 .game-loading-content .game-loading-track {
+    background: #0b2543db;
     margin-top: 8px;
 }
 

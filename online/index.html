@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="ja" data-server="https://nmnl-dice-room.nobustudio-official.chatgpt.site">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b2645"><title>NO MONEY, NO LIFE ｜ オンライン対戦</title>
+<link rel="manifest" href="../manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="NO MONEY, NO LIFE">
+<link rel="apple-touch-icon" href="../images/ui/home-icons/apple-touch-icon.png">
+<link rel="icon" href="../images/ui/icons/interface/dice.webp">
+<style>*{box-sizing:border-box} [hidden]{display:none!important}
+:root{color-scheme:dark;--gold:#ffe6a2;--ink:#0a2245;--line:#f7cd72;--navy:linear-gradient(160deg,#153963f7,#08182efc);--serif:Georgia,"Yu Mincho","Hiragino Mincho ProN",serif}
+body{margin:0;background:#0b2543;color:white;font:600 16px/1.45 system-ui,"Yu Gothic",sans-serif;-webkit-tap-highlight-color:transparent}
+button,input{font:inherit;color:inherit;min-height:45px;border-radius:10px;width:100%}
+button{border:1px solid #77add9;background:linear-gradient(#23609a,#103667);box-shadow:inset 0 1px #ffffff38,0 3px #06132688;cursor:pointer;font-weight:800;touch-action:manipulation;white-space:nowrap}
+button.gold{color:#442607;background:linear-gradient(#fff4b8,#ffcd55 65%,#f5ac37);border:2px solid #ffefae;box-shadow:inset 0 0 0 1px #b57326,0 3px #7e4512,0 6px 15px #0004}
+button:disabled{filter:grayscale(.7);opacity:.58;cursor:default}button:active:enabled{transform:translateY(2px)}button:focus-visible,input:focus{outline:3px solid #fff2aa}
+input{border:1px solid #9ab7d0;background:#061a34;padding:6px 12px;font-weight:600}input::placeholder{color:#a0b7ce}
+label{display:block;font-size:14px;color:#d6e9ff;margin:10px 0 4px}
+#front{min-height:100vh;min-height:100dvh;display:grid;place-items:center;background:linear-gradient(#071a3b18 38%,#071b3888),url("../images/backgrounds/scenes/戦闘_王都.webp") center/cover; padding:max(12px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+#mainTitle{display:block;text-align:center;font-size:14px;margin-top:12px;color:var(--gold)}
+#home,#lobby{width:min(100%,1060px);display:grid;grid-template-columns:1.25fr 1fr;gap:clamp(12px,4vw,56px);align-items:center;justify-content:center}
+.hero{container-type:inline-size;min-width:0;text-align:center;color:var(--gold);filter:drop-shadow(0 6px 7px #36170752)}
+.eyebrow{text-align:center;letter-spacing:.14em;color:var(--gold);font-weight:800;font-size:14px}
+h1{white-space:nowrap;margin:0;font:900 9.2cqw/1.18 "Times New Roman",serif;letter-spacing:-.035em;color:#fff4c3;-webkit-text-stroke:.115em #153660;paint-order:stroke fill;text-shadow:0 3px #b16c22,0 6px #041329,2px 7px 10px #061633}
+h1 span{color:#ffd276}
+.box{border:2px solid var(--line);outline:1px solid #856539;outline-offset:-6px;border-radius:20px;background:var(--navy);box-shadow:0 12px 35px #02112580;padding:clamp(18px,3vw,34px)}
+h2{font:900 clamp(21px,2.8vw,30px)/1.3 var(--serif);text-align:center;letter-spacing:.05em;margin:4px 0 14px;color:#ffecb6;text-shadow:0 2px #0006}
+.box button{margin-top:13px}.box button.gold{font-size:18px;min-height:50px}
+#lobby{width:min(100%,875px);grid-template-columns:.8fr 1.2fr}
+.invite{text-align:center}#code{display:block;font:800 32px/1.35 Georgia;letter-spacing:.13em}#qr svg{display:block;margin:auto;width:min(100%,33vh,225px);border-radius:9px;background:white;fill:#07172b}
+#list{display:grid;gap:6px}.member,.record{display:flex;align-items:center;gap:9px;background:#061c38a6;border-radius:9px;padding:6px 10px;min-width:0}
+.member img,.record img{width:42px;height:42px;object-fit:contain}.member b{flex:1;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}.member small,#count{font:700 14px system-ui;color:#bfdbf3}
+#help{font-size:14px;text-align:center;margin:10px 0 0;color:#e0edfa}
+#play,#map{position:fixed;inset:0;width:100%;height:100%;user-select:none;-webkit-user-select:none;touch-action:none;overflow:hidden}
+#map{background:linear-gradient(125deg,#137391,#4cc1d3);display:block}
+header,footer{position:absolute;display:flex;align-items:center;justify-content:center;gap:10px;left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));pointer-events:none}
+header{top:max(8px,env(safe-area-inset-top));margin:auto;max-width:1000px;justify-content:space-between;background:var(--navy);border:1.5px solid #f3d18a;border-radius:15px;padding:5px 8px;box-shadow:0 4px 12px #0004}
+#turn,#team{display:flex;align-items:center;gap:6px}#turn{min-width:0;line-height:1.2;flex:1}#turn b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#turn small{display:block;color:var(--gold);font-size:13px;margin-bottom:3px}
+header img{width:41px;height:41px;object-fit:contain}#team img{width:35px;height:35px;opacity:.65;border-radius:50%;background:#071834;border:2px solid #6d91a9}
+#team img.active{opacity:1;border-color:var(--line);box-shadow:0 0 7px #ffcf5c}
+header button,footer button,#zoom button{pointer-events:auto;width:auto}
+#history:disabled{opacity:.8}#history{font-size:14px;padding:0 12px;min-height:40px}footer{overflow-wrap:anywhere;bottom:max(10px,env(safe-area-inset-bottom))}
+#prompt,#recap,#toast{border:1.5px solid var(--line);background:var(--navy);padding:12px 20px;border-radius:14px;color:#fff3ce;text-align:center;box-shadow:0 5px 14px #0005}
+#roll{display:flex;align-items:center;gap:8px;font-size:19px;padding:3px 22px;border-radius:16px}
+#roll img{width:48px;height:48px;object-fit:contain}
+#rollFX{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none}
+#die{background:linear-gradient(135deg,white,#ffecba);width:94px;height:94px;box-shadow:0 7px #b58330,0 10px 30px #0008;border:3px solid #e3b954;border-radius:20px;display:grid;grid-template-columns:repeat(3,1fr);place-items:center;padding:9px}
+#die i{width:17px;height:17px;border-radius:50%;box-shadow:inset 0 3px 4px #0006;background:#30233b}
+#zoom{position:absolute;right:max(12px,env(safe-area-inset-right));top:calc(max(8px,env(safe-area-inset-top)) + 66px);display:grid;gap:5px}
+#zoom button{width:46px;font-size:14px;padding:0}#zoom #plus{font-size:20px}
+#recap,#toast{position:fixed;top:calc(max(8px,env(safe-area-inset-top)) + 66px);left:50%;transform:translateX(-50%);z-index:8;pointer-events:none;width:max-content;max-width:94vw;font-size:14px}
+#recap{white-space:pre-line}#toast{top:8px;color:white}dialog{background:none;color:white;border:0;padding:0;width:min(420px,94vw);overflow:visible}dialog::backdrop{background:#041020a6}#records{max-height:54dvh;overflow:auto;display:grid;gap:4px;font-size:14px}.record img{height:32px;width:32px}.record span{text-align:left}.record b{color:var(--gold)}
+@media(max-height:520px) and (orientation:landscape){
+ .box{padding:15px 21px}.box button,.box button.gold,input{min-height:39px}.box button{margin-top:8px}h2{margin:0 0 4px}label{margin-top:4px}.member img{width:28px;height:28px}.member{padding:2px 7px}#list{gap:3px}#qr svg{width:min(48vh,185px)}#help{margin-top:5px}#count{white-space:nowrap}.seats{padding:12px 18px}#code{font-size:26px}
+}
+@media(orientation:portrait){
+ #home,#lobby{grid-template-columns:minmax(0,1fr);width:min(100%,470px);gap:clamp(12px,3svh,32px)}
+ #entry{width:100%;max-width:390px;justify-self:center}
+ #lobby{gap:12px}
+ #lobby .box{padding:14px 18px}
+ #lobby #qr svg{width:clamp(135px,24svh,205px)}
+ #lobby h2{margin:0 0 8px}
+ #lobby .box button{margin-top:10px}
+ #lobby #list:has(:nth-child(5)){grid-template-columns:1fr 1fr;gap:5px}
+ #list:has(:nth-child(5)) .member{padding:4px 6px;display:grid;grid-template-columns:34px 1fr;grid-template-rows:20px 16px;gap:0 4px;font-size:14px}
+ #list:has(:nth-child(5)) img{grid-row:span 2}
+ #list:has(:nth-child(5)) small{font-size:12px}
+ #home{gap:clamp(32px,9svh,90px)}
+ #list{gap:3px}.member img{width:32px;height:32px}#team{display:none}#prompt{font-size:14px;padding:10px;max-width:90vw}#roll{padding:4px 13px}#roll img{width:38px;height:38px}footer{flex-direction:column;gap:6px}
+}
+@media(orientation:portrait) and (max-height:740px){
+ #lobby .box,#entry{padding:12px 16px}
+ #home,#lobby{gap:10px}
+ #home{gap:clamp(20px,6svh,44px)}
+ #lobby #qr svg{width:clamp(118px,20svh,145px)}
+ #lobby #code{font-size:24px}
+ #front .box button,#front .box input{min-height:39px;margin-top:6px}
+ #front label{margin:4px 0 0}
+ #front .box h2{font-size:20px;margin:0 0 6px}
+ #front #help{margin:4px 0 0;font-size:13px}
+ #front .member{padding-block:2px}
+}
+@media(orientation:portrait) and (max-height:640px){
+ #lobby .invite{display:grid;grid-template-columns:118px 1fr;align-items:center;column-gap:6px;padding:12px}
+ #lobby #qr{grid-column:1;grid-row:1/4}
+ #lobby #qr svg{width:118px}
+ #copy{font-size:13px;padding:2px}
+ #lobby .eyebrow{letter-spacing:0}
+}
+@media(orientation:landscape) and (max-height:420px){
+ #lobby .member{padding:1px 6px}
+ #lobby .member img{height:24px;width:24px}
+ #lobby .seats button{margin-top:6px}
+}
+@media(max-width:570px){#team{display:none}}
+
+</style>
+<body>
+<main id="front">
+  <section id="home">
+    <div class="hero">
+      <h1>NO MONEY<span>,</span> NO LIFE</h1>
+    </div>
+    <form class="box" id="entry">
+      <div class="eyebrow" id="intro">通信テスト版　◆　1〜6人</div>
+      <h2 id="entryTitle">オンライン対戦</h2>
+      <label for="name">プレイヤー名</label>
+      <input required id="name" autocomplete="nickname" maxlength="10" placeholder="名前を入力" enterkeyhint="done">
+      <div id="inviteField" hidden><label for="room">ルーム番号</label>
+      <input id="room" inputmode="numeric" placeholder="6桁の番号" pattern="[0-9]{6}" maxlength="6"></div>
+      <button class="gold" id="go">ルームを作る</button>
+      <button type="button" id="switch">番号で参加する</button>
+      <button type="button" id="resume" hidden></button>
+      <a id="mainTitle" href="../">本編のタイトルに戻る</a>
+    </form>
+  </section>
+  <section id="lobby" hidden>
+    <div class="box invite"><div class="eyebrow">ルーム番号</div><strong id="code"></strong>
+      <div id="qr"></div>
+      <button id="copy">招待URLをコピー</button>
+    </div>
+    <div class="box seats"><h2>参加メンバー <small id="count"></small></h2>
+      <div id="list"></div>
+      <p id="help"></p><button class="gold" id="start">対戦を始める</button>
+      <button id="leave">入室画面に戻る</button>
+    </div>
+  </section>
+</main>
+<main id="play" hidden>
+ <canvas id="map" aria-label="冒険マップ"></canvas>
+ <header><div id="turn"></div><div id="team"></div><button id="history">移動履歴</button></header>
+ <div id="rollFX" hidden><div id="die"></div></div>
+ <div id="zoom" hidden><button aria-label="拡大" id="plus">＋</button><button aria-label="全候補を表示" id="fit">全体</button></div>
+ <footer><div id="prompt" role="status"></div><button class="gold" id="roll"><img src="../images/ui/icons/interface/dice.webp" alt="">サイコロを振る</button></footer>
+ <aside id="recap" hidden></aside>
+</main>
+<dialog id="logs"><div class="box"><h2>移動履歴</h2><div id="records"></div><button id="close">マップに戻る</button></div></dialog>
+<div id="toast" role="alert" hidden></div>
+<script src="./board.js?v=61512e2d9f01"></script>
+</body></html>
