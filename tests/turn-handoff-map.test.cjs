@@ -270,3 +270,22 @@ test('cancelling the previous animated pan prevents it from overwriting the new 
     for (let i = 0; i < 10; i++) await f.step();
     assert.equal(f.area.scrollLeft, 3000);
 });
+
+test('room handoff centers the incoming player under black before the server confirms the pass', async () => {
+    const f = runtime(), game = read('game.js');
+    let passes = 0;
+    f.context.MapDetailLevel = {};
+    f.context.RoomMatch = { pass() { passes++; return new Promise(() => {}); } };
+    f.context.preloadPlayerDirectionSprites = () => Promise.resolve();
+    f.run(read('turn-handoff.js'));
+    f.run(game.slice(game.indexOf('function updateNextPlayerView('), game.indexOf('window.updateNextPlayerView =')));
+    f.run(game.slice(game.indexOf('function startNextPlayerTurn('), game.indexOf('let offlinePonzi =')));
+    f.context.TurnHandoff.run(() => f.context.startNextPlayerTurn(f.context.players[1]));
+    await f.until(() => f.context.TurnHandoff.isBlack());
+    assert.equal(passes, 1);
+    await f.until(() => f.cameraCalls.length || !f.context.TurnHandoff.isBlack());
+    assert.equal(f.context.TurnHandoff.isBlack(), true);
+    assert.deepEqual(f.cameraCalls, [{ index: 1, behavior: 'instant' }]);
+    await f.until(() => !f.context.TurnHandoff.isActive());
+    assert.equal(f.area.scrollLeft, 3000);
+});

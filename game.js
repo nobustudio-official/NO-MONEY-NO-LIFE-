@@ -10039,7 +10039,8 @@ function showTurnStartAnnouncements(player, appliedEffects, expiredItems, bossCo
 // 手番外クライアントではパッシブ効果などのゲーム状態変更を実行しない。
 function startNextPlayerTurn(player) {
     if(window.RoomMatch){
-        // 手番交代の演出に合わせ、エリア曲は通信の完了を待たずに切り替える。
+        // 通信確定後の手番開始は暗転終了を待つ。カメラは両端末で先に合わせる。
+        if (window.TurnHandoff?.isBlack() && !player.underground) updateNextPlayerView();
         window.MapAreaAudio?.updateForPlayer(player,{immediate:true});
         window.RoomMatch.pass();
         return;
