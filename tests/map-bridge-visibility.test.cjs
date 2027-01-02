@@ -542,3 +542,47 @@ test('the legacy map also validates both detail modes before using new screen di
     run.resize(760, 300); run.requestZoom(.8); run.settle();
     assert.equal(run.low, false); assert.equal(run.view.width, 760); assert.equal(run.view.zoom, .8);
 });
+
+test('flat map skips marker queries during scroll and restores culling at the new position', () => {
+    const run = sizeSwitchRuntime(), { window, board, area } = run;
+    const scene = window.MapScene;
+    let left = 0, queries = 0;
+    window.MapScene = {
+        ...scene,
+        getViewport(target) {
+            const view = scene.getViewport(target);
+            return { ...view, left, right: left + view.width / view.zoom, top: 0, bottom: view.height / view.zoom };
+        },
+        createSpatialIndex(...args) {
+            const index = scene.createSpatialIndex(...args);
+            return { query(bounds) { queries++; return index.query(bounds); } };
+        }
+    };
+    const [start, end] = [100, 6100].map(x => {
+        const node = new run.Element();
+        node.className = 'map-node';
+        node.style.left = x + 'px';
+        node.style.top = '100px';
+        board.append(node);
+        return node;
+    });
+    const outside = node => node.classList.contains('map-detail-offscreen');
+    window.MapDetailLevel.refresh(board, .8);
+    run.settle();
+    assert.deepEqual([outside(start), outside(end)], [false, true]);
+    run.requestZoom(.49);
+    run.settle();
+    assert.equal(run.low, true);
+    queries = 0;
+    for (left of [2000, 4000, 6000]) {
+        area.dispatchEvent(new Event('scroll'));
+        run.tick(40);
+    }
+    run.tick(200);
+    assert.equal(queries, 0);
+    run.requestZoom(.5);
+    run.settle();
+    assert.equal(run.low, false);
+    assert.ok(queries > 0);
+    assert.deepEqual([outside(start), outside(end)], [true, false]);
+});

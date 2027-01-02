@@ -543,6 +543,9 @@
         if (!viewport) return;
         const { zoom, left: viewLeft, right: viewRight, top: viewTop, bottom: viewBottom } = viewport;
         const visible = { left: viewLeft, right: viewRight, top: viewTop, bottom: viewBottom };
+        // The flat map shows every marker. Keep the previous normal-mode index
+        // intact until the first normal paint, even if the camera moved far away.
+        if (state.lowDetail && board.classList.contains('map-low-detail-active')) return visible;
         const margin = overscan / zoom;
         const { left, right, top, bottom } = { left: visible.left - margin, right: visible.right + margin,
             top: visible.top - margin, bottom: visible.bottom + margin };
